@@ -40,8 +40,8 @@ class Observer
 public:
   Observer(ros::NodeHandle& nh, ros::NodeHandle& params)
   {
-    if (ros::param::param("/use_sim_time", false))
-      throw std::invalid_argument("Hardware preview requires real ROS time");
+    // Simulated time is allowed: the preview may run beside a Gazebo DRAGON.
+    // Staleness uses the steady clock; stamps are compared on the same ROS clock.
     if (!nh.getParam("joints", names_))
       throw std::invalid_argument("Missing model joints");
     const bool dual = params.param("dual_spinal", false);
@@ -74,7 +74,8 @@ public:
           [this, &arm](const spinal::ServoStates::ConstPtr& message) { update(arm, *message); });
       ROS_WARN_STREAM("UNCALIBRATED read-only preview: " << arm.name << ", servo angles");
     }
-    watchdog_ = nh.createTimer(ros::Duration(kTimeout), &Observer::watchdog, this);
+    // Wall timer: the watchdog must keep running even if simulated time pauses.
+    watchdog_ = nh.createWallTimer(ros::WallDuration(kTimeout), &Observer::watchdog, this);
   }
 
 private:
@@ -90,6 +91,20 @@ private:
         for (int id = first; id < first + static_cast<int>(kAxes); ++id)
           ids.push_back(id);
       }
+      return ids;
+    }
+    if (input.getType() == XmlRpc::XmlRpcValue::TypeStruct)
+    {
+      // Same {joint: id} table as the hardware YAML used by the direct driver.
+      for (const auto& arm : arms)
+        for (std::size_t axis = 1; axis <= kAxes; ++axis)
+        {
+          const auto joint = arm + "_joint_" + std::to_string(axis);
+          if (!input.hasMember(joint) || input[joint].getType() != XmlRpc::XmlRpcValue::TypeInt ||
+              static_cast<int>(input[joint]) < 0 || static_cast<int>(input[joint]) > 252)
+            throw std::invalid_argument("Invalid physical servo ID for " + joint);
+          ids.push_back(static_cast<int>(input[joint]));
+        }
       return ids;
     }
     if (input.getType() != XmlRpc::XmlRpcValue::TypeArray ||
@@ -214,7 +229,7 @@ private:
     status_.publish(message);
   }
 
-  void watchdog(const ros::TimerEvent&)
+  void watchdog(const ros::WallTimerEvent&)
   {
     publishStatus();
     for (const auto& arm : arms_)
@@ -229,7 +244,7 @@ private:
   std::vector<std::string> names_;
   std::vector<Arm> arms_;
   ros::Publisher state_, status_;
-  ros::Timer watchdog_;
+  ros::WallTimer watchdog_;
 };
 }
 

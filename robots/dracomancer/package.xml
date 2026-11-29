@@ -34,8 +34,6 @@
   <exec_depend>rosbag</exec_depend>
   <depend>spinal</depend>
   <exec_depend>python3-numpy</exec_depend>
-  <exec_depend>python3-yaml</exec_depend>
-  <exec_depend>python3-rospkg</exec_depend>
   <exec_depend>xacro</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
@@ -44,12 +42,10 @@
   <exec_depend>python_qt_binding</exec_depend>
   <exec_depend>rviz</exec_depend>
   <exec_depend>gazebo_ros</exec_depend>
+  <exec_depend>aerial_robot_simulation</exec_depend>
   <exec_depend>gazebo_msgs</exec_depend>
   <exec_depend>gazebo_ros_control</exec_depend>
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>joint_state_controller</exec_depend>
   <exec_depend>effort_controllers</exec_depend>
-  <export>
-    <gazebo_ros plugin_path="${prefix}/../../lib"/>
-  </export>
 </package>

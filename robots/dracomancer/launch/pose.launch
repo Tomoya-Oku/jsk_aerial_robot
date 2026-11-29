@@ -5,7 +5,6 @@
   <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
   <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
   <arg name="robot_ns" default="dragon" />
-  <arg name="mapping_mode" default="shape" doc="Compatibility with existing pose launch calls." />
   <arg name="anchor_mode" default="none" />
   <arg name="imu_topic" default="/$(arg device_ns)/imu"/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml" />
@@ -13,17 +12,9 @@
   <arg name="enable_position_control" default="true" doc="Enable joystick position and attitude control." />
 
   <node pkg="dracomancer" type="joystick" args="--calibrate" name="$(arg device_ns)_calibrate_joystick" output="screen">
-    <rosparam param="axis_indices">[0, 1]</rosparam>
-    <rosparam param="invert_axes">[]</rosparam>
-    <param name="rate" value="40" />
     <param name="js_raw_topic" value="$(arg js_raw_topic)" />
     <param name="js_calibrated_topic" value="/$(arg device_ns)/right/joystick/calibrated" />
     <param name="raw_timeout" value="0.1" />
-    <param name="center_duration" value="2.0" />
-    <param name="range_duration" value="5.0" />
-    <param name="deadzone" value="0.05" />
-    <param name="save_yaml" value="true" />
-    <param name="use_saved_calibration" value="true" />
     <param name="yaml_path" value="$(arg right_joystick_calibration)" />
   </node>
 
@@ -45,13 +36,6 @@
     <param name="enabled" type="bool" value="true" />
     <param name="navigation_mode" value="legacy" unless="$(arg view_mode)" />
     <param name="navigation_mode" value="view" if="$(arg view_mode)" />
-    <param name="rate" value="40.0" />
-    <param name="joy_topic" value="/$(arg device_ns)/right/joystick/calibrated" />
-    <param name="direction_mode" value="none" />
-    <param name="scale_x" value="1.0" />
-    <param name="scale_y" value="1.0" />
-    <param name="scale_z" value="1.0" />
-    <param name="deadzone" value="0.05" />
   </node>
 
   <node pkg="dracomancer" type="control_attitude.py" name="$(arg device_ns)_control_attitude"

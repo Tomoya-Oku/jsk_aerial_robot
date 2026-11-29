@@ -75,8 +75,9 @@ public:
     const auto robot = params.param<std::string>("robot_name", "dragon");
     const auto prefix = "/" + robot + "/debug/";
     scale_pub_ = nh.advertise<Scalar>(params.param("safety_scale_topic", device + "/dragon_shape_safety_scale"), 1);
-    configure(nh, params, force_, "force", prefix + "fc_f_min", device, 0.1, 0.2);
-    configure(nh, params, torque_, "torque", prefix + "fc_t_min", device, 0.01, 0.02);
+    // Fallbacks match config/control/safety.yaml and control_shape.py.
+    configure(nh, params, force_, "force", prefix + "fc_f_min", device, 0.108990, 0.249220);
+    configure(nh, params, torque_, "torque", prefix + "fc_t_min", device, 0.015400, 0.278159);
     const double rate = params.param("rate", 40.);
     if (!std::isfinite(rate) || rate <= 0.)
       throw std::invalid_argument("monitor rate must be positive");

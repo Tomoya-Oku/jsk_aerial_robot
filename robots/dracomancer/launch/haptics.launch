@@ -21,7 +21,6 @@
 
   <group if="$(arg simulation)">
     <rosparam file="$(arg config)" command="load" ns="dracomancer/contact"/>
-    <env name="GAZEBO_PLUGIN_PATH" value="$(optenv LD_LIBRARY_PATH):$(optenv GAZEBO_PLUGIN_PATH)"/>
     <include file="$(find dragon)/launch/bringup.launch">
       <arg name="real_machine" value="false"/>
       <arg name="simulation" value="true"/>

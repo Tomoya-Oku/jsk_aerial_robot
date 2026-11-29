@@ -27,6 +27,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <set>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -200,6 +201,8 @@ struct Joint
 struct Bus
 {
   std::vector<std::string> joints;
+  // Physical IDs expected on this bus, from the servo_ids table in the hardware YAML.
+  std::set<int> expected_ids;
   std::unique_ptr<RpcQueue> queue;
   ros::Publisher current;
   ros::Subscriber states;
@@ -239,8 +242,8 @@ public:
     : calibrated_(params.param("calibrated", false)), dual_(params.param("dual_spinal", false)),
       haptics_(params.param("haptic_feedback", false))
   {
-    if (ros::param::param("/use_sim_time", false))
-      throw std::invalid_argument("Hardware requires wall/real ROS time");
+    // Simulated time is allowed: the real device may run beside a Gazebo DRAGON.
+    // Output timing uses wall timers and freshness compares stamps on the same clock.
     if (!nh.getParam("joints", names_))
       throw std::invalid_argument("Missing joints");
     for (const auto& name : names_)
@@ -303,6 +306,8 @@ private:
     if ((has_config && config.getType() != Xml::TypeStruct) || (has_ids && ids.getType() != Xml::TypeStruct) ||
         (has_config && !dual_ && config.size() > kMaxServoCount))
       throw std::invalid_argument("Invalid actuators or physical servo ID table");
+    if (dual_)
+      expectIds(has_ids ? &ids : nullptr);
     if (!has_config)
       return;
     std::set<std::pair<std::string, int>> indexes, physical_ids;
@@ -337,6 +342,28 @@ private:
     }
   }
 
+  // Keep servo_ids as the single source of the physical IDs on each dual-Spinal bus.
+  void expectIds(Xml* ids)
+  {
+    if (!ids)
+    {
+      // Backward-compatible default: right 1-7 and left 11-17.
+      for (int id = 1; id <= 7; ++id)
+      {
+        buses_.at("right").expected_ids.insert(id);
+        buses_.at("left").expected_ids.insert(id + 10);
+      }
+      return;
+    }
+    for (auto it = ids->begin(); it != ids->end(); ++it)
+    {
+      const auto bus = it->first.substr(0, it->first.find('_'));
+      if (!buses_.count(bus) || !joints_.count(it->first) ||
+          !buses_.at(bus).expected_ids.insert(integer(*ids, it->first)).second)
+        throw std::invalid_argument("Invalid or duplicate physical servo ID for " + it->first);
+    }
+  }
+
   void verifyBoard(ros::NodeHandle& nh, const std::string& service, const std::string& bus)
   {
     auto client = nh.serviceClient<spinal::GetBoardInfo>(service);
@@ -345,13 +372,13 @@ private:
         board.response.boards.size() != 1 || board.response.boards.front().slave_id != 0)
       throw std::runtime_error("Expected one direct-UART board on " + bus);
     const auto& servos = board.response.boards.front().servos;
-    std::set<int> ids, expected;
+    std::set<int> ids;
     for (const auto& servo : servos)
       ids.insert(servo.id);
-    const int first = bus == "right" ? 1 : 11;
-    for (int id = first; id < first + 7; ++id)
-      expected.insert(id);
-    if (servos.size() != 7 || ids != expected)
+    // Only buses that are actually driven must have a complete ID table.
+    if (buses_.at(bus).expected_ids.size() != 7)
+      throw std::invalid_argument("servo_ids must list seven physical IDs on the " + bus + " bus");
+    if (servos.size() != 7 || ids != buses_.at(bus).expected_ids)
       throw std::runtime_error("Unexpected DYNAMIXEL IDs on " + bus);
     for (const auto& name : buses_.at(bus).joints)
     {

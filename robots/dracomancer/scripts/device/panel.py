@@ -23,7 +23,7 @@ class Panel(QWidget):
         super().__init__()
         self.setWindowTitle('Dracomancer — joint parameters')
         self.jsp = JointStatePublisher()
-        # JSP normally publishes joint_states. As in Mk-I, route its output to joint_cmd.
+        # JSP normally publishes joint_states; route its output to joint_cmd instead.
         # Do this before starting its loop so viewer/physics feedback has one owner.
         self.jsp.pub.unregister()
         self.jsp.pub = rospy.Publisher('joint_cmd', JointState, queue_size=1)
@@ -49,7 +49,7 @@ class Panel(QWidget):
         self.error_notice = QLabel('')
         layout.addWidget(self.error_notice)
         tabs = QTabWidget()
-        tabs.addTab(self.angles, 'Angles [rad] — Mk-I sliders')
+        tabs.addTab(self.angles, 'Angles [rad]')
         torque = QWidget()
         torque_layout = QVBoxLayout(torque)
         operation = ('Select the joints and HOLD for force feedback. Release to stop.'

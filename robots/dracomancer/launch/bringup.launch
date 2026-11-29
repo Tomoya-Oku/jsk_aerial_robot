@@ -26,26 +26,20 @@
 
   <arg name="assembly" default="false"/>
   <arg name="arm" default="$(eval 'both' if arg('dual_spinal') else 'right')" doc="Preview arms: both, right, or left."/>
-  <arg name="servo_ids" default="$(eval [1, 2, 3, 4, 5, 6, 7] + [11, 12, 13, 14, 15, 16, 17] if arg('arm') == 'both' else ([11, 12, 13, 14, 15, 16, 17] if arg('arm') == 'left' else [1, 2, 3, 4, 5, 6, 7]))"/>
   <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
        doc="Start the controllers even when operation is initially disabled."/>
-  <arg name="js_raw_topic" default="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/right')"/>
-  <arg name="left_js_raw_topic" default="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/left')"/>
-  <arg name="imu_topic" default="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/imu')"/>
+  <arg name="js_raw_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/right')"/>
+  <arg name="left_js_raw_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/left')"/>
+  <arg name="imu_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/imu')"/>
   <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
   <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
-  <arg name="device_joint_topic" default="/$(arg robot_ns)/measured_joint_states" />
   <arg name="enable_feasibility_gate" default="true" />
-  <arg name="feasibility_service" default="/$(arg target_ns)/shape_feasibility/check_shape" />
   <arg name="use_contact_wrench" default="false" />
   <arg name="enable_volume_radius_monitor" default="true" />
   <arg name="enable_shape_safety" default="true" />
   <arg name="enable_fc_min_lowpass" default="true" />
-  <arg name="monitor_force_inradius_topic" default="$(eval '/' + arg('target_ns') + '/debug/fc_f_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
-  <arg name="monitor_torque_inradius_topic" default="$(eval '/' + arg('target_ns') + '/debug/fc_t_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
-  <arg name="human_description" default="/$(arg robot_ns)/robot_description" />
   <arg name="enable_joint_angle_control" default="$(arg start_control)"
        doc="Enable the shape controller, including when start_control is false."/>
   <arg name="publish_joints_only_when_hovering" default="true" />
@@ -90,7 +84,8 @@
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
       <param name="dual_spinal" value="$(arg dual_spinal)"/>
       <param name="arm" value="$(arg arm)"/>
-      <rosparam param="servo_ids" subst_value="true">$(arg servo_ids)</rosparam>
+      <!-- Physical servo IDs come from the same hardware YAML as the direct driver. -->
+      <rosparam command="load" file="$(arg config)"/>
     </node>
     <node if="$(eval arg('panel') and arg('selected') != 'preview')" pkg="dracomancer" type="panel.py" name="panel" output="screen">
       <remap unless="$(eval arg('selected') == 'hardware')" from="joint_states" to="joint_cmd"/>
@@ -107,6 +102,7 @@
            if="$(eval (arg('start_control') or arg('enable_joint_angle_control')) and arg('selected') != 'preview')">
     <arg name="publish_joints_only_when_hovering"
          value="$(eval arg('selected') == 'hardware' or arg('publish_joints_only_when_hovering'))"/>
+    <arg name="hardware" value="$(eval arg('selected') == 'hardware')"/>
   </include>
 
   <group if="$(eval arg('start_control') and arg('selected') != 'preview')">
