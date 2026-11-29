@@ -14,7 +14,7 @@ Visualization Manager:
       Plane Cell Count: 20
       Cell Size: 0.25
     - Class: rviz/RobotModel
-      Name: "UNCALIBRATED - startup pose = zero"
+      Name: "UNCALIBRATED - servo angles"
       Enabled: true
       Robot Description: robot_description
       Visual Enabled: true

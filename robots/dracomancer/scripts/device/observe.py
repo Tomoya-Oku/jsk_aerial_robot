@@ -12,6 +12,7 @@ from std_msgs.msg import String
 
 
 ARM_IDS = {'right': list(range(1, 8)), 'left': list(range(11, 18))}
+POSITIVE_DIRECTION_ID = {'right': 5, 'left': 15}
 TIMEOUT = 0.5
 
 
@@ -19,6 +20,8 @@ class ArmState:
     def __init__(self, name, ids, prefix, suffix, model_joints):
         self.name = name
         self.ids = ids
+        # Direction follows the physical ID even if the board scan order changes.
+        self.directions = [1 if servo_id == POSITIVE_DIRECTION_ID[name] else -1 for servo_id in ids]
         if len(set(ids)) != 7:
             raise ValueError(f'{name}: servo_ids must contain seven unique bus IDs')
         self.joints = [f'{name}_joint_{i}' for i in range(1, 8)]
@@ -41,7 +44,7 @@ class ArmState:
                 raise ValueError(f'{name}: preview requires direct shaft drive without an external encoder')
         self.topic = f'{prefix}/servo/states{suffix}'
         self.previous = None
-        self.delta = [0]*7
+        self.position_ticks = []
         self.last_stamp = rospy.Time(0)
         self.last_received = time.monotonic()
         self.errors = {}
@@ -57,11 +60,11 @@ class ArmState:
             return False
         ticks = [by_index[index].angle for index in self.indexes]
         if self.previous is None:
-            self.previous = ticks
-        # Spinal publishes a signed 16-bit position. Unwrap successive samples so
-        # a count rollover does not create a full-scale jump in the preview.
-        for i, tick in enumerate(ticks):
-            self.delta[i] += (tick-self.previous[i]+32768) % 65536-32768
+            self.position_ticks = ticks.copy()
+        else:
+            # Unwrap the signed 16-bit positions across count rollovers.
+            for i, tick in enumerate(ticks):
+                self.position_ticks[i] += (tick-self.previous[i]+32768) % 65536-32768
         self.previous = ticks
         self.last_stamp = msg.stamp
         self.last_received = time.monotonic()
@@ -99,22 +102,24 @@ class Observer:
                             for arm in self.arms]
         self.timer = rospy.Timer(rospy.Duration(TIMEOUT), self.watchdog)
         for arm in self.arms:
-            rospy.logwarn('UNCALIBRATED read-only preview: %s IDs %s, startup pose = zero, signs = +1',
-                          arm.name, arm.ids)
+            rospy.logwarn('UNCALIBRATED read-only preview: %s IDs %s, servo angles, signs = %s',
+                          arm.name, arm.ids, arm.directions)
 
     def states(self, msg, arm):
         with self.lock:
             if not arm.update(msg):
                 return
-            # Each arm establishes its own zero and keeps its last valid pose.
-            angles = {joint: tick*2*math.pi/4096 for observed in self.arms
-                      for joint, tick in zip(observed.joints, observed.delta)}
+            self.publish_status()
+            # Wait for every selected arm before displaying the initial pose.
+            if any(observed.previous is None for observed in self.arms):
+                return
+            angles = {joint: direction*tick*2*math.pi/4096 for observed in self.arms
+                      for joint, tick, direction in zip(observed.joints, observed.position_ticks, observed.directions)}
             state = JointState()
             state.header.stamp = max(observed.last_stamp for observed in self.arms)
             state.name = self.names
             state.position = [angles.get(name, 0.0) for name in self.names]
             self.publisher.publish(state)
-            self.publish_status()
 
     def publish_status(self):
         now = time.monotonic()
@@ -125,7 +130,7 @@ class Observer:
             elif arm.previous is None:
                 label = 'waiting for the initial arm pose'
             else:
-                label = 'startup pose = zero'
+                label = 'showing servo angles'
             if arm.errors:
                 label += f', servo errors {arm.errors}'
             labels.append(f'{arm.name}: {label}')
