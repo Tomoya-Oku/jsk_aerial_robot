@@ -4,7 +4,7 @@ This extension is for Spinal → UART/RS485 → XM430-W350 (model 1020), Protoco
 firmware >=38. Neuron/CAN firmware is unchanged. The direct UART implementation
 supports at most `MAX_SERVO_NUM` (currently 10) motors. Do not map all 14 CAD joints
 to one direct UART handler without a separate capacity change.
-The H7 V2 Mk-II build (`DRACOMANCER_DUAL=1`) runs two dedicated RS485 workers.
+The Dracomancer build for H7 V2 (`DRACOMANCER_DUAL=1`) runs two dedicated RS485 workers.
 USART2 scans IDs 1–7 and USART6 scans IDs 11–17. The firmware exposes states,
 current commands, mode and board info under `right/` and `left/` to distinguish
 them from the unprefixed CAN interfaces. Dracomancer remaps these names.
@@ -12,7 +12,7 @@ Each bus has its own scan indexes and current sessions. The device uses its own 
 register settings rather than adding scan-indexed data to Spinal Flash.
 Build with `DRACOMANCER_DUAL=0` to use the original single-port interfaces.
 
-The Mk-II ROS interfaces are registered even when an RS485 bus fails startup.
+The Dracomancer ROS interfaces are registered even when an RS485 bus fails startup.
 Check the rosserial warning for the failing stage. With the Dracomancer bridge,
 call `/dracomancer/get_board_info/right` or `/dracomancer/get_board_info/left`
 to see the IDs detected at boot. State messages contain
@@ -41,7 +41,7 @@ readback checks, and a verified zero Goal Current before torque ON.
 Every current message carries equal-length `index`, `session`, `sequence`,
 `current` arrays, with unique valid indexes. `current` is signed 2.69mA units.
 The sequence must increase per session. Replays do not renew the deadline.
-The Mk-II ROS callbacks hand commands to the bus worker responsible for UART I/O.
+The Dracomancer ROS callbacks hand commands to the bus worker responsible for UART I/O.
 
 250ms without an accepted new command causes zero current and torque OFF,
 invalidates the token, and requires another PREPARE/ARM. This deadline runs on

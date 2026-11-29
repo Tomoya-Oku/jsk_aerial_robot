@@ -86,7 +86,7 @@
 #define DRACOMANCER_DUAL 1
 #endif
 #if DRACOMANCER_DUAL && (DSHOT || !DYNAMIXEL || KONDO)
-#error "Mk-II requires USART6 and two DYNAMIXEL RS485 buses"
+#error "Dracomancer requires USART6 and two DYNAMIXEL RS485 buses"
 #endif
 //* Do not change following code!!!
 ///////////////////////////////////

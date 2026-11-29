@@ -87,7 +87,7 @@ const char* DynamixelSerial::initRs485(UART_HandleTypeDef* huart, osMutexId* mut
     if (!stopped) fault = "could not verify torque OFF at startup";
     else if (!limit_read && !fault) fault = "could not read Current Limit at startup";
   }
-  // Mk-II does not register scan-indexed values in Spinal's legacy Flash layout.
+  // Dracomancer does not register scan-indexed values in Spinal's legacy Flash layout.
   return fault;
 }
 
