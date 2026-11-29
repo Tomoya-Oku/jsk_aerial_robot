@@ -124,7 +124,8 @@ class ControlPose:
         self.imu_topic = rospy.get_param("~imu_topic", "/dracomancer/imu")
         self.rate_hz = rospy.get_param("~rate", 40.0)
         self.wait_after_hover = rospy.get_param("~wait_after_hover", 3.0)
-        self.joy_timeout = float(rospy.get_param("~joy_timeout", 0.0))
+        # Stop on stale joystick input by default, matching control_attitude.py.
+        self.joy_timeout = float(rospy.get_param("~joy_timeout", 0.1))
         self.last_joy_time = None
 
         self.enabled = self.parse_bool_param(rospy.get_param("~enabled", False), False)
@@ -156,7 +157,8 @@ class ControlPose:
         self.flight_nav.yaw_nav_mode = FlightNav.NO_NAVIGATION
         self.flight_nav.roll_nav_mode = FlightNav.NO_NAVIGATION
         self.flight_nav.pitch_nav_mode = FlightNav.NO_NAVIGATION
-        if rospy.get_param("~velocity_only", False):
+        # Velocity-only navigation is the standard teleoperation mode.
+        if rospy.get_param("~velocity_only", True):
             # VEL_MODE integrates velocity into the existing hover target in
             # FlightNavigator. POS_VEL_MODE would overwrite position with zero.
             self.flight_nav.pos_xy_nav_mode = FlightNav.VEL_MODE

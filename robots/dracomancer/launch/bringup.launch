@@ -20,7 +20,6 @@
   <arg name="view_mode" default="false" doc="Use the operator's viewpoint for translation and rotation."/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="mapping_mode" default="shape"/>
-  <arg name="force_dimensions" default="2"/>
   <arg name="enable_haptics" default="false"/>
   <arg name="enable_position_control" default="true"/>
   <arg name="anchor_mode" default="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
@@ -39,44 +38,14 @@
   <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
   <arg name="device_joint_topic" default="/$(arg robot_ns)/measured_joint_states" />
   <arg name="enable_feasibility_gate" default="true" />
-  <arg name="feasibility_gate_mode" default="hold" />
   <arg name="feasibility_service" default="/$(arg target_ns)/shape_feasibility/check_shape" />
-  <arg name="robot_model_plugin_name" default="dragon/full_vectoring_robot_model" />
-  <arg name="shape_feasibility_prediction_mode" default="allocation" />
   <arg name="use_contact_wrench" default="false" />
-  <arg name="shape_feasibility_gimbal_feedback_topic" default="gimbals_ctrl" />
-  <arg name="shape_feasibility_baselink_rpy_topic" default="final_target_baselink_rpy" />
-  <arg name="shape_feasibility_baselink_odom_topic" default="uav/baselink/odom" />
-  <arg name="shape_feasibility_use_gimbal_feedback" default="true" />
-  <arg name="shape_feasibility_use_baselink_rpy_feedback" default="true" />
-  <arg name="shape_feasibility_use_baselink_odom_feedback" default="true" />
-  <arg name="shape_feasibility_feedback_timeout" default="0.25" />
-  <arg name="shape_feasibility_allocation_refine_max_iteration" default="5" />
-  <arg name="shape_feasibility_allocation_refine_threshold" default="0.0001" />
-  <arg name="feasibility_rate" default="10.0" />
-  <arg name="force_radius_threshold" default="0.108990" />
-  <arg name="torque_radius_threshold" default="0.015400" />
-  <arg name="force_radius_recover_threshold" default="0.249220" />
-  <arg name="torque_radius_recover_threshold" default="0.278159" />
   <arg name="enable_volume_radius_monitor" default="true" />
   <arg name="enable_shape_safety" default="true" />
-  <arg name="missing_inradius_scale" default="1.0" />
-  <arg name="min_safety_scale" default="0.0" />
-  <arg name="force_inradius_min" default="0.249220" />
-  <arg name="torque_inradius_min" default="0.278159" />
-  <arg name="force_inradius_hard_min" default="0.108990" />
-  <arg name="torque_inradius_hard_min" default="0.015400" />
-  <arg name="inradius_timeout" default="0.5" />
-  <arg name="safety_log_period" default="1.0" />
   <arg name="enable_fc_min_lowpass" default="true" />
-  <arg name="fc_min_lowpass_cutoff_hz" default="2.0" />
   <arg name="monitor_force_inradius_topic" default="$(eval '/' + arg('target_ns') + '/debug/fc_f_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
   <arg name="monitor_torque_inradius_topic" default="$(eval '/' + arg('target_ns') + '/debug/fc_t_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
-  <arg name="max_step" default="0.015" />
-  <arg name="max_joint_velocity" default="0.1" />
   <arg name="human_description" default="/$(arg robot_ns)/robot_description" />
-  <arg name="position_velocity_only" default="true" />
-  <arg name="joy_timeout" default="0.1" />
   <arg name="enable_joint_angle_control" default="$(arg start_control)"
        doc="Enable the shape controller, including when start_control is false."/>
   <arg name="publish_joints_only_when_hovering" default="true" />
@@ -162,8 +131,6 @@
       <arg name="shape_config" value="$(arg shape_config)"/>
       <arg name="view_mode" value="$(arg view_mode)"/>
       <arg name="enable_position_control" value="$(arg enable_position_control)"/>
-      <arg name="position_velocity_only" value="$(arg position_velocity_only)"/>
-      <arg name="joy_timeout" value="$(arg joy_timeout)"/>
-    </include>
+            </include>
   </group>
 </launch>

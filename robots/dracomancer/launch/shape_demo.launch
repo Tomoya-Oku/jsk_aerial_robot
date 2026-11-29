@@ -16,7 +16,6 @@
   <arg name="comparison_origin" value="$(eval [0.0, arg('display_gap') / 2.0, 1.55])"/>
   <arg name="mapping_mode" default="$(eval 'dual_shape' if arg('assembly') else 'shape')"/>
   <arg name="assembly_alignment" value="$(eval [0.0, 0.0, -pi / 2 if arg('mapping_mode') == 'dual_shape' else pi])"/>
-  <arg name="force_dimensions" default="2"/>
   <arg name="torso_point" default="[0, 0, 0]"/>
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
     <arg name="world_name" value="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"/>
@@ -56,8 +55,7 @@
     <arg name="assembly" value="$(arg assembly)"/>
     <arg name="mount_height" value="$(arg display_height)"/>
     <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-    <arg name="force_dimensions" value="$(arg force_dimensions)"/>
-    <arg name="shape_config" value="$(arg shape_config)"/>
+      <arg name="shape_config" value="$(arg shape_config)"/>
     <arg name="enabled" value="true"/>
     <arg name="publish_joints_only_when_hovering" value="false"/>
     <arg name="enable_feasibility_gate" value="$(eval not arg('geometry_only'))"/>

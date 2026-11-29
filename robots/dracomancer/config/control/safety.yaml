@@ -1,0 +1,29 @@
+# DRAGON-dependent feasibility and safety settings for the shape controller.
+# Loaded privately into control_shape.py, volume_radius_monitor (monitor mode),
+# and shape_feasibility_node; each node reads only its own keys.
+# Values that are generic software behavior stay as node defaults.
+
+# Shape-feasibility service (shape_feasibility_node).
+robot_model_plugin_name: dragon/full_vectoring_robot_model
+use_baselink_odom_feedback: true
+# Fixed here instead of following /dragon/controller/allocation_refine_*.
+allocation_refine_max_iteration: 5
+allocation_refine_threshold: 0.0001
+
+# Shape gate in control_shape.py: hold below the hard threshold and resume
+# above the recover threshold (fc_f_min / fc_t_min feasible-set radii).
+# Derived from figures/20260630_225241_fc_thresholds_4096grid_6ef67184.
+force_radius_threshold: 0.108990
+torque_radius_threshold: 0.015400
+force_radius_recover_threshold: 0.249220
+torque_radius_recover_threshold: 0.278159
+# DRAGON joint command rate limits [rad per step, rad/s].
+max_step: 0.015
+max_joint_velocity: 0.1
+
+# Safety scale in volume_radius_monitor: scale down below *_min and stop
+# below *_hard_min (same margins as the shape gate above).
+force_inradius_min: 0.249220
+torque_inradius_min: 0.278159
+force_inradius_hard_min: 0.108990
+torque_inradius_hard_min: 0.015400
