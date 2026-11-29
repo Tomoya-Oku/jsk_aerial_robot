@@ -12,9 +12,9 @@ from nav_msgs.msg import Odometry
 from spinal.msg import Imu as SpinalImu
 from std_msgs.msg import Bool, Empty, Float32MultiArray, String, UInt8
 
-from control.contacts import ContactModel, anchor_position
-from control.pose import matrix_rpy, quat_from_euler, quaternion_matrix
-from control.shape import DRAGON_JOINTS, rpy_matrix, vector
+from retarget.contacts import ContactModel, anchor_position
+from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
+from retarget.shape import DRAGON_JOINTS, rpy_matrix, vector
 
 
 # --------------------------------------------------------------------------

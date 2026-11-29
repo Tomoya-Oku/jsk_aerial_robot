@@ -7,7 +7,7 @@ from geometry_msgs.msg import Point
 from sensor_msgs.msg import JointState
 from visualization_msgs.msg import Marker, MarkerArray
 
-from control.shape import BimanualHumanChain, DRAGON_JOINTS, DragonChain, UrdfModel
+from retarget.shape import BimanualHumanChain, DRAGON_JOINTS, DragonChain, UrdfModel
 
 
 class Centerline:

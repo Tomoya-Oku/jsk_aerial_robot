@@ -10,8 +10,8 @@ from geometry_msgs.msg import QuaternionStamped
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Bool, Float32MultiArray, UInt8
 
-from control.pose import matrix_rpy, quat_from_euler, quaternion_matrix
-from control.shape import rotation, rpy_matrix, vector
+from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
+from retarget.shape import rotation, rpy_matrix, vector
 
 
 class ControlAttitude:

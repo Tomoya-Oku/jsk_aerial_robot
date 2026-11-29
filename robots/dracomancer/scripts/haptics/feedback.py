@@ -9,9 +9,9 @@ from geometry_msgs.msg import WrenchStamped
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
-from control.contacts import ContactInputs, ContactModel
-from control.output_lock import claim_output
-from control.shape import DRAGON_JOINTS, DragonChain, JointMapper, UrdfModel, make_mapper
+from retarget.contacts import ContactInputs, ContactModel
+from retarget.output_lock import claim_output
+from retarget.shape import DRAGON_JOINTS, DragonChain, JointMapper, UrdfModel, make_mapper
 
 
 def _reflect(mapping, robot_jacobian, wrench, gain):
@@ -145,9 +145,12 @@ class Feedback:
         xml = rospy.get_param('/'+self.robot+'/robot_description')
         dragon = DragonChain(UrdfModel(xml), self.config['dragon_tail'])
         rest = rospy.get_param('~startup_pose', [0., np.pi/2]*3)
+        # Explicit device flag, not /use_sim_time: the real device may run
+        # beside a simulated DRAGON and must keep the calibration check.
+        self.hardware = rospy.get_param('~hardware', False)
         self.mapper = make_mapper(
             human, dragon, self.config, rest, self.mode,
-            simulation=rospy.get_param('/use_sim_time', False))
+            simulation=not self.hardware)
         self.contact_model = ContactModel(xml)
         self.names = self.mapper.human.names
         n = len(self.names)
@@ -164,7 +167,6 @@ class Feedback:
         self.data = None
         self.received = 0.
         self.contacts=ContactInputs(rospy.get_param('~contacts',[{}]),self.robot)
-        self.hardware = rospy.get_param('~hardware', False)
         self.hardware_limits = None
         if self.hardware:
             rospy.Subscriber(self.device+'/control/status', String, self.hardware_status, queue_size=1)

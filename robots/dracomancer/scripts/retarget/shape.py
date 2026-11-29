@@ -3,15 +3,18 @@
 
 All FK is in a fixed mounting frame. Alignment is a calibration constant;
 in particular it never cancels a moving shoulder rotation.
+
+Python parses the URDF and validates the configuration; the per-cycle FK,
+centerline sampling, shape solve and mapping Jacobian run in the C++
+module retarget._kernel (src/kinematics/retarget.cpp).
 """
-import time
 import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from . import _shape_kernel
-
-_sample_centerlines = _shape_kernel.sample_centerlines
+from . import _kernel
+# Re-exported: callers import rotation helpers from this module as well.
+from .pose import rotation, rpy_matrix  # noqa: F401
 
 DRAGON_JOINTS = ["joint%d_%s" % (i, axis)
                  for i in range(1, 4) for axis in ("pitch", "yaw")]
@@ -51,15 +54,6 @@ def finite_jacobian(function, position, step=1e-6):
     if not np.all(np.isfinite(result)):
         raise ValueError("mapping derivative is not finite")
     return result
-
-
-def rotation(axis, angle):
-    result = _shape_kernel.axis_rotation(np.ascontiguousarray(axis, dtype=float), angle)
-    return np.asarray(result).reshape(3, 3)
-
-
-def rpy_matrix(rpy):
-    return np.asarray(_shape_kernel.rpy_matrix(np.ascontiguousarray(rpy, dtype=float))).reshape(3, 3)
 
 
 def transform(xyz=(0, 0, 0), rpy=(0, 0, 0)):
@@ -111,29 +105,6 @@ class UrdfModel:
             tip = joint["parent"]
         return chain[::-1]
 
-    def pose(self, base, tip, values, cache=None, enforce_limits=True):
-        cache = {} if cache is None else cache
-        result = np.eye(4)
-        for joint in self.chain(base, tip):
-            if joint["child"] in cache:
-                result = cache[joint["child"]]
-                continue
-            motion = np.eye(4)
-            if joint["kind"] != "fixed":
-                if joint["kind"] not in ("revolute", "continuous"):
-                    raise ValueError("unsupported URDF joint type")
-                angle = float(values[joint["name"]])  # missing names are errors
-                if not np.isfinite(angle):
-                    raise ValueError("non-finite joint angle")
-                motion[:3, :3] = joint_rotation(joint, angle)
-                limit = joint["limit"]
-                if enforce_limits and joint["kind"] == "revolute" and limit is not None:
-                    if not float(limit.get("lower")) - 1e-8 <= angle <= float(limit.get("upper")) + 1e-8:
-                        raise ValueError("input joint outside URDF limits")
-            result = result.dot(joint["origin"]).dot(motion)
-            cache[joint["child"]] = result
-        return result
-
     def limits(self, names):
         lower, upper, velocity = [], [], []
         for name in names:
@@ -155,21 +126,30 @@ def joint_rotation(joint, angle):
     return np.eye(3) + np.sin(angle)*joint["skew"] + (1-np.cos(angle))*joint["skew2"]
 
 
-def centerline(points, samples=20, alignment=(0, 0, 0), origin=None):
-    """Equal arc-length samples, translated and divided by total polyline length."""
-    points = np.asarray(points, dtype=float)
-    if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2 or not np.all(np.isfinite(points)):
-        raise ValueError("invalid centerline points")
-    lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
-    if np.any(lengths <= 1e-10) or int(samples) != samples or samples < 2:
-        raise ValueError("zero-length segment or invalid sample count")
-    arc = np.r_[0., np.cumsum(lengths)]
-    targets = np.linspace(0., arc[-1], samples)
-    sampled = np.column_stack([np.interp(targets, arc, points[:, i]) for i in range(3)])
-    align = np.asarray(alignment)
-    align = align if align.shape == (3, 3) else rpy_matrix(alignment)
-    reference = points[0] if origin is None else vector(origin, 3)
-    return ((sampled - reference) / arc[-1]).dot(align.T)
+def pack_chain(chain, names):
+    """Pack a serial chain for the C++ kernel; movable joints index into `names`."""
+    fields = []
+    for joint in chain:
+        if joint['kind'] == 'fixed':
+            index = -1
+        elif joint['kind'] in ('continuous', 'revolute') and joint['name'] in names:
+            index = names.index(joint['name'])
+        else:
+            return None
+        pose = joint['origin']
+        axis = joint['axis'] / np.linalg.norm(joint['axis'])
+        fields.append(np.r_[pose[:3, :3].ravel(), pose[:3, 3], axis, index])
+    return np.asarray(fields, dtype=float).reshape(-1, 16)
+
+
+def joint_bounds(model, names):
+    """Per-joint input limits; continuous or unlimited joints are unbounded."""
+    lower, upper = np.full(len(names), -np.inf), np.full(len(names), np.inf)
+    for i, name in enumerate(names):
+        joint = model.joints[name]
+        if joint['kind'] == 'revolute' and joint['limit'] is not None:
+            lower[i], upper[i] = float(joint['limit'].get('lower')), float(joint['limit'].get('upper'))
+    return lower, upper
 
 
 class HumanChain:
@@ -188,14 +168,28 @@ class HumanChain:
         if len(self.required) != 7:
             raise ValueError("human centerline must use seven URDF joints")
         self.names = [j['name'] for j in model.chain(self.base, self.nodes[-1]['link']) if j['kind'] != 'fixed']
+        if set(self.names) != self.required:
+            raise ValueError("human centerline nodes must lie on one arm chain")
+        self.native = self.native_shape(np.eye(3), 2)
+
+    def arm_nodes(self, names):
+        nodes = []
+        for node in self.nodes:
+            packed = pack_chain(self.model.chain(self.base, node["link"]), names)
+            if packed is None:
+                raise ValueError("unsupported URDF joint type")
+            nodes.append((packed, vector(node["xyz"], 3)))
+        return nodes
+
+    def native_shape(self, alignment, samples):
+        lower, upper = joint_bounds(self.model, self.names)
+        return _kernel.HumanShape([self.arm_nodes(self.names)], self.torso, lower, upper, alignment, samples)
+
+    def q(self, values):
+        return vector([values[name] for name in self.names], len(self.names))  # missing names are errors
 
     def points(self, values):
-        points = [self.torso]
-        cache = {}
-        for node in self.nodes:
-            pose = self.model.pose(self.base, node["link"], values, cache)
-            points.append(pose[:3, :3].dot(vector(node["xyz"], 3)) + pose[:3, 3])
-        return np.asarray(points)
+        return self.native.points(self.q(values))
 
 
 class DragonChain:
@@ -212,31 +206,14 @@ class DragonChain:
         if [j["name"] for j in self.chain if j["kind"] != "fixed"] != DRAGON_JOINTS:
             raise ValueError("unexpected DRAGON joint order")
         self.lower, self.upper, self.velocity = model.limits(DRAGON_JOINTS)
-        self.native_chain = None
-        self.native_frames = None
-        self.native_chain = self.pack_chain(self.chain)
+        chain = pack_chain(self.chain, DRAGON_JOINTS)
         try:
-            frames = [self.pack_chain(model.chain('link1', link)) for link in ('fc', 'inter_joint2')]
+            frames = tuple(pack_chain(model.chain('link1', link), DRAGON_JOINTS) for link in ('fc', 'inter_joint2'))
         except ValueError:
-            # Preserve root-based FK for an alternative layout.
-            frames = [None, None]
-        if all(frame is not None for frame in frames):
-            self.native_frames = frames
-
-    @staticmethod
-    def pack_chain(chain):
-        fields = []
-        for joint in chain:
-            if joint['kind'] == 'fixed':
-                index = -1
-            elif joint['kind'] in ('continuous', 'revolute') and joint['name'] in DRAGON_JOINTS:
-                index = DRAGON_JOINTS.index(joint['name'])
-            else:
-                return None
-            pose = joint['origin']
-            axis = joint['axis'] / np.linalg.norm(joint['axis'])
-            fields.append(np.r_[pose[:3, :3].ravel(), pose[:3, 3], axis, index])
-        return np.asarray(fields, dtype=float).reshape(-1, 16)
+            frames = (None, None)
+        # Centered (bimanual) shapes need both frames; single-arm shapes do not.
+        frames = frames if all(frame is not None for frame in frames) else None
+        self.native = _kernel.DragonShape(chain, frames, self.tail, self.lower, self.upper)
 
     def centerlines(self, angles, samples, alignment, centered):
         angles = np.ascontiguousarray(angles, dtype=float)
@@ -246,32 +223,10 @@ class DragonChain:
             raise ValueError("input joint outside URDF limits")
         if not len(angles):
             return np.empty((0, samples, 3))
-        if self.native_chain is not None and (not centered or self.native_frames is not None):
-            empty = self.native_chain[:0]
-            fc, mid = self.native_frames if centered else (empty, empty)
-            result = np.empty((len(angles), samples, 3))
-            _sample_centerlines(angles, self.native_chain, fc, mid, self.tail,
-                                np.ascontiguousarray(alignment, dtype=float), result, centered)
-            return result
-        if centered:
-            points = (self.points_mid(q) for q in angles)
-            origin = [0, 0, 0]
-        else:
-            points = [self.points(angles[0])] if len(angles) == 1 else self.point_batch(angles)
-            origin = None
-        return np.array([centerline(line, samples, alignment, origin) for line in points])
-
-    def points_mid(self, q):
-        """Tail-to-head polyline, in fixed FC axes about joint2_pitch."""
-        values = dict(zip(DRAGON_JOINTS, vector(q, 6)))
-        root_fc = self.model.pose(self.model.root, 'fc', values)
-        root_tail = self.model.pose(self.model.root, 'link4', values)
-        root_tail[:3, 3] += root_tail[:3, :3] @ self.tail
-        fc_tail = np.linalg.inv(root_fc) @ root_tail
-        fc_mid = np.linalg.inv(root_fc) @ self.model.pose(self.model.root, 'inter_joint2', values)
-        return self.points(q) @ fc_tail[:3, :3].T + fc_tail[:3, 3] - fc_mid[:3, 3]
+        return self.native.centerlines(angles, int(samples), np.asarray(alignment, dtype=float), centered)
 
     def points(self, q):
+        """Display polyline (link4-tail frame); the controllers use centerlines()."""
         q = vector(q, 6)
         pose, points = np.eye(4), [np.zeros(3)]
         for joint in self.chain:
@@ -287,34 +242,10 @@ class DragonChain:
         points.append(root[:3, 3].copy())
         return (np.asarray(points[::-1]) - root[:3, 3]).dot(root[:3, :3])
 
-    def point_batch(self, angles):
-        """Evaluate the six finite-difference chains together to bound Python work."""
-        angles = np.asarray(angles, dtype=float)
-        if angles.ndim != 2 or angles.shape[1] != 6 or not np.all(np.isfinite(angles)):
-            raise ValueError("invalid joint angle batch")
-        count = len(angles)
-        pose = np.broadcast_to(np.eye(4), (count, 4, 4)).copy()
-        points = [np.zeros((count, 3))]
-        for joint in self.chain:
-            pose = pose @ joint["origin"]
-            if np.linalg.norm(joint["origin"][:3, 3]) > 1e-10:
-                points.append(pose[:, :3, 3].copy())
-            if joint["kind"] != "fixed":
-                angle = angles[:, DRAGON_JOINTS.index(joint["name"])]
-                motion = np.broadcast_to(np.eye(4), (count, 4, 4)).copy()
-                motion[:, :3, :3] = (np.eye(3) + np.sin(angle)[:, None, None]*joint["skew"]
-                                     + (1-np.cos(angle))[:, None, None]*joint["skew2"])
-                pose = pose @ motion
-        root = pose[:, :3, 3] + np.einsum("nij,j->ni", pose[:, :3, :3], self.tail)
-        points.append(root)
-        points = np.stack(points[::-1], axis=1)-root[:, None, :]
-        return np.einsum("nki,nij->nkj", points, pose[:, :3, :3])
-
-
 def limit_step(current, target, velocity, dt, max_step):
     """Limit each axis using elapsed time; no accumulated catch-up motion."""
     vectors = [np.ascontiguousarray(v, dtype=float) for v in (current, target, velocity)]
-    return np.asarray(_shape_kernel.limit_step(*vectors, dt, max_step))
+    return np.asarray(_kernel.limit_step(*vectors, dt, max_step))
 
 
 class ShapeMapper:
@@ -343,96 +274,29 @@ class ShapeMapper:
         if np.any(self.rest < dragon.lower) or np.any(self.rest > dragon.upper):
             raise ValueError("rest pose outside DRAGON limits")
 
+        # Per-cycle solve and Jacobian run natively with the validated settings.
+        self.native = _kernel.ShapeMapping(
+            human.native_shape(self.human_alignment, self.samples), dragon.native, self.samples,
+            self.dragon_alignment, self.sqrt_w, self.rest, self.lam, self.rho, self.damping,
+            self.epsilon, self.tolerance, self.budget, self.iterations)
+
     def dragon_shape(self, q):
-        return self.dragon.centerlines([q], self.samples, self.dragon_alignment, self.centered)[0]
+        return self.native.dragon_shape(vector(q, 6))
 
     def human_shape(self, values):
-        return centerline(self.human.points(values), self.samples,
-                          self.human_alignment,
-                          self.human.body(values) if isinstance(self.human, BimanualHumanChain) else None)
+        return self.native.human_shape(self.human.q(values))
 
     def solve(self, target, previous, initial=None):
-        start = time.perf_counter()
-        previous = vector(previous, 6)
-        q = previous.copy() if initial is None else vector(initial, 6).copy()
+        """eq:shape-retargeting; over-budget results return the previous command."""
         target = np.asarray(target, dtype=float)
         if target.shape != (self.samples, 3) or not np.all(np.isfinite(target)):
             raise ValueError("invalid target shape")
-        if np.any(q < self.dragon.lower - 1e-8) or np.any(q > self.dragon.upper + 1e-8):
-            raise ValueError("previous command outside DRAGON limits")
-        q = np.clip(q, self.dragon.lower, self.dragon.upper)
-
-        def residual(q):
-            return (self.dragon_shape(q) - target).ravel() * self.sqrt_w
-
-        def cost(q, residual):
-            return residual.dot(residual) + self.lam * np.sum((q - previous)**2) + self.rho * np.sum((q - self.rest)**2)
-
-        residual_q = residual(q)
-        n = 0
-        for n in range(1, self.iterations + 1):
-            if time.perf_counter() - start > self.budget:
-                break
-            steps = np.where(q+self.epsilon <= self.dragon.upper, self.epsilon, -self.epsilon)
-            perturbed = np.tile(q, (6, 1))
-            perturbed[np.arange(6), np.arange(6)] += steps
-            shapes = self.dragon.centerlines(perturbed, self.samples, self.dragon_alignment, self.centered)
-            residuals = (shapes-target).reshape(6, -1)*self.sqrt_w
-            jac = ((residuals-residual_q)/steps[:, None]).T
-            lhs = jac.T.dot(jac) + (self.lam + self.rho + self.damping) * np.eye(6)
-            rhs = -jac.T.dot(residual_q) - self.lam*(q-previous) - self.rho*(q-self.rest)
-            # An unconstrained GN step followed by clipping can stall at a bound:
-            # outward yaw motion can dominate the other useful directions. Solve
-            # again on the free axes when an active bound blocks that direction.
-            free = np.ones(6, dtype=bool)
-            step = np.zeros(6)
-            for _ in range(7):
-                step[:] = 0.
-                if not np.any(free):
-                    break
-                step[free] = np.linalg.solve(lhs[np.ix_(free, free)], rhs[free])
-                blocked = (((q >= self.dragon.upper-1e-10) & (step > 0)) |
-                           ((q <= self.dragon.lower+1e-10) & (step < 0))) & free
-                if not np.any(blocked):
-                    break
-                free[blocked] = False
-            if not np.all(np.isfinite(step)):
-                raise ValueError("non-finite solver step")
-            if np.linalg.norm(step) < self.tolerance:
-                break
-            old_cost = cost(q, residual_q)
-            for fraction in (1., .5, .25, .125, .0625, .03125, .015625, .0078125):
-                candidate = np.clip(q + fraction*step, self.dragon.lower, self.dragon.upper)
-                new_residual = residual(candidate)
-                if cost(candidate, new_residual) < old_cost:
-                    q, residual_q = candidate, new_residual
-                    break
-            else:
-                break
-        elapsed = time.perf_counter() - start
-        ok = elapsed <= self.budget
-        # An over-budget iterate is never forwarded, even if its cost improved.
-        if not ok:
-            q = previous.copy()
-            residual_q = residual(q)
-        return dict(q=q, rmse=float(np.linalg.norm(residual_q)), seconds=elapsed,
-                    iterations=n, ok=ok, status="success" if ok else "timeout")
+        return self.native.solve(target, vector(previous, 6), None if initial is None else vector(initial, 6))
 
     def mapping_jacobian(self, values, previous, nominal=None):
         """Freeze history/rest and warm-start both perturbations at one branch."""
-        names = self.human.names
-        if nominal is None:
-            result = self.solve(self.human_shape(values), previous)
-            if not result['ok']:
-                raise ValueError('nominal shape mapping unavailable')
-            nominal = result['q']
-        def reference(q):
-            target = self.human_shape(dict(values, **dict(zip(names, q))))
-            result = self.solve(target, previous, initial=nominal)
-            if not result['ok']:
-                raise ValueError('perturbed shape mapping unavailable')
-            return result['q']
-        return finite_jacobian(reference, [values[n] for n in names], self.epsilon)
+        return self.native.mapping_jacobian(self.human.q(values), vector(previous, 6),
+                                            None if nominal is None else vector(nominal, 6))
 
 
 class BimanualHumanChain:
@@ -446,9 +310,19 @@ class BimanualHumanChain:
         self.names = [f'{side}_joint_{i}' for side in ('left', 'right') for i in range(1, 8)]
         if len(self.required) != 14 or set(self.names) != self.required:
             raise ValueError('fourteen CAD arm joints required')
+        self.model = model
+        self.native = self.native_shape(np.eye(3), 2)
+
+    def native_shape(self, alignment, samples):
+        lower, upper = joint_bounds(self.model, self.names)
+        arms = [self.left.arm_nodes(self.names), self.right.arm_nodes(self.names)]
+        return _kernel.HumanShape(arms, np.zeros(3), lower, upper, alignment, samples)
+
+    def q(self, values):
+        return vector([values[name] for name in self.names], len(self.names))
 
     def points(self, values):
-        return np.r_[self.left.points(values)[1:][::-1], self.right.points(values)[1:]]
+        return self.native.points(self.q(values))
 
     def body(self, values):
         points = self.points(values)

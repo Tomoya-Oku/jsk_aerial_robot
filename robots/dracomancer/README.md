@@ -16,22 +16,22 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 | `urdf/` | CAD基準URDFと、標準・CAD表示共通のXacro |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品のSTL |
 | `config/model/` | 関節定義、CAD情報、関節対応表 |
-| `config/device/` | 実機設定（`hardware.yaml`）とジョイスティック校正値 |
+| `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）とジョイスティック校正値 |
 | `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON依存の可行性・安全閾値（`safety.yaml`） |
 | `config/simulation/` | Gazeboのコントローラと接触壁の設定 |
 | `config/visualization/` | RViz・PlotJugglerの表示設定 |
 | `launch/` | 起動ファイル（`bringup`、`shape_demo`、`haptics`ほか）と起動構成図`system.svg` |
 | `src/device/` | Spinal直結制御、計測プレビュー、ジョイスティック入力・校正のC++ノード |
-| `src/control/` | 出力排他、回転演算、角速度制限のC++基礎機能 |
+| `src/control/` | 出力排他と角速度制限のC++基礎機能 |
 | `src/feasibility/` | 候補形状の可行性を評価するROSサービス |
 | `src/safety/` | 力・トルク余裕のフィルタと監視 |
-| `src/kinematics/` | 順運動学と中心線サンプリングのPython拡張 |
+| `src/kinematics/` | 形状写像の求解・写像ヤコビアン・接触ヤコビアンなど計算負荷の大きい処理（pybind11拡張`retarget._kernel`） |
 | `src/simulation/` | viewer／Gazeboの関節制御と壁接触プラグイン |
 | `scripts/device/` | 関節操作GUIと中心線の表示 |
-| `scripts/control/` | 形状写像と接触計算、C++基礎機能へのバインディング |
 | `scripts/teleop/` | DRAGONの関節角・位置・姿勢の操作 |
 | `scripts/haptics/` | 力覚フィードバック |
 | `scripts/simulation/` | 地上デモの軌道と接触壁の設置 |
+| `scripts/retarget/` | 写像の共通Pythonモジュール（URDF読み込み・設定検証・関節写像・接触入力・出力排他・回転変換） |
 | `scripts/record.sh` | bringup起動中のROS bag記録 |
 | `srv/` | 形状可行性サービスの定義 |
 | `figures/scripts/` | オフラインの作図スクリプト（`launch/system.svg`の生成を含む） |
@@ -95,22 +95,22 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 | `urdf/` | CAD-based URDF and the Xacro shared by the standard and assembly views |
 | `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
 | `config/model/` | Joint definitions, CAD data, and joint mapping table |
-| `config/device/` | Hardware configuration (`hardware.yaml`) and joystick calibration |
+| `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs) and joystick calibration |
 | `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |
 | `config/simulation/` | Gazebo controllers and contact wall settings |
 | `config/visualization/` | RViz and PlotJuggler layouts |
 | `launch/` | Launch files (`bringup`, `shape_demo`, `haptics`, and others) and the launch diagram `system.svg` |
 | `src/device/` | C++ nodes for direct Spinal control, measurement preview, and joystick input and calibration |
-| `src/control/` | C++ core: output ownership, rotation math, and joint rate limits |
+| `src/control/` | C++ core: output ownership and joint rate limits |
 | `src/feasibility/` | ROS service that evaluates the feasibility of candidate shapes |
 | `src/safety/` | Force and torque margin filtering and monitoring |
-| `src/kinematics/` | Python extension for forward kinematics and centerline sampling |
+| `src/kinematics/` | Heavy numerics: shape solve, mapping Jacobian, and contact Jacobian (pybind11 extension `retarget._kernel`) |
 | `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
 | `scripts/device/` | Joint panel GUI and centerline visualization |
-| `scripts/control/` | Shape mapping, contact calculations, and bindings to the C++ core |
 | `scripts/teleop/` | DRAGON joint, position, and attitude control |
 | `scripts/haptics/` | Haptic feedback |
 | `scripts/simulation/` | Ground demo trajectories and contact wall setup |
+| `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, output ownership, rotations) |
 | `scripts/record.sh` | ROS bag recording while bringup is running |
 | `srv/` | Shape feasibility service definition |
 | `figures/scripts/` | Offline plotting scripts (including the `launch/system.svg` generator) |

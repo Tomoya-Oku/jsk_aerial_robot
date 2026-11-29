@@ -11,8 +11,8 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, Float64, Float64MultiArray, String, UInt8
 from visualization_msgs.msg import Marker, MarkerArray
 
-from control.contacts import ContactInputs, ContactModel
-from control.shape import DRAGON_JOINTS, DragonChain, UrdfModel, limit_step, make_mapper, vector
+from retarget.contacts import ContactInputs, ContactModel
+from retarget.shape import DRAGON_JOINTS, DragonChain, UrdfModel, limit_step, make_mapper, vector
 from dracomancer.srv import ShapeFeasibility, ShapeFeasibilityRequest
 
 
@@ -23,7 +23,7 @@ class ControlJoints:
         self.device_ns = rospy.get_param('~device_ns', '/dracomancer').rstrip('/')
         self.mapping_mode = rospy.get_param('~mapping_mode', 'shape')
         if self.mapping_mode not in ('shape', 'joint', 'dual_shape', 'dual_joint'):
-            raise ValueError('Mk-I mappings were removed; use shape, joint, dual_shape, or dual_joint')
+            raise ValueError('mapping_mode must be shape, joint, dual_shape, or dual_joint')
         if rospy.get_param('~feasibility_gate_mode', 'hold') != 'hold':
             raise ValueError('Dracomancer shape control supports only the hold feasibility gate')
         self.rate_hz = float(rospy.get_param('~rate', 40.0))
@@ -49,10 +49,14 @@ class ControlJoints:
         self.feasibility_service_name = rospy.get_param('~feasibility_service', '/' + self.robot_name + '/shape_feasibility/check_shape')
         self.feasibility_service_timeout = float(rospy.get_param('~feasibility_service_timeout', 2.))
         self.feasibility_rate = float(rospy.get_param('~feasibility_rate', 10.))
-        self.force_radius_threshold = float(rospy.get_param('~force_radius_threshold', .108990))
-        self.torque_radius_threshold = float(rospy.get_param('~torque_radius_threshold', .015400))
-        self.force_radius_recover_threshold = float(rospy.get_param('~force_radius_recover_threshold', .249220))
-        self.torque_radius_recover_threshold = float(rospy.get_param('~torque_radius_recover_threshold', .278159))
+        # The gate shares the volume_radius_monitor margins (*_inradius_hard_min / *_inradius_min)
+        # so one YAML entry sets both; the older *_radius_* names still take precedence.
+        def margin(name, shared, default):
+            return float(rospy.get_param('~' + name, rospy.get_param('~' + shared, default)))
+        self.force_radius_threshold = margin('force_radius_threshold', 'force_inradius_hard_min', .108990)
+        self.torque_radius_threshold = margin('torque_radius_threshold', 'torque_inradius_hard_min', .015400)
+        self.force_radius_recover_threshold = margin('force_radius_recover_threshold', 'force_inradius_min', .249220)
+        self.torque_radius_recover_threshold = margin('torque_radius_recover_threshold', 'torque_inradius_min', .278159)
         self.valid_thresholds(self.force_radius_threshold, self.force_radius_recover_threshold)
         self.valid_thresholds(self.torque_radius_threshold, self.torque_radius_recover_threshold)
         self.feasibility_hysteresis_holding = False
@@ -350,7 +354,9 @@ class ControlJoints:
                 raise ValueError("dragon_tail disagrees with loaded DRAGON model")
             self.shape_mapper = make_mapper(
                 human, chain, config, self.startup_pose, self.mapping_mode,
-                simulation=rospy.get_param('/use_sim_time', False))
+                # Explicit device flag, not /use_sim_time: the real device may run
+                # beside a simulated DRAGON. Default to the safe hardware check.
+                simulation=not rospy.get_param('~hardware', True))
             self.shape_update_rate = float(config.get("update_rate", 10.))
             if not np.isfinite(self.shape_update_rate) or self.shape_update_rate <= 0:
                 self.shape_mapper = None

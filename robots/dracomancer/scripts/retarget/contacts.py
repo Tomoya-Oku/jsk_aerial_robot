@@ -1,9 +1,17 @@
-"""Contact wrench inputs, reference-frame transformations and robot kinematics."""
+"""Contact wrench inputs, reference-frame transformations and robot kinematics.
+
+URDF parsing stays here; the whole-robot FK, CoG-relative point pose and the
+finite-difference contact Jacobian run in retarget._kernel.ContactTree.
+"""
 import xml.etree.ElementTree as ET
+from collections import deque
 
 import numpy as np
 
-from .shape import finite_jacobian, rotation, transform, vector
+from . import _kernel
+from .shape import transform, vector
+
+KINDS = {"fixed": 0, "revolute": 1, "continuous": 1, "prismatic": 2}
 
 
 def origin(element):
@@ -57,43 +65,42 @@ class ContactModel:
         self.root = roots.pop()
         self.required_joints = {name for name, kind, _, _, _, _ in self.joints
                                 if kind != "fixed" and not name.startswith("rotor")}
+        # Native tree: links by index, movable joints by position-vector index,
+        # joints in topological order from the root.
+        self.links = sorted(links)
+        self.link_index = {name: i for i, name in enumerate(self.links)}
+        self.movable = [name for name, kind, _, _, _, _ in self.joints if kind != "fixed"]
+        self.movable_index = {name: i for i, name in enumerate(self.movable)}
+        by_parent = {}
+        for joint in self.joints:
+            by_parent.setdefault(joint[2], []).append(joint)
+        ordered, queue = [], deque([self.root])
+        while queue:
+            for name, kind, parent, child, offset, axis in by_parent.get(queue.popleft(), []):
+                if kind in ("revolute", "continuous") and np.linalg.norm(axis) < 1e-12:
+                    raise ValueError("invalid axis or angle")
+                ordered.append((self.link_index[parent], self.link_index[child], KINDS[kind],
+                                self.movable_index.get(name, -1), offset, axis))
+                queue.append(child)
+        if len(ordered) != len(self.joints):
+            raise ValueError("disconnected URDF")
+        masses = [(self.link_index[name], m, p) for name, m, p in self.masses]
+        self.native = _kernel.ContactTree(len(self.links), self.link_index[fc], ordered, masses, len(self.movable))
+
+    def positions(self, positions):
+        """Movable joint vector; joints absent from the input are at zero."""
+        return np.array([float(positions.get(name, 0.0)) for name in self.movable])
 
     def transforms(self, positions):
-        frames, pending = {self.root: np.eye(4)}, list(self.joints)
-        while pending:
-            remaining = []
-            for name, kind, parent, child, offset, axis in pending:
-                if parent not in frames:
-                    remaining.append((name, kind, parent, child, offset, axis))
-                    continue
-                motion = np.eye(4)
-                q = float(positions.get(name, 0.0))
-                if not np.isfinite(q):
-                    raise ValueError("non-finite robot position")
-                if kind in ("continuous", "revolute"):
-                    motion[:3, :3] = rotation(axis, q)
-                elif kind == "prismatic":
-                    motion[:3, 3] = axis * q
-                frames[child] = frames[parent] @ offset @ motion
-            if len(remaining) == len(pending):
-                raise ValueError("disconnected URDF")
-            pending = remaining
-        return frames
+        frames = self.native.transforms(self.positions(positions))
+        return dict(zip(self.links, frames))
 
     def point_pose(self, positions, link, point=(0., 0., 0.)):
         """Point pose relative to the CoG, expressed in the fixed FC orientation."""
         point = np.asarray(point, dtype=float)
         if point.shape != (3,) or not np.all(np.isfinite(point)):
             raise ValueError("point must contain three finite coordinates")
-        frames = self.transforms(positions)
-        fc_inv = np.linalg.inv(frames[self.fc])
-        cog = sum(m * (frames[name][:3, :3] @ p + frames[name][:3, 3])
-                  for name, m, p in self.masses) / sum(m for _, m, _ in self.masses)
-        pose = fc_inv @ frames[link]
-        pose[:3, 3] += pose[:3, :3] @ point
-        cog_fc = fc_inv[:3, :3] @ cog + fc_inv[:3, 3]
-        pose[:3, 3] -= cog_fc
-        return pose
+        return self.native.point_pose(self.positions(positions), self.link_index[link], point)
 
     def tip_pose(self, positions):
         return self.point_pose(positions, self.tip)
@@ -108,21 +115,18 @@ class ContactModel:
         missing = self.required_joints - positions.keys()
         if missing:
             raise ValueError("missing robot joints: " + ", ".join(sorted(missing)))
-        link=self.tip if link is None else link
-        base_rotation = self.point_pose(positions, link, point)[:3, :3]
-
-        def displacement(q):
-            values = dict(positions, **dict(zip(names, q)))
-            pose = self.point_pose(values, link, point)
-            if anchor is not None:
-                pose[:3, 3] -= self.point_pose(values, anchor['link'], anchor['xyz'])[:3, 3]
-            delta = pose[:3, :3] @ base_rotation.T
-            # Infinitesimal spatial rotation expressed in the FC orientation.
-            omega = 0.5 * np.array([delta[2, 1] - delta[1, 2],
-                                    delta[0, 2] - delta[2, 0], delta[1, 0] - delta[0, 1]])
-            return np.r_[pose[:3, 3], omega]
-
-        return finite_jacobian(displacement, [positions[n] for n in names])
+        link = self.tip if link is None else link
+        absent = [name for name in names if name not in positions]
+        if absent:
+            raise KeyError(absent[0])
+        point = np.asarray(point, dtype=float)
+        if point.shape != (3,) or not np.all(np.isfinite(point)):
+            raise ValueError("point must contain three finite coordinates")
+        native_anchor = None
+        if anchor is not None:
+            native_anchor = (self.link_index[anchor['link']], vector(anchor['xyz'], 3))
+        return self.native.jacobian(self.positions(positions), [self.movable_index[n] for n in names],
+                                    self.link_index[link], point, native_anchor)
 
     def wrench_in_fc(self, positions, wrench, link=None):
         rotation_fc_tip = self.point_pose(positions,self.tip if link is None else link)[:3, :3]
