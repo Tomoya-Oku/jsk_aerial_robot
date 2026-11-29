@@ -1,67 +1,159 @@
 # Dracomancer
 
-XM430-W350-Rを用いるDracomancerのCADモデル、STL、角度・トルクGUI、Spinal UART/RS485直結制御、
-DRAGONの形状操作を収録するCatkinパッケージ。標準名前空間は`/dracomancer`。
-旧実装は、独立したROSパッケージも含めてこのパッケージに統合した。
-制御理論は修士論文を正本とする。
+## 日本語
 
-Dracomancer is a dual-arm interface for DRAGON teleoperation. It uses XM430-W350-R servos and supports Spinal RS485, RViz preview, and Gazebo simulation.
+### 概要
 
-[起動構成図 / Launch diagram](launch/system.svg)
+Dracomancerは、多リンク飛行ロボットDRAGONを遠隔操作するための両腕型操作インタフェースである。
+各腕はXM430-W350-Rサーボ7軸で構成し、Spinal（RS485直結）経由で関節角の計測とトルク出力を行う。
+操作者の腕形状をDRAGONの形状へ写像し、可行性判定による形状ゲートと力覚フィードバックを備える。
+RVizプレビューとGazeboシミュレーションに対応し、標準名前空間は`/dracomancer`。制御理論は修士論文を正本とする。
+
+### ディレクトリ構成
+
+| 場所 | 内容 |
+| --- | --- |
+| `urdf/` | CAD基準URDFと、標準・CAD表示共通のXacro |
+| `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品のSTL |
+| `config/model/` | 関節定義、CAD情報、関節対応表 |
+| `config/device/` | 実機設定（`hardware.yaml`）とジョイスティック校正値 |
+| `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON依存の可行性・安全閾値（`safety.yaml`） |
+| `config/simulation/` | Gazeboのコントローラと接触壁の設定 |
+| `config/visualization/` | RViz・PlotJugglerの表示設定 |
+| `launch/` | 起動ファイル（`bringup`、`shape_demo`、`haptics`ほか）と起動構成図`system.svg` |
+| `src/device/` | Spinal直結制御、計測プレビュー、ジョイスティック入力・校正のC++ノード |
+| `src/control/` | 出力排他、回転演算、角速度制限のC++基礎機能 |
+| `src/feasibility/` | 候補形状の可行性を評価するROSサービス |
+| `src/safety/` | 力・トルク余裕のフィルタと監視 |
+| `src/kinematics/` | 順運動学と中心線サンプリングのPython拡張 |
+| `src/simulation/` | viewer／Gazeboの関節制御と壁接触プラグイン |
+| `scripts/device/` | 関節操作GUIと中心線の表示 |
+| `scripts/control/` | 形状写像と接触計算、C++基礎機能へのバインディング |
+| `scripts/teleop/` | DRAGONの関節角・位置・姿勢の操作 |
+| `scripts/haptics/` | 力覚フィードバック |
+| `scripts/simulation/` | 地上デモの軌道と接触壁の設置 |
+| `scripts/record.sh` | bringup起動中のROS bag記録 |
+| `srv/` | 形状可行性サービスの定義 |
+| `figures/scripts/` | オフラインの作図スクリプト（`launch/system.svg`の生成を含む） |
+| `figures/yyyyMMdd_HHmmss_名前_commitID/` | 保存対象の図・CSV・集計・録画 |
+| `rosbags/` | ローカルのROS bag記録（Git管理外） |
+
+### 起動構成図
+
+![起動構成図](launch/system.svg)
+
+### 使い方
 
 ```bash
 catkin build spinal dracomancer
 source devel/setup.bash
-
-# RVizと角度スライダ / Viewer and joint sliders
-roslaunch dracomancer bringup.launch
-# Dracomancerの角度・トルク操作 / Gazebo position and torque control
-roslaunch dracomancer bringup.launch backend:=gazebo
-# DRAGONの地上形状操作デモ / Ground-based DRAGON shape demo
-roslaunch dracomancer shape_demo.launch
-# 実機の読み取りプレビュー / Read-only hardware preview
-roslaunch dracomancer bringup.launch backend:=preview
 ```
 
-プレビューは既定で両腕の最初の計測からサーボ角を表示する。実機制御は`backend:=hardware config:=<校正済みYAML>`で起動する。
-既定の[実機設定](config/device/hardware.yaml)は`calibrated: false`かつ空の関節対応表で、サーボを駆動しない。
-The preview displays both arms from the first complete sample. For hardware control, start with `backend:=hardware config:=<calibrated YAML>`.
-The default hardware configuration has actuation disabled.
+シミュレーション:
 
-| 場所 | 内容 |
-|---|---|
-| `urdf/dracomancer.urdf`、`urdf/dracomancer.urdf.xacro` | CAD基準URDFと標準・CAD表示共通のXacro。固定ジョイントで肩を上向きに配置 / CAD export and shared Xacro for standard and assembly views |
-| `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品を収めるSTL 10点 |
-| [`config/`](config/) | 関節、実機校正、制御、可視化、実験の設定 / Model, calibration, control, visualization, and experiment settings |
-| `src/device/` | Spinal直結、計測プレビュー、ジョイスティック入力・校正のC++ノード / Native device I/O, preview, and joystick calibration |
-| `scripts/device/` | 関節操作GUIと中心線の表示 / Joint panel and centerline visualization |
-| `scripts/teleop/` | DRAGONの関節角・位置・姿勢の操作 |
-| `scripts/haptics/` | 力覚フィードバック |
-| `src/safety/` | 力・トルク余裕のフィルタと監視 / Force and torque margin filtering and monitoring |
-| `scripts/simulation/` | 地上デモの軌道と接触壁の設置 / Demo trajectories and wall setup |
-| `src/control/` | 出力排他、回転演算、角速度制限 / Output ownership, rotation math, and joint rate limits |
-| `scripts/control/` | 形態写像と接触計算、C++基礎機能へのバインディング / Shape mapping, contact calculations, and native bindings |
-| `src/feasibility/` | 候補形態の可行性を評価するROSサービス |
-| `src/kinematics/` | 順運動学と中心線サンプリングのPython拡張 |
-| `src/simulation/` | viewer／Gazeboの関節制御と壁接触プラグイン / Joint control backend and Gazebo wall contact plugin |
-| `figures/scripts/` | オフラインの作図スクリプト |
-| `figures/YYYYMMDD_HHMMSS_名前/` | 保存対象の図・CSV・集計・録画 |
-| `rosbags/YYYYMMDD_HHMMSS_名前.bag` | ローカルのROS bag記録 |
+```bash
+# RVizと角度スライダ
+roslaunch dracomancer bringup.launch
+# Gazebo上でのDracomancerの角度・トルク操作
+roslaunch dracomancer bringup.launch backend:=gazebo
+# DRAGONの地上形状操作デモ（両腕は assembly:=true）
+roslaunch dracomancer shape_demo.launch
+# DRAGONシミュレーションと接触壁を用いた力覚フィードバック
+roslaunch dracomancer haptics.launch simulation:=true
+```
 
-## 保存済みの実験結果
+実機:
 
-フォルダ名の日時にはデータの取得日時を使う。取得日時を確認できなかったものは、表に記載した日時を使った。
+```bash
+# 両腕の読み取り専用プレビュー
+roslaunch dracomancer bringup.launch backend:=preview
+# 実機制御（校正済みの実機設定YAMLが必要）
+roslaunch dracomancer bringup.launch backend:=hardware config:=<校正済みYAML>
+# 実機の力覚フィードバック
+roslaunch dracomancer haptics.launch config:=<校正済みYAML>
+```
 
-| フォルダ | 内容 | 日時の根拠 |
-|---|---|---|
-| [`20260630_225241_fc_thresholds_4096grid`](figures/20260630_225241_fc_thresholds_4096grid/) | 旧計算による4096形状の力・トルク余裕 | 最初のSVGの作成日時 |
-| [`20260706_175417_shape_test`](figures/20260706_175417_shape_test/) | 形状操作試験の図・PDF・集計 | ROS bag名 |
-| [`20260708_151650_joint_angles_mapping`](figures/20260708_151650_joint_angles_mapping/) | 関節写像と位置の図・集計 | ROS bag名 |
-| [`20260708_185555_rsj2026_test`](figures/20260708_185555_rsj2026_test/) | RSJ 2026向けの解析図 | ROS bag名 |
-| [`20260724_153451_fc_thresholds_4096grid_signed`](figures/20260724_153451_fc_thresholds_4096grid_signed/) | 符号付き計算による4096形状の力・トルク余裕 | 最初のSVGの作成日時 |
-| [`20261127_144120_shape_demo`](figures/20261127_144120_shape_demo/) | 両腕の形状マッピングデモの録画2本 | 1本目のGit登録日時 |
+- プレビューは両腕の最初の計測からサーボ角を表示する。
+- `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
+- 既定の[実機設定](config/device/hardware.yaml)は`calibrated: false`かつ空の関節対応表で、サーボを駆動しない。
+- `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
+- 作図スクリプトの既定出力先は`figures/yyyyMMdd_HHmmss_名前_commitID/`。保存する成果物はフォルダごとに`.gitignore`の除外対象から外す。
 
-`figures/20260621_223025_fc_experiment/`の集計に対応する記録は`rosbags/20260621_223025_fc_sweep.bag`。bag内の時刻はシミュレーション時刻のため、内容が一致するコピー元bagの最終書き込み時刻を使った。用途名が付いていなかったbagには`recording`を付けた。
+## English
 
-ログ・bag・再生成した図は一時生成物として扱う。再生成先には`figures/`内の別フォルダか外部の結果保存先を指定する。
-Gitで保存する成果物はフォルダごとに`.gitignore`の除外対象から外す。
+### Overview
+
+Dracomancer is a dual-arm operator interface for teleoperating DRAGON, a multilinked aerial robot.
+Each arm has seven XM430-W350-R servos; joint angles are measured and torques are output through Spinal (direct RS485).
+The operator's arm shape is mapped to DRAGON's shape, with a feasibility-based shape gate and haptic feedback.
+It supports an RViz preview and Gazebo simulation. The default namespace is `/dracomancer`. The master's thesis is the reference for the control theory.
+
+### Directory structure
+
+| Path | Contents |
+| --- | --- |
+| `urdf/` | CAD-based URDF and the Xacro shared by the standard and assembly views |
+| `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
+| `config/model/` | Joint definitions, CAD data, and joint mapping table |
+| `config/device/` | Hardware configuration (`hardware.yaml`) and joystick calibration |
+| `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |
+| `config/simulation/` | Gazebo controllers and contact wall settings |
+| `config/visualization/` | RViz and PlotJuggler layouts |
+| `launch/` | Launch files (`bringup`, `shape_demo`, `haptics`, and others) and the launch diagram `system.svg` |
+| `src/device/` | C++ nodes for direct Spinal control, measurement preview, and joystick input and calibration |
+| `src/control/` | C++ core: output ownership, rotation math, and joint rate limits |
+| `src/feasibility/` | ROS service that evaluates the feasibility of candidate shapes |
+| `src/safety/` | Force and torque margin filtering and monitoring |
+| `src/kinematics/` | Python extension for forward kinematics and centerline sampling |
+| `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
+| `scripts/device/` | Joint panel GUI and centerline visualization |
+| `scripts/control/` | Shape mapping, contact calculations, and bindings to the C++ core |
+| `scripts/teleop/` | DRAGON joint, position, and attitude control |
+| `scripts/haptics/` | Haptic feedback |
+| `scripts/simulation/` | Ground demo trajectories and contact wall setup |
+| `scripts/record.sh` | ROS bag recording while bringup is running |
+| `srv/` | Shape feasibility service definition |
+| `figures/scripts/` | Offline plotting scripts (including the `launch/system.svg` generator) |
+| `figures/yyyyMMdd_HHmmss_name_commitID/` | Saved figures, CSVs, summaries, and recordings |
+| `rosbags/` | Local ROS bag recordings (not tracked by Git) |
+
+### Launch diagram
+
+![Launch diagram](launch/system.svg)
+
+### Usage
+
+```bash
+catkin build spinal dracomancer
+source devel/setup.bash
+```
+
+Simulation:
+
+```bash
+# RViz and joint sliders
+roslaunch dracomancer bringup.launch
+# Dracomancer position and torque control in Gazebo
+roslaunch dracomancer bringup.launch backend:=gazebo
+# Ground-based DRAGON shape demo (both arms: assembly:=true)
+roslaunch dracomancer shape_demo.launch
+# Haptic feedback with the DRAGON simulation and a contact wall
+roslaunch dracomancer haptics.launch simulation:=true
+```
+
+Hardware:
+
+```bash
+# Read-only preview of both arms
+roslaunch dracomancer bringup.launch backend:=preview
+# Hardware control (requires a calibrated hardware YAML)
+roslaunch dracomancer bringup.launch backend:=hardware config:=<calibrated YAML>
+# Hardware haptic feedback
+roslaunch dracomancer haptics.launch config:=<calibrated YAML>
+```
+
+- The preview displays both arms from the first complete sample.
+- `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
+- The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false` and an empty joint mapping, so it does not actuate the servos.
+- `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).
+- Plotting scripts write to `figures/yyyyMMdd_HHmmss_name_commitID/` by default. To keep results in Git, exclude each folder from `.gitignore`.
