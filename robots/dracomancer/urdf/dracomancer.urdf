@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<robot name="dracomancer_mkii_assembly">
+<robot name="dracomancer">
   <!-- SolidWorks source: dracomancer_mk2_with_mannequin.SLDASM, saved 2026-11-27. -->
   <!-- Mannequin omitted. Zero angles reproduce the saved CAD pose. -->
   <link name="base_link">

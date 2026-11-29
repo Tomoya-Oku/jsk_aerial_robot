@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mk-II shape commands, input validation, feasibility hold and rate limiting."""
+"""Dracomancer shape commands, input validation, feasibility hold and rate limiting."""
 import json
 import time
 import xml.etree.ElementTree as ET
@@ -25,7 +25,7 @@ class ControlJoints:
         if self.mapping_mode not in ('shape', 'joint', 'dual_shape', 'dual_joint'):
             raise ValueError('Mk-I mappings were removed; use shape, joint, dual_shape, or dual_joint')
         if rospy.get_param('~feasibility_gate_mode', 'hold') != 'hold':
-            raise ValueError('Mk-II shape supports only the hold feasibility gate')
+            raise ValueError('Dracomancer shape control supports only the hold feasibility gate')
         self.rate_hz = float(rospy.get_param('~rate', 40.0))
         self.max_step = float(rospy.get_param('~max_step', .015))
         velocity = rospy.get_param('~max_joint_velocity', .1)

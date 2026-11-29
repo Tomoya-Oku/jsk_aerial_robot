@@ -15,7 +15,7 @@ Visualization Manager:
       Cell Size: 0.25
       Offset: {X: 0.0, Y: 1.0, Z: 0.0}
     - Class: rviz/RobotModel
-      Name: Dracomancer Mk-II
+      Name: Dracomancer
       Enabled: true
       Robot Description: /dracomancer/robot_description
       Visual Enabled: true

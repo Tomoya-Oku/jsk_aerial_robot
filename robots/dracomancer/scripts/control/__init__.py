@@ -1,1 +1,1 @@
-"""Shared Dracomancer Mk-II control helpers."""
+"""Shared Dracomancer control helpers."""

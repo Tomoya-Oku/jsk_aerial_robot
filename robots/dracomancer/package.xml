@@ -2,7 +2,7 @@
 <package format="2">
   <name>dracomancer</name>
   <version>0.1.0</version>
-  <description>Dracomancer Mk-II CAD model, direct-UART control, and DRAGON shape teleoperation.</description>
+  <description>Dracomancer CAD model, direct-UART control, and DRAGON shape teleoperation.</description>
   <maintainer email="oku@dragon.t.u-tokyo.ac.jp">Tomoya Oku</maintainer>
   <license>BSD</license>
   <url type="website">https://github.com/Tomoya-Oku/jsk_aerial_robot</url>

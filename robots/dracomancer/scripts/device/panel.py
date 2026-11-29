@@ -21,7 +21,7 @@ class Panel(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('Dracomancer Mk-II — joint parameters')
+        self.setWindowTitle('Dracomancer — joint parameters')
         self.jsp = JointStatePublisher()
         # JSP normally publishes joint_states. As in Mk-I, route its output to joint_cmd.
         # Do this before starting its loop so viewer/physics feedback has one owner.

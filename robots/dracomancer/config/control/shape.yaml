@@ -1,4 +1,4 @@
-# Mk-II right-arm CAD frames. These are configurable geometric proxies,
+# Dracomancer right-arm CAD frames. These are configurable geometric proxies,
 # not calibrated anatomical landmarks. torso_point must be set explicitly.
 shape:
   human_base: base_link
