@@ -17,12 +17,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from output import figure_dir
+
 
 BAG_DEFAULT = os.path.expanduser("~/rosbags/20260708_151650_joint_angles_mapping.bag")
-# Keep regenerated plots separate from the saved figures.
-OUT_DEFAULT = os.path.join(
-    os.path.dirname(__file__), "..", "20260708_151650_joint_angles_mapping_plots"
-)
 
 DRAGON_JOINTS = [
     "joint1_pitch",
@@ -80,7 +78,8 @@ TOPICS = [
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("bag", nargs="?", default=BAG_DEFAULT, help="input rosbag path")
-    parser.add_argument("-o", "--out-dir", default=OUT_DEFAULT, help="output directory")
+    parser.add_argument("-o", "--out-dir", default=None,
+                        help="output directory (default: new dated folder in figures/)")
     parser.add_argument("--formats", nargs="+", default=["png", "svg"],
                         choices=["png", "svg", "pdf"], help="figure formats")
     parser.add_argument("--link4-name", default="dragon::link4",
@@ -385,6 +384,8 @@ def write_summary(out_dir, bag_path, data, stats, paths):
 
 def main():
     args = parse_args()
+    # Keep regenerated plots separate from the saved figures.
+    args.out_dir = args.out_dir or figure_dir("joint_angles_mapping")
     setup_style()
     ensure_dir(args.out_dir)
     data, stats = collect_bag(args.bag, args.link4_name, args.max_position_points)

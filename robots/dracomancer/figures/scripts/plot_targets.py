@@ -17,12 +17,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-
-DRACOMANCER = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 import dragon_fk  # noqa: E402
-
-
-OUT_DIR = os.path.join(DRACOMANCER, "figures", "shape_task_targets")
+from output import figure_dir  # noqa: E402
 
 
 def load_targets(path):
@@ -92,8 +88,10 @@ def save(fig, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", help="YAML file with archived target shapes and q_star")
-    parser.add_argument("--output", default=OUT_DIR, help="directory for the generated figures")
+    parser.add_argument("--output", default=None,
+                        help="directory for the generated figures (default: new dated folder in figures/)")
     args = parser.parse_args()
+    args.output = args.output or figure_dir("shape_task_targets")
     targets = load_targets(args.targets)
     if not targets:
         parser.error(f"no targets found in {args.targets}")

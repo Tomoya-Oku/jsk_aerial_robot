@@ -9,8 +9,7 @@ from pathlib import Path
 from textwrap import dedent
 from xml.sax.saxutils import escape
 
-
-OUT = Path(__file__).resolve().parents[1] / "safety_gate.svg"
+from output import figure_dir
 
 
 def text(x, y, body, class_name):
@@ -101,7 +100,11 @@ def main():
 {text(1210, 652, "danger", "small")}
 </svg>
 """
-    OUT.write_text(dedent(svg), encoding="utf-8")
+    # Each regeneration goes to its own dated folder in figures/.
+    out = Path(figure_dir("safety_gate")) / "safety_gate.svg"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(dedent(svg), encoding="utf-8")
+    print("wrote", out)
 
 
 if __name__ == "__main__":

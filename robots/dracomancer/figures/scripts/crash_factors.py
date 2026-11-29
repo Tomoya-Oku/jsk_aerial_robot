@@ -12,6 +12,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rosbag
 
+from output import figure_dir
+
 
 DRAGON_JOINTS = [
     "joint1_pitch",
@@ -484,8 +486,10 @@ def plot_all(out_dir, scalar, joint_pos, joint_vel, cmd_pos, gimbal_vel, event_t
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("bag")
-    parser.add_argument("-o", "--out-dir", default="eeb9_factors")
+    parser.add_argument("-o", "--out-dir", default=None,
+                        help="output directory (default: new dated folder in figures/)")
     args = parser.parse_args()
+    args.out_dir = args.out_dir or figure_dir("crash_factors")
 
     scalar, joint_pos, joint_vel, cmd_pos, gimbal_pos, gimbal_vel, flight_changes, rosout = read_bag(args.bag)
     t_event = event_time(scalar["ground_truth_z"])

@@ -19,6 +19,8 @@ import os
 import matplotlib
 from matplotlib.ticker import LinearLocator, MultipleLocator
 
+from output import figure_dir
+
 
 ROLL_COLOR = "#FF0000"
 PITCH_COLOR = "#00FF00"
@@ -105,8 +107,8 @@ def parse_args():
     parser.add_argument(
         "-o",
         "--out-dir",
-        default=os.path.join(os.path.dirname(__file__), "..", "falling_test"),
-        help="output directory",
+        default=None,
+        help="output directory (default: new dated folder in figures/)",
     )
     parser.add_argument(
         "--show",
@@ -1283,6 +1285,7 @@ def write_summary(start_abs, data, out_dir, pdf_path, safety_paths, fc_error_pat
 
 def main():
     args = parse_args()
+    args.out_dir = args.out_dir or figure_dir("falling_test")
     plt, PdfPages = setup_matplotlib(args.show, args.paper_style)
     start_abs, data = collect_bag(os.path.expanduser(args.bag))
     data = rebase_time(data, teleoperation_origin(data), teleoperation_end(data))

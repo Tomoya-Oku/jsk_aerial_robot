@@ -25,7 +25,7 @@ rerun using the signed force-margin calculation.
 - `fc_4096grid_signed_altitude_correlation.{png,svg}`: relationship with altitude.
 
 The previous unsigned results are in the
-[`20260630_225241_fc_thresholds_4096grid`](../20260630_225241_fc_thresholds_4096grid/) directory.
+[`20260630_225241_fc_thresholds_4096grid_6ef67184`](../20260630_225241_fc_thresholds_4096grid_6ef67184/) directory.
 
 ## Threshold summary
 
@@ -43,14 +43,13 @@ heuristic needs to be reconsidered for a signed distribution.
 
 ## Regeneration
 
-Run from this directory. Regenerated plots are written to a separate sibling
-directory to preserve the saved results.
+Run from this directory. Regenerated plots are written to a new dated folder
+(`figures/yyyyMMdd_HHmmss_<name>_<commitID>/`) to preserve the saved results.
 
 ```bash
 MPLCONFIGDIR=/tmp/mpl_fc_signed \
 python3 ../scripts/plot_fc_data.py \
   fc_4096grid_signed_merged.csv \
-  --out-dir ../20260724_153451_fc_thresholds_4096grid_signed_plots \
   --name-prefix fc_4096grid_signed \
   --formats png svg \
   --bins 60 \
@@ -62,7 +61,6 @@ python3 ../scripts/plot_fc_data.py \
 MPLCONFIGDIR=/tmp/mpl_fc_signed_zoom \
 python3 ../scripts/plot_fc_data.py \
   fc_4096grid_signed_merged.csv \
-  --out-dir ../20260724_153451_fc_thresholds_4096grid_signed_plots \
   --name-prefix fc_4096grid_signed_zoom \
   --formats png svg \
   --bins 60 \
@@ -76,7 +74,6 @@ python3 ../scripts/plot_fc_data.py \
 MPLCONFIGDIR=/tmp/mpl_fc_signed_force \
 python3 ../scripts/plot_fc_data.py \
   fc_4096grid_signed_merged.csv \
-  --out-dir ../20260724_153451_fc_thresholds_4096grid_signed_plots \
   --name-prefix fc_4096grid_signed \
   --formats png svg \
   --bins 64 \

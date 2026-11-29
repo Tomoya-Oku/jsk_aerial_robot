@@ -18,6 +18,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
+from output import figure_dir
+
 
 def setup_paper_style():
     matplotlib.rcParams.update({
@@ -430,7 +432,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("csv", help="recorded fc_sweep.csv")
     parser.add_argument("--out-dir", default=None,
-                        help="directory for figure outputs (default: <csv dir>/figures)")
+                        help="directory for figure outputs (default: new dated folder in figures/)")
     parser.add_argument("--hard-pct", type=float, default=5.0)
     parser.add_argument("--min-frac", type=float, default=0.8)
     parser.add_argument("--safety", type=float, default=1.0)
@@ -460,7 +462,7 @@ def main():
         setup_paper_style()
 
     rows = load_rows(args.csv)
-    out_dir = args.out_dir or os.path.join(os.path.dirname(os.path.abspath(args.csv)), "figures")
+    out_dir = args.out_dir or figure_dir(args.name_prefix + "_thresholds")
     ensure_dir(out_dir)
 
     thresholds = {
