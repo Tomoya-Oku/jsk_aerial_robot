@@ -16,6 +16,7 @@
 - fig作成用のスクリプトファイルはROS用のscripts/に混ぜず，robots/<robot_name>/figures/scripts/内に入れる．
 - fig生成の際にはrobots/<robot_name>/figures/内に日時を記載したフォルダ（既存のものを参照）を作成し，その中に生成物を入れる．フォルダ名は"yyyyMMdd_HHmmss_<name>_<commitID>"とする．
 - Pythonのキャッシュなど，一時的なテストファイルはリポジトリ内に残さない（.gitignoreによって追跡しない場合も）．
+- robots/<robot_name>/src内には基本的にcppファイル，robots/<robot_name>/scripts内には基本的にpyファイルを配置するという棲み分けを徹底する．
 
 ### Coding
 
@@ -29,6 +30,7 @@
   - yamlファイル: 機体・環境に依存する設定
   - launch引数: 起動時に切り替える設定
 - 単純なもの以外、基本的にコードの実装の際に意図などのコメントをつける。
+- 計算負荷が大きく，制御に遅延などの影響が考えられる場合や基盤制御はcppファイルで記述する．
 
 ### Documents
 
