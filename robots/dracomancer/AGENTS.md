@@ -1,10 +1,10 @@
-# Dracomancer Mk-II 作業指針
+# Instruction for Dracomancer
 
-このファイルは `robots/dracomancer/` を編集するAIエージェント向けの指示書です。上位の `AGENTS.md` と併せて従ってください。
+- このファイルは `robots/dracomancer/` を編集するAIエージェント向けの指示書です。上位の `AGENTS.md` と併せて従ってください。
+- なお，このファイルおよび上位のディレクトリに存在するAGENTS.mdやCLAUDE.mdは読み取り専用とし，AIエージェントが直接編集することを禁止する．
 
-## 実装方針
+## Rules for Dracomancer
 
 - 変更は原則として `robots/dracomancer/` 内に限定します。他パッケージの変更が必要な場合は、変更前に指示者へ確認してください。
-- 既存の引数やインターフェースを変更する場合は、可能な限り後方互換性を維持してください。
-- グラフ生成スクリプトは `figures/`、重要なレポート・レビューは `docs/` に配置してください。ただし、一時的な実験生成物や元データはリポジトリへ追加しないでください。
 - launch/またはscripts/内のファイル・ディレクトリ構造の変更を行った場合は，launch/system.svgに変更がないかを確認し，適宜修正を行ってください．
+- robots/dracomancer/README.mdが常に最新の情報であるかを確認し，変更がある場合は適宜修正する．
