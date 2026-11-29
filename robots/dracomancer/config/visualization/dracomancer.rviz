@@ -14,17 +14,25 @@ Visualization Manager:
       Plane Cell Count: 20
       Cell Size: 0.25
     - Class: rviz/RobotModel
-      Name: "UNCALIBRATED - servo angles"
+      Name: Mk-II
       Enabled: true
       Robot Description: robot_description
       Visual Enabled: true
       Collision Enabled: false
+    - Class: rviz/TF
+      Name: TF
+      Enabled: false
+    - Class: rviz/MarkerArray
+      Name: Dracomancer centerline
+      Enabled: true
+      Marker Topic: centerline
   Views:
     Current:
       Class: rviz/Orbit
       Distance: 2.0
-      Focal Point: {X: 0.35, Y: 0.0, Z: 1.0}
+      Focal Point: {X: 0.0, Y: 0.0, Z: 0.35}
       Pitch: 0.3
+      Target Frame: base_link
       Yaw: 0.8
 Window Geometry:
   Width: 1100

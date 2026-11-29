@@ -30,10 +30,10 @@ The default hardware configuration has actuation disabled.
 
 | 場所 | 内容 |
 |---|---|
-| `urdf/dracomancer.urdf`、`urdf/dracomancer.urdf.xacro` | CAD基準URDFとROS/Gazebo用モデル / CAD export and ROS/Gazebo model |
+| `urdf/dracomancer.urdf`、`urdf/dracomancer.urdf.xacro` | CAD基準URDFと標準・CAD表示共通のXacro。固定ジョイントで肩を上向きに配置 / CAD export and shared Xacro for standard and assembly views |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品を収めるSTL 10点 |
 | [`config/`](config/) | 関節、実機校正、制御、可視化、実験の設定 / Model, calibration, control, visualization, and experiment settings |
-| `scripts/device/` | Spinal直結、読み取りプレビュー、ジョイスティック校正、関節GUI / Device control, preview, joystick calibration, and joint panel |
+| `scripts/device/` | Spinal直結、読み取りプレビュー、ジョイスティック校正、関節GUI、中心線表示 / Device control, preview, joystick calibration, joint panel, and centerlines |
 | `scripts/teleop/` | DRAGONの関節角・位置・姿勢の操作 |
 | `scripts/haptics/` | 力覚フィードバック |
 | `scripts/safety/` | 力・トルク余裕のフィルタと監視 / Force and torque margin filtering and monitoring |

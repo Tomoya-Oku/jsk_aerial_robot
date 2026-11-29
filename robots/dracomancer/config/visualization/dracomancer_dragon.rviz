@@ -28,9 +28,20 @@ Visualization Manager:
       Visual Enabled: true
       Collision Enabled: false
     - Class: rviz/MarkerArray
-      Name: Human cyan and DRAGON orange centerlines
+      Name: Dracomancer centerline
+      Enabled: true
+      Marker Topic: /dracomancer/centerline
+    - Class: rviz/MarkerArray
+      Name: DRAGON centerline
+      Enabled: true
+      Marker Topic: /dragon/centerline
+    - Class: rviz/MarkerArray
+      Name: Normalized centerlines
       Enabled: true
       Marker Topic: /dracomancer/shape/markers
+      Namespaces:
+        shape_2: false
+        shape_3: false
   Views:
     Current:
       Class: rviz/Orbit

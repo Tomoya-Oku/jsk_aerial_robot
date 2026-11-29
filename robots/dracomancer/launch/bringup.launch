@@ -3,6 +3,7 @@
   <arg name="selected" value="$(eval {'viewer': 'viewer', 'gazebo': 'gazebo', 'hardware': 'hardware', 'preview': 'preview'}[arg('backend')])"/>
   <arg name="robot_ns" default="$(eval 'dracomancer_preview' if arg('selected') == 'preview' else 'dracomancer')"/>
   <arg name="rviz" default="true"/>
+  <arg name="centerline" default="$(arg rviz)"/>
   <arg name="panel" default="true"/>
   <arg name="gui" default="true"/>
   <arg name="record_bag" default="true" doc="Record all ROS topics until bringup exits."/>
@@ -28,7 +29,6 @@
   <arg name="arm" default="$(eval 'both' if arg('dual_spinal') else 'right')" doc="Preview arms: both, right, or left."/>
   <arg name="servo_ids" default="$(eval [1, 2, 3, 4, 5, 6, 7] + [11, 12, 13, 14, 15, 16, 17] if arg('arm') == 'both' else ([11, 12, 13, 14, 15, 16, 17] if arg('arm') == 'left' else [1, 2, 3, 4, 5, 6, 7]))"/>
   <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
-  <arg name="rviz_config" value="$(eval 'observe.rviz' if arg('selected') == 'preview' else ('cad.rviz' if arg('assembly_view') else 'mkii.rviz'))"/>
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
        doc="Start the controllers even when operation is initially disabled."/>
@@ -98,11 +98,7 @@
   </include>
 
   <group ns="$(arg robot_ns)">
-    <param unless="$(arg assembly_view)" name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height)"/>
-    <param if="$(arg assembly_view)" name="robot_description" textfile="$(find dracomancer)/urdf/dracomancer.urdf"/>
-    <!-- Map the assembly's shoulder direction (+X) to the viewer's up direction (+Z). -->
-    <node if="$(arg assembly_view)" pkg="tf2_ros" type="static_transform_publisher" name="upright"
-          args="0 0 $(arg mount_height) 0 -1.570796326794897 0 world base_link"/>
+    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height) assembly:=$(arg assembly_view)"/>
     <rosparam command="load" file="$(find dracomancer)/config/model/joints.yaml"/>
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher"/>
     <group if="$(eval arg('selected') == 'gazebo')">
@@ -131,7 +127,11 @@
       <remap unless="$(eval arg('selected') == 'hardware')" from="joint_states" to="joint_cmd"/>
       <param name="haptic_feedback" value="$(eval arg('selected') == 'hardware' and arg('enable_haptics'))"/>
     </node>
-    <node pkg="rviz" type="rviz" name="rviz" args="-d $(find dracomancer)/config/visualization/$(arg rviz_config)" if="$(arg rviz)"/>
+    <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg centerline)">
+      <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
+    </node>
+    <node pkg="rviz" type="rviz" name="rviz" if="$(arg rviz)"
+          args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
   </group>
 
   <include file="$(find dracomancer)/launch/shape.launch" pass_all_args="true"

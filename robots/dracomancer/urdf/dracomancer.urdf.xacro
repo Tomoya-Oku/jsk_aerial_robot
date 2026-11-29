@@ -1,5 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <robot name="dracomancer" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="robot_ns" default="dracomancer" />
+  <xacro:arg name="mount_height" default="1.0" />
+  <xacro:arg name="assembly" default="false" />
+
+  <xacro:if value="$(arg assembly)">
+    <xacro:include filename="dracomancer.urdf" />
+  </xacro:if>
+
+<xacro:unless value="$(arg assembly)">
   <!-- Geometry, inertias and joint frames match dracomancer.urdf. Gazebo uses boxes fitted to the STL bounds. -->
   <link name="base_link">
     <inertial>
@@ -443,14 +452,6 @@
     <limit effort="2.0" velocity="2.0" />
     <dynamics damping="0.08" friction="0.0" />
   </joint>
-  <xacro:arg name="robot_ns" default="dracomancer" />
-  <xacro:arg name="mount_height" default="1.0" />
-  <link name="world" />
-  <joint name="mount" type="fixed">
-    <parent link="world" />
-    <child link="base_link" />
-    <origin xyz="0 0 $(arg mount_height)" rpy="0 0 0" />
-  </joint>
   <gazebo reference="base_link">
     <selfCollide>false</selfCollide>
     <material>Gazebo/Grey</material>
@@ -658,4 +659,13 @@
       <robotSimType>gazebo_ros_control/DefaultRobotHWSim</robotSimType>
     </plugin>
   </gazebo>
+</xacro:unless>
+
+  <link name="world" />
+  <joint name="mount" type="fixed">
+    <parent link="world" />
+    <child link="base_link" />
+    <!-- Aim the CAD torso-to-shoulder direction (+X) up (+Z). -->
+    <origin xyz="0 0 $(arg mount_height)" rpy="0 ${-pi / 2} 0" />
+  </joint>
 </robot>

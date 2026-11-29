@@ -41,12 +41,17 @@
     </node>
     <node pkg="tf2_ros" type="static_transform_publisher" name="display_mount"
           args="0 $(arg display_gap) $(arg display_height) 0 0 0 world dragon_view/root"/>
+    <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg rviz)">
+      <param name="dragon_tf_prefix" value="dragon_view"/>
+      <rosparam command="load" file="$(arg stock_shape_config)"/>
+    </node>
   </group>
   <node pkg="rviz" type="rviz" name="shape_rviz" if="$(arg rviz)"
-        args="-d $(find dracomancer)/config/visualization/shape.rviz"/>
+        args="-d $(find dracomancer)/config/visualization/dracomancer_dragon.rviz"/>
   <include file="$(find dracomancer)/launch/bringup.launch">
     <arg name="record_bag" value="false"/>
     <arg name="rviz" value="false"/>
+    <arg name="centerline" value="$(arg rviz)"/>
     <arg name="panel" value="$(arg panel)"/>
     <arg name="assembly" value="$(arg assembly)"/>
     <arg name="mount_height" value="$(arg display_height)"/>

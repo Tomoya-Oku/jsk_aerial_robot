@@ -42,6 +42,7 @@ add_dependencies(shape_feasibility_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${ca
 target_link_libraries(shape_feasibility_node ${catkin_LIBRARIES} ${NLOPT_LIBRARIES})
 catkin_install_python(PROGRAMS
   scripts/device/joystick.py
+  scripts/device/centerline.py
   scripts/device/direct.py scripts/device/observe.py scripts/device/panel.py
   scripts/haptics/feedback.py
   scripts/safety/volume_radius_monitor.py

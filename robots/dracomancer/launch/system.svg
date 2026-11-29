@@ -22,23 +22,23 @@
 <g id="node1" class="node">
 <title>bridge.launch</title>
 <g id="a_node1"><a xlink:href="bridge.launch" xlink:title="bridge.launch">
-<path fill="#163e61" stroke="#163e61" d="M802.5,-484C802.5,-484 716.5,-484 716.5,-484 710.5,-484 704.5,-478 704.5,-472 704.5,-472 704.5,-460 704.5,-460 704.5,-454 710.5,-448 716.5,-448 716.5,-448 802.5,-448 802.5,-448 808.5,-448 814.5,-454 814.5,-460 814.5,-460 814.5,-472 814.5,-472 814.5,-478 808.5,-484 802.5,-484"/>
-<text text-anchor="middle" x="759.5" y="-462.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">bridge.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M802.5,-428C802.5,-428 716.5,-428 716.5,-428 710.5,-428 704.5,-422 704.5,-416 704.5,-416 704.5,-404 704.5,-404 704.5,-398 710.5,-392 716.5,-392 716.5,-392 802.5,-392 802.5,-392 808.5,-392 814.5,-398 814.5,-404 814.5,-404 814.5,-416 814.5,-416 814.5,-422 808.5,-428 802.5,-428"/>
+<text text-anchor="middle" x="759.5" y="-406.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">bridge.launch</text>
 </a>
 </g>
 </g>
 <!-- spinal/bridge.launch -->
 <g id="node8" class="node">
 <title>spinal/bridge.launch</title>
-<path fill="#f0f3f7" stroke="#9aa8b8" d="M1213.5,-596C1213.5,-596 1085.5,-596 1085.5,-596 1079.5,-596 1073.5,-590 1073.5,-584 1073.5,-584 1073.5,-572 1073.5,-572 1073.5,-566 1079.5,-560 1085.5,-560 1085.5,-560 1213.5,-560 1213.5,-560 1219.5,-560 1225.5,-566 1225.5,-572 1225.5,-572 1225.5,-584 1225.5,-584 1225.5,-590 1219.5,-596 1213.5,-596"/>
-<text text-anchor="middle" x="1149.5" y="-574.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#293c50">spinal/bridge.launch</text>
+<path fill="#f0f3f7" stroke="#9aa8b8" d="M1213.5,-487C1213.5,-487 1085.5,-487 1085.5,-487 1079.5,-487 1073.5,-481 1073.5,-475 1073.5,-475 1073.5,-463 1073.5,-463 1073.5,-457 1079.5,-451 1085.5,-451 1085.5,-451 1213.5,-451 1213.5,-451 1219.5,-451 1225.5,-457 1225.5,-463 1225.5,-463 1225.5,-475 1225.5,-475 1225.5,-481 1219.5,-487 1213.5,-487"/>
+<text text-anchor="middle" x="1149.5" y="-465.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#293c50">spinal/bridge.launch</text>
 </g>
 <!-- bridge.launch&#45;&gt;spinal/bridge.launch -->
 <g id="edge1" class="edge">
 <title>bridge.launch&#45;&gt;spinal/bridge.launch</title>
 <g id="a_edge1"><a xlink:title="include">
-<path fill="none" stroke="#718396" d="M814.6,-474.36C833.72,-478.62 854.94,-484.9 873,-494 893.58,-504.37 892.35,-516.77 913,-527 960.87,-550.73 1019.59,-563.47 1066.42,-570.29"/>
-<polygon fill="#718396" stroke="#718396" points="1066.18,-572.66 1073.24,-571.25 1066.84,-567.95 1066.18,-572.66"/>
+<path fill="none" stroke="#718396" d="M814.86,-418.27C880.25,-428.21 990.67,-445 1066.45,-456.52"/>
+<polygon fill="#718396" stroke="#718396" points="1066.13,-458.88 1073.21,-457.55 1066.85,-454.18 1066.13,-458.88"/>
 </a>
 </g>
 </g>
@@ -46,8 +46,8 @@
 <g id="node9" class="node">
 <title>scripts/device/joystick.py</title>
 <g id="a_node9"><a xlink:href="../scripts/device/joystick.py" xlink:title="scripts/device/joystick.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1226.5,-540C1226.5,-540 1072.5,-540 1072.5,-540 1066.5,-540 1060.5,-534 1060.5,-528 1060.5,-528 1060.5,-516 1060.5,-516 1060.5,-510 1066.5,-504 1072.5,-504 1072.5,-504 1226.5,-504 1226.5,-504 1232.5,-504 1238.5,-510 1238.5,-516 1238.5,-516 1238.5,-528 1238.5,-528 1238.5,-534 1232.5,-540 1226.5,-540"/>
-<text text-anchor="middle" x="1149.5" y="-518.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/joystick.py</text>
+<path fill="#e9f7f3" stroke="#438b7f" d="M1226.5,-431C1226.5,-431 1072.5,-431 1072.5,-431 1066.5,-431 1060.5,-425 1060.5,-419 1060.5,-419 1060.5,-407 1060.5,-407 1060.5,-401 1066.5,-395 1072.5,-395 1072.5,-395 1226.5,-395 1226.5,-395 1232.5,-395 1238.5,-401 1238.5,-407 1238.5,-407 1238.5,-419 1238.5,-419 1238.5,-425 1232.5,-431 1226.5,-431"/>
+<text text-anchor="middle" x="1149.5" y="-409.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/joystick.py</text>
 </a>
 </g>
 </g>
@@ -55,8 +55,8 @@
 <g id="edge2" class="edge">
 <title>bridge.launch&#45;&gt;scripts/device/joystick.py</title>
 <g id="a_edge2"><a xlink:title="decoder_right | decoder_left &#160;if=$(arg dual_spinal)">
-<path fill="none" stroke="#718396" d="M814.78,-478.69C833.32,-483.24 854.14,-488.59 873,-494 890.97,-499.15 894.64,-503.49 913,-507 958.74,-515.75 1010.29,-519.68 1053.47,-521.36"/>
-<polygon fill="#718396" stroke="#718396" points="1053.45,-523.74 1060.33,-521.61 1053.62,-518.98 1053.45,-523.74"/>
+<path fill="none" stroke="#718396" d="M814.86,-410.42C876.48,-410.9 978.09,-411.68 1053.02,-412.26"/>
+<polygon fill="#718396" stroke="#718396" points="1053.36,-414.64 1060.18,-412.32 1053.4,-409.88 1053.36,-414.64"/>
 </a>
 </g>
 </g>
@@ -64,8 +64,8 @@
 <g id="node2" class="node">
 <title>bringup.launch</title>
 <g id="a_node2"><a xlink:href="bringup.launch" xlink:title="bringup.launch">
-<path fill="#163e61" stroke="#163e61" d="M361.5,-307C361.5,-307 266.5,-307 266.5,-307 260.5,-307 254.5,-301 254.5,-295 254.5,-295 254.5,-283 254.5,-283 254.5,-277 260.5,-271 266.5,-271 266.5,-271 361.5,-271 361.5,-271 367.5,-271 373.5,-277 373.5,-283 373.5,-283 373.5,-295 373.5,-295 373.5,-301 367.5,-307 361.5,-307"/>
-<text text-anchor="middle" x="314" y="-285.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">bringup.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M361.5,-331C361.5,-331 266.5,-331 266.5,-331 260.5,-331 254.5,-325 254.5,-319 254.5,-319 254.5,-307 254.5,-307 254.5,-301 260.5,-295 266.5,-295 266.5,-295 361.5,-295 361.5,-295 367.5,-295 373.5,-301 373.5,-307 373.5,-307 373.5,-319 373.5,-319 373.5,-325 367.5,-331 361.5,-331"/>
+<text text-anchor="middle" x="314" y="-309.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">bringup.launch</text>
 </a>
 </g>
 </g>
@@ -73,8 +73,8 @@
 <g id="edge4" class="edge">
 <title>bringup.launch&#45;&gt;bridge.launch</title>
 <g id="a_edge4"><a xlink:title="include &#160;if=$(eval arg(&#39;selected&#39;) in [&#39;hardware&#39;, &#39;preview&#39;] and arg(&#39;connect_fc&#39;))">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M351.62,-307.03C375.67,-318.23 408.1,-332.13 438,-341 510.72,-362.57 543.6,-327.88 606,-371 634.53,-390.71 618.15,-417.34 646,-438 660.84,-449.01 679.51,-455.72 697.35,-459.81"/>
-<polygon fill="#718396" stroke="#718396" points="697.25,-462.22 704.4,-461.3 698.23,-457.56 697.25,-462.22"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.66,-327.52C393.99,-332.37 416.95,-337.64 438,-342 512.27,-357.38 531.83,-356.13 606,-372 623.92,-375.84 628.22,-377.56 646,-382 662.81,-386.19 681.03,-390.73 697.82,-394.91"/>
+<polygon fill="#718396" stroke="#718396" points="697.25,-397.22 704.42,-396.55 698.4,-392.6 697.25,-397.22"/>
 </a>
 </g>
 </g>
@@ -88,11 +88,11 @@
 </g>
 </g>
 <!-- bringup.launch&#45;&gt;include/feedback.launch -->
-<g id="edge11" class="edge">
+<g id="edge12" class="edge">
 <title>bringup.launch&#45;&gt;include/feedback.launch</title>
-<g id="a_edge11"><a xlink:title="include &#160;if=$(eval arg(&#39;start_control&#39;) and arg(&#39;selected&#39;) != &#39;preview&#39;) if=$(arg enable_haptics)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.57,-292.18C432.56,-295.96 526.05,-303.52 606,-317 613.87,-318.33 646.49,-326.19 679.55,-334.33"/>
-<polygon fill="#718396" stroke="#718396" points="678.99,-336.64 686.16,-335.96 680.13,-332.02 678.99,-336.64"/>
+<g id="a_edge12"><a xlink:title="include &#160;if=$(eval arg(&#39;start_control&#39;) and arg(&#39;selected&#39;) != &#39;preview&#39;) if=$(arg enable_haptics)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.89,-318.44C447.95,-325.29 576.03,-337.13 663.89,-345.25"/>
+<polygon fill="#718396" stroke="#718396" points="663.68,-347.62 670.67,-345.88 664.12,-342.88 663.68,-347.62"/>
 </a>
 </g>
 </g>
@@ -100,17 +100,17 @@
 <g id="node5" class="node">
 <title>pose.launch</title>
 <g id="a_node5"><a xlink:href="pose.launch" xlink:title="pose.launch">
-<path fill="#163e61" stroke="#163e61" d="M797,-428C797,-428 722,-428 722,-428 716,-428 710,-422 710,-416 710,-416 710,-404 710,-404 710,-398 716,-392 722,-392 722,-392 797,-392 797,-392 803,-392 809,-398 809,-404 809,-404 809,-416 809,-416 809,-422 803,-428 797,-428"/>
-<text text-anchor="middle" x="759.5" y="-406.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">pose.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M797,-316C797,-316 722,-316 722,-316 716,-316 710,-310 710,-304 710,-304 710,-292 710,-292 710,-286 716,-280 722,-280 722,-280 797,-280 797,-280 803,-280 809,-286 809,-292 809,-292 809,-304 809,-304 809,-310 803,-316 797,-316"/>
+<text text-anchor="middle" x="759.5" y="-294.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">pose.launch</text>
 </a>
 </g>
 </g>
 <!-- bringup.launch&#45;&gt;pose.launch -->
-<g id="edge12" class="edge">
+<g id="edge13" class="edge">
 <title>bringup.launch&#45;&gt;pose.launch</title>
-<g id="a_edge12"><a xlink:title="include &#160;if=$(eval arg(&#39;start_control&#39;) and arg(&#39;selected&#39;) != &#39;preview&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.75,-301.24C394.08,-305.39 417.02,-310 438,-314 512.5,-328.22 538.32,-309.77 606,-344 627.88,-355.07 624.5,-370.2 646,-382 663.44,-391.57 684.19,-397.93 703.09,-402.12"/>
-<polygon fill="#718396" stroke="#718396" points="702.82,-404.5 709.96,-403.57 703.8,-399.84 702.82,-404.5"/>
+<g id="a_edge13"><a xlink:title="include &#160;if=$(eval arg(&#39;start_control&#39;) and arg(&#39;selected&#39;) != &#39;preview&#39;)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.89,-311.01C459.95,-308.1 618.94,-302.72 703.02,-299.88"/>
+<polygon fill="#718396" stroke="#718396" points="703.22,-302.25 709.93,-299.64 703.06,-297.49 703.22,-302.25"/>
 </a>
 </g>
 </g>
@@ -118,17 +118,17 @@
 <g id="node6" class="node">
 <title>shape.launch</title>
 <g id="a_node6"><a xlink:href="shape.launch" xlink:title="shape.launch">
-<path fill="#163e61" stroke="#163e61" d="M801,-316C801,-316 718,-316 718,-316 712,-316 706,-310 706,-304 706,-304 706,-292 706,-292 706,-286 712,-280 718,-280 718,-280 801,-280 801,-280 807,-280 813,-286 813,-292 813,-292 813,-304 813,-304 813,-310 807,-316 801,-316"/>
-<text text-anchor="middle" x="759.5" y="-294.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">shape.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M801,-260C801,-260 718,-260 718,-260 712,-260 706,-254 706,-248 706,-248 706,-236 706,-236 706,-230 712,-224 718,-224 718,-224 801,-224 801,-224 807,-224 813,-230 813,-236 813,-236 813,-248 813,-248 813,-254 807,-260 801,-260"/>
+<text text-anchor="middle" x="759.5" y="-238.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">shape.launch</text>
 </a>
 </g>
 </g>
 <!-- bringup.launch&#45;&gt;shape.launch -->
-<g id="edge10" class="edge">
+<g id="edge11" class="edge">
 <title>bringup.launch&#45;&gt;shape.launch</title>
-<g id="a_edge10"><a xlink:title="include &#160;if=$(eval (arg(&#39;start_control&#39;) or arg(&#39;enable_joint_angle_control&#39;)) and arg(&#39;selected&#39;) != &#39;preview&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.54,-288.36C432.31,-287.92 525.45,-287.75 606,-290 636.66,-290.86 670.76,-292.57 698.92,-294.2"/>
-<polygon fill="#718396" stroke="#718396" points="699.02,-296.59 705.95,-294.61 699.3,-291.83 699.02,-296.59"/>
+<g id="a_edge11"><a xlink:title="include &#160;if=$(eval (arg(&#39;start_control&#39;) or arg(&#39;enable_joint_angle_control&#39;)) and arg(&#39;selected&#39;) != &#39;preview&#39;)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.89,-303.57C458.66,-290 614.19,-265.1 699.19,-251.49"/>
+<polygon fill="#718396" stroke="#718396" points="699.6,-253.84 705.94,-250.41 698.85,-249.14 699.6,-253.84"/>
 </a>
 </g>
 </g>
@@ -136,8 +136,8 @@
 <g id="node10" class="node">
 <title>scripts/record.sh</title>
 <g id="a_node10"><a xlink:href="../scripts/record.sh" xlink:title="scripts/record.sh">
-<path fill="#fff5df" stroke="#b69249" d="M810.5,-260C810.5,-260 708.5,-260 708.5,-260 702.5,-260 696.5,-254 696.5,-248 696.5,-248 696.5,-236 696.5,-236 696.5,-230 702.5,-224 708.5,-224 708.5,-224 810.5,-224 810.5,-224 816.5,-224 822.5,-230 822.5,-236 822.5,-236 822.5,-248 822.5,-248 822.5,-254 816.5,-260 810.5,-260"/>
-<text text-anchor="middle" x="759.5" y="-238.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#513d17">scripts/record.sh</text>
+<path fill="#fff5df" stroke="#b69249" d="M810.5,-204C810.5,-204 708.5,-204 708.5,-204 702.5,-204 696.5,-198 696.5,-192 696.5,-192 696.5,-180 696.5,-180 696.5,-174 702.5,-168 708.5,-168 708.5,-168 810.5,-168 810.5,-168 816.5,-168 822.5,-174 822.5,-180 822.5,-180 822.5,-192 822.5,-192 822.5,-198 816.5,-204 810.5,-204"/>
+<text text-anchor="middle" x="759.5" y="-182.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#513d17">scripts/record.sh</text>
 </a>
 </g>
 </g>
@@ -145,11 +145,11 @@
 <g id="edge3" class="edge">
 <title>bringup.launch&#45;&gt;scripts/record.sh</title>
 <g id="a_edge3"><a xlink:title="bag_record &quot;$(arg bag_dir)&quot; &quot;$(arg bag_name)&quot; if=$(arg record_bag)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M373.76,-280.96C394.09,-278.28 417.03,-275.38 438,-273 524.55,-263.19 624.48,-253.83 689.44,-248.02"/>
-<polygon fill="#718396" stroke="#718396" points="689.83,-250.37 696.4,-247.4 689.41,-245.63 689.83,-250.37"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M344.79,-294.77C369.08,-280.65 404.69,-261.6 438,-250 522.01,-220.73 623.33,-203.31 689.25,-194.2"/>
+<polygon fill="#718396" stroke="#718396" points="689.9,-196.51 696.31,-193.24 689.26,-191.8 689.9,-196.51"/>
 </a>
 </g>
-<text text-anchor="middle" x="522" y="-276" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">&quot;$(arg bag_dir)&quot; &quot;$(arg bag_name)&quot;</text>
+<text text-anchor="middle" x="522" y="-253" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">&quot;$(arg bag_dir)&quot; &quot;$(arg bag_name)&quot;</text>
 </g>
 <!-- gazebo_ros/empty_world.launch -->
 <g id="node11" class="node">
@@ -161,8 +161,8 @@
 <g id="edge5" class="edge">
 <title>bringup.launch&#45;&gt;gazebo_ros/empty_world.launch</title>
 <g id="a_edge5"><a xlink:title="include &#160;if=$(eval arg(&#39;selected&#39;) == &#39;gazebo&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M320.65,-270.97C334.06,-231.28 371.75,-136.17 438,-89 470.22,-66.06 561.73,-47.12 638.76,-34.59"/>
-<polygon fill="#718396" stroke="#718396" points="639.36,-36.91 645.69,-33.47 638.6,-32.21 639.36,-36.91"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M319.72,-294.96C331.74,-252.72 367.66,-147.02 438,-94 469.75,-70.07 561.57,-49.71 638.83,-36.11"/>
+<polygon fill="#718396" stroke="#718396" points="639.5,-38.41 645.79,-34.89 638.68,-33.72 639.5,-38.41"/>
 </a>
 </g>
 </g>
@@ -170,8 +170,8 @@
 <g id="node12" class="node">
 <title>scripts/simulation/backend.py</title>
 <g id="a_node12"><a xlink:href="../scripts/simulation/backend.py" xlink:title="scripts/simulation/backend.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M852.5,-540C852.5,-540 666.5,-540 666.5,-540 660.5,-540 654.5,-534 654.5,-528 654.5,-528 654.5,-516 654.5,-516 654.5,-510 660.5,-504 666.5,-504 666.5,-504 852.5,-504 852.5,-504 858.5,-504 864.5,-510 864.5,-516 864.5,-516 864.5,-528 864.5,-528 864.5,-534 858.5,-540 852.5,-540"/>
-<text text-anchor="middle" x="759.5" y="-518.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/simulation/backend.py</text>
+<path fill="#e9f7f3" stroke="#438b7f" d="M852.5,-596C852.5,-596 666.5,-596 666.5,-596 660.5,-596 654.5,-590 654.5,-584 654.5,-584 654.5,-572 654.5,-572 654.5,-566 660.5,-560 666.5,-560 666.5,-560 852.5,-560 852.5,-560 858.5,-560 864.5,-566 864.5,-572 864.5,-572 864.5,-584 864.5,-584 864.5,-590 858.5,-596 852.5,-596"/>
+<text text-anchor="middle" x="759.5" y="-574.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/simulation/backend.py</text>
 </a>
 </g>
 </g>
@@ -179,8 +179,8 @@
 <g id="edge6" class="edge">
 <title>bringup.launch&#45;&gt;scripts/simulation/backend.py</title>
 <g id="a_edge6"><a xlink:title="control &#160;if=$(eval arg(&#39;selected&#39;) in [&#39;viewer&#39;, &#39;gazebo&#39;])">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M337.09,-307.06C360.64,-325.34 399.72,-352.99 438,-368 508.61,-395.7 546.85,-350.52 606,-398 642.05,-426.93 610.95,-463.87 646,-494 648.63,-496.26 651.41,-498.34 654.32,-500.26"/>
-<polygon fill="#718396" stroke="#718396" points="653.4,-502.48 660.45,-503.97 655.86,-498.41 653.4,-502.48"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M329.49,-331.36C350.51,-356.61 392.02,-401.48 438,-424 506.12,-457.36 546.85,-406.52 606,-454 642.05,-482.93 610.95,-519.87 646,-550 648.63,-552.26 651.41,-554.34 654.32,-556.26"/>
+<polygon fill="#718396" stroke="#718396" points="653.4,-558.48 660.45,-559.97 655.86,-554.41 653.4,-558.48"/>
 </a>
 </g>
 </g>
@@ -197,8 +197,8 @@
 <g id="edge7" class="edge">
 <title>bringup.launch&#45;&gt;scripts/device/direct.py</title>
 <g id="a_edge7"><a xlink:title="spinal_control &#160;if=$(eval arg(&#39;selected&#39;) == &#39;hardware&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M338.19,-270.8C362,-252.94 400.73,-226.11 438,-210 512.66,-177.73 602.97,-156.66 668.67,-144.29"/>
-<polygon fill="#718396" stroke="#718396" points="669.51,-146.55 675.76,-142.97 668.64,-141.87 669.51,-146.55"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M330.04,-294.69C351.4,-269.95 392.95,-226.27 438,-203 510.67,-165.46 602.43,-147.07 669.13,-138.16"/>
+<polygon fill="#718396" stroke="#718396" points="669.47,-140.52 675.91,-137.28 668.86,-135.8 669.47,-140.52"/>
 </a>
 </g>
 </g>
@@ -206,8 +206,8 @@
 <g id="node14" class="node">
 <title>scripts/device/observe.py</title>
 <g id="a_node14"><a xlink:href="../scripts/device/observe.py" xlink:title="scripts/device/observe.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M837,-92C837,-92 682,-92 682,-92 676,-92 670,-86 670,-80 670,-80 670,-68 670,-68 670,-62 676,-56 682,-56 682,-56 837,-56 837,-56 843,-56 849,-62 849,-68 849,-68 849,-80 849,-80 849,-86 843,-92 837,-92"/>
-<text text-anchor="middle" x="759.5" y="-70.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/observe.py</text>
+<path fill="#e9f7f3" stroke="#438b7f" d="M837,-540C837,-540 682,-540 682,-540 676,-540 670,-534 670,-528 670,-528 670,-516 670,-516 670,-510 676,-504 682,-504 682,-504 837,-504 837,-504 843,-504 849,-510 849,-516 849,-516 849,-528 849,-528 849,-534 843,-540 837,-540"/>
+<text text-anchor="middle" x="759.5" y="-518.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/observe.py</text>
 </a>
 </g>
 </g>
@@ -215,8 +215,8 @@
 <g id="edge8" class="edge">
 <title>bringup.launch&#45;&gt;scripts/device/observe.py</title>
 <g id="a_edge8"><a xlink:title="observe &#160;if=$(eval arg(&#39;selected&#39;) == &#39;preview&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M326.51,-270.55C345.83,-241.19 387.64,-184.08 438,-154 506.9,-112.85 596.25,-92.78 663.1,-83.04"/>
-<polygon fill="#718396" stroke="#718396" points="663.51,-85.39 669.9,-82.08 662.84,-80.68 663.51,-85.39"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M335.6,-331.18C358.82,-350.63 398.5,-380.86 438,-397 508.21,-425.69 543.6,-383.88 606,-427 634.53,-446.71 618.15,-473.34 646,-494 651.4,-498 657.3,-501.44 663.48,-504.38"/>
+<polygon fill="#718396" stroke="#718396" points="662.57,-506.58 669.75,-507.17 664.5,-502.23 662.57,-506.58"/>
 </a>
 </g>
 </g>
@@ -224,8 +224,8 @@
 <g id="node15" class="node">
 <title>scripts/device/panel.py</title>
 <g id="a_node15"><a xlink:href="../scripts/device/panel.py" xlink:title="scripts/device/panel.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M830,-204C830,-204 689,-204 689,-204 683,-204 677,-198 677,-192 677,-192 677,-180 677,-180 677,-174 683,-168 689,-168 689,-168 830,-168 830,-168 836,-168 842,-174 842,-180 842,-180 842,-192 842,-192 842,-198 836,-204 830,-204"/>
-<text text-anchor="middle" x="759.5" y="-182.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/panel.py</text>
+<path fill="#e9f7f3" stroke="#438b7f" d="M830,-484C830,-484 689,-484 689,-484 683,-484 677,-478 677,-472 677,-472 677,-460 677,-460 677,-454 683,-448 689,-448 689,-448 830,-448 830,-448 836,-448 842,-454 842,-460 842,-460 842,-472 842,-472 842,-478 836,-484 830,-484"/>
+<text text-anchor="middle" x="759.5" y="-462.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/panel.py</text>
 </a>
 </g>
 </g>
@@ -233,8 +233,26 @@
 <g id="edge9" class="edge">
 <title>bringup.launch&#45;&gt;scripts/device/panel.py</title>
 <g id="a_edge9"><a xlink:title="panel &#160;if=$(eval arg(&#39;panel&#39;) and arg(&#39;selected&#39;) != &#39;preview&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M369.16,-270.99C390.48,-264.24 415.26,-256.8 438,-251 515.76,-231.16 605.36,-213.41 670.02,-201.49"/>
-<polygon fill="#718396" stroke="#718396" points="670.73,-203.78 676.98,-200.21 669.87,-199.1 670.73,-203.78"/>
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M348,-331.13C372.25,-343.75 406.35,-360.02 438,-370 510.34,-392.8 538.32,-365.77 606,-400 627.88,-411.07 624.5,-426.2 646,-438 653.66,-442.2 661.96,-445.79 670.47,-448.84"/>
+<polygon fill="#718396" stroke="#718396" points="669.79,-451.13 677,-451.07 671.33,-446.62 669.79,-451.13"/>
+</a>
+</g>
+</g>
+<!-- scripts/device/centerline.py -->
+<g id="node16" class="node">
+<title>scripts/device/centerline.py</title>
+<g id="a_node16"><a xlink:href="../scripts/device/centerline.py" xlink:title="scripts/device/centerline.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M843.5,-92C843.5,-92 675.5,-92 675.5,-92 669.5,-92 663.5,-86 663.5,-80 663.5,-80 663.5,-68 663.5,-68 663.5,-62 669.5,-56 675.5,-56 675.5,-56 843.5,-56 843.5,-56 849.5,-56 855.5,-62 855.5,-68 855.5,-68 855.5,-80 855.5,-80 855.5,-86 849.5,-92 843.5,-92"/>
+<text text-anchor="middle" x="759.5" y="-70.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/device/centerline.py</text>
+</a>
+</g>
+</g>
+<!-- bringup.launch&#45;&gt;scripts/device/centerline.py -->
+<g id="edge10" class="edge">
+<title>bringup.launch&#45;&gt;scripts/device/centerline.py</title>
+<g id="a_edge10"><a xlink:title="centerline &#160;if=$(arg centerline)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M322.98,-294.81C339.24,-260.01 379.66,-184.1 438,-146 473.57,-122.77 576.31,-102.19 655.98,-89.04"/>
+<polygon fill="#718396" stroke="#718396" points="656.8,-91.32 663.13,-87.88 656.03,-86.62 656.8,-91.32"/>
 </a>
 </g>
 </g>
@@ -242,158 +260,158 @@
 <g id="node3" class="node">
 <title>haptics.launch</title>
 <g id="a_node3"><a xlink:href="haptics.launch" xlink:title="haptics.launch">
-<path fill="#163e61" stroke="#163e61" d="M119.5,-509C119.5,-509 29.5,-509 29.5,-509 23.5,-509 17.5,-503 17.5,-497 17.5,-497 17.5,-485 17.5,-485 17.5,-479 23.5,-473 29.5,-473 29.5,-473 119.5,-473 119.5,-473 125.5,-473 131.5,-479 131.5,-485 131.5,-485 131.5,-497 131.5,-497 131.5,-503 125.5,-509 119.5,-509"/>
-<text text-anchor="middle" x="74.5" y="-487.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">haptics.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M119.5,-565C119.5,-565 29.5,-565 29.5,-565 23.5,-565 17.5,-559 17.5,-553 17.5,-553 17.5,-541 17.5,-541 17.5,-535 23.5,-529 29.5,-529 29.5,-529 119.5,-529 119.5,-529 125.5,-529 131.5,-535 131.5,-541 131.5,-541 131.5,-553 131.5,-553 131.5,-559 125.5,-565 119.5,-565"/>
+<text text-anchor="middle" x="74.5" y="-543.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">haptics.launch</text>
 </a>
 </g>
 </g>
 <!-- haptics.launch&#45;&gt;bringup.launch -->
-<g id="edge15" class="edge">
+<g id="edge16" class="edge">
 <title>haptics.launch&#45;&gt;bringup.launch</title>
-<g id="a_edge15"><a xlink:title="include">
-<path fill="none" stroke="#718396" d="M97,-472.72C140.53,-435.69 239.03,-351.92 286.47,-311.56"/>
-<polygon fill="#718396" stroke="#718396" points="288.09,-313.31 291.72,-307.1 285,-309.69 288.09,-313.31"/>
+<g id="a_edge16"><a xlink:title="include">
+<path fill="none" stroke="#718396" d="M94.14,-528.64C136.97,-486.43 242.38,-382.58 289.53,-336.12"/>
+<polygon fill="#718396" stroke="#718396" points="291.28,-337.74 294.45,-331.28 287.94,-334.35 291.28,-337.74"/>
 </a>
 </g>
 </g>
 <!-- haptics.launch&#45;&gt;scripts/simulation/backend.py -->
-<g id="edge14" class="edge">
+<g id="edge15" class="edge">
 <title>haptics.launch&#45;&gt;scripts/simulation/backend.py</title>
-<g id="a_edge14"><a xlink:title="contact_wall wall if=$(arg simulation)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M131.68,-493.55C244.37,-498.66 499.81,-510.26 647.47,-516.96"/>
-<polygon fill="#718396" stroke="#718396" points="647.51,-519.34 654.42,-517.28 647.73,-514.59 647.51,-519.34"/>
+<g id="a_edge15"><a xlink:title="contact_wall wall if=$(arg simulation)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M131.68,-549.55C244.37,-554.66 499.81,-566.26 647.47,-572.96"/>
+<polygon fill="#718396" stroke="#718396" points="647.51,-575.34 654.42,-573.28 647.73,-570.59 647.51,-575.34"/>
 </a>
 </g>
-<text text-anchor="middle" x="314" y="-508" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">wall</text>
+<text text-anchor="middle" x="314" y="-564" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">wall</text>
 </g>
 <!-- dragon/bringup.launch -->
-<g id="node16" class="node">
+<g id="node17" class="node">
 <title>dragon/bringup.launch</title>
-<path fill="#f0f3f7" stroke="#9aa8b8" d="M386,-482C386,-482 242,-482 242,-482 236,-482 230,-476 230,-470 230,-470 230,-458 230,-458 230,-452 236,-446 242,-446 242,-446 386,-446 386,-446 392,-446 398,-452 398,-458 398,-458 398,-470 398,-470 398,-476 392,-482 386,-482"/>
-<text text-anchor="middle" x="314" y="-460.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#293c50">dragon/bringup.launch</text>
+<path fill="#f0f3f7" stroke="#9aa8b8" d="M386,-538C386,-538 242,-538 242,-538 236,-538 230,-532 230,-526 230,-526 230,-514 230,-514 230,-508 236,-502 242,-502 242,-502 386,-502 386,-502 392,-502 398,-508 398,-514 398,-514 398,-526 398,-526 398,-532 392,-538 386,-538"/>
+<text text-anchor="middle" x="314" y="-516.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#293c50">dragon/bringup.launch</text>
 </g>
 <!-- haptics.launch&#45;&gt;dragon/bringup.launch -->
-<g id="edge13" class="edge">
+<g id="edge14" class="edge">
 <title>haptics.launch&#45;&gt;dragon/bringup.launch</title>
-<g id="a_edge13"><a xlink:title="include &#160;if=$(arg simulation)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M131.78,-484.6C158.95,-481.51 192.21,-477.73 222.78,-474.26"/>
-<polygon fill="#718396" stroke="#718396" points="223.18,-476.61 229.67,-473.47 222.65,-471.88 223.18,-476.61"/>
+<g id="a_edge14"><a xlink:title="include &#160;if=$(arg simulation)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M131.78,-540.6C158.95,-537.51 192.21,-533.73 222.78,-530.26"/>
+<polygon fill="#718396" stroke="#718396" points="223.18,-532.61 229.67,-529.47 222.65,-527.88 223.18,-532.61"/>
 </a>
 </g>
 </g>
 <!-- scripts/haptics/feedback.py -->
-<g id="node17" class="node">
+<g id="node18" class="node">
 <title>scripts/haptics/feedback.py</title>
-<g id="a_node17"><a xlink:href="../scripts/haptics/feedback.py" xlink:title="scripts/haptics/feedback.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1234,-372C1234,-372 1065,-372 1065,-372 1059,-372 1053,-366 1053,-360 1053,-360 1053,-348 1053,-348 1053,-342 1059,-336 1065,-336 1065,-336 1234,-336 1234,-336 1240,-336 1246,-342 1246,-348 1246,-348 1246,-360 1246,-360 1246,-366 1240,-372 1234,-372"/>
-<text text-anchor="middle" x="1149.5" y="-350.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/haptics/feedback.py</text>
+<g id="a_node18"><a xlink:href="../scripts/haptics/feedback.py" xlink:title="scripts/haptics/feedback.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M1234,-375C1234,-375 1065,-375 1065,-375 1059,-375 1053,-369 1053,-363 1053,-363 1053,-351 1053,-351 1053,-345 1059,-339 1065,-339 1065,-339 1234,-339 1234,-339 1240,-339 1246,-345 1246,-351 1246,-351 1246,-363 1246,-363 1246,-369 1240,-375 1234,-375"/>
+<text text-anchor="middle" x="1149.5" y="-353.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/haptics/feedback.py</text>
 </a>
 </g>
 </g>
 <!-- include/feedback.launch&#45;&gt;scripts/haptics/feedback.py -->
-<g id="edge16" class="edge">
+<g id="edge17" class="edge">
 <title>include/feedback.launch&#45;&gt;scripts/haptics/feedback.py</title>
-<g id="a_edge16"><a xlink:title="$(arg robot_ns)_feedback">
-<path fill="none" stroke="#718396" d="M848.06,-354C906.7,-354 984.15,-354 1045.72,-354"/>
-<polygon fill="#718396" stroke="#718396" points="1045.96,-356.38 1052.76,-354 1045.96,-351.62 1045.96,-356.38"/>
+<g id="a_edge17"><a xlink:title="$(arg robot_ns)_feedback">
+<path fill="none" stroke="#718396" d="M848.06,-354.68C906.7,-355.13 984.15,-355.73 1045.72,-356.21"/>
+<polygon fill="#718396" stroke="#718396" points="1045.95,-358.59 1052.76,-356.26 1045.98,-353.83 1045.95,-358.59"/>
 </a>
 </g>
 </g>
 <!-- pose.launch&#45;&gt;scripts/device/joystick.py -->
-<g id="edge17" class="edge">
+<g id="edge18" class="edge">
 <title>pose.launch&#45;&gt;scripts/device/joystick.py</title>
-<g id="a_edge17"><a xlink:title="$(arg device_ns)_calibrate_joystick &#45;&#45;calibrate | $(arg device_ns)_left_joystick &#45;&#45;calibrate if=$(arg enable_position_control)">
-<path fill="none" stroke="#718396" d="M809.1,-420.51C829.08,-425.24 852.33,-431.27 873,-438 935.94,-458.49 947.63,-474.87 1011,-494 1024.53,-498.08 1038.99,-501.76 1053.26,-504.99"/>
-<polygon fill="#718396" stroke="#718396" points="1053.09,-507.39 1060.24,-506.54 1054.12,-502.74 1053.09,-507.39"/>
+<g id="a_edge18"><a xlink:title="$(arg device_ns)_calibrate_joystick &#45;&#45;calibrate | $(arg device_ns)_left_joystick &#45;&#45;calibrate if=$(arg enable_position_control)">
+<path fill="none" stroke="#718396" d="M809.16,-308.32C829.15,-313.02 852.39,-319.08 873,-326 936.23,-347.23 947.32,-365.13 1011,-385 1024.49,-389.21 1038.93,-392.95 1053.19,-396.21"/>
+<polygon fill="#718396" stroke="#718396" points="1053.01,-398.61 1060.17,-397.78 1054.06,-393.97 1053.01,-398.61"/>
 </a>
 </g>
-<text text-anchor="middle" x="942" y="-482" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">&#45;&#45;calibrate</text>
+<text text-anchor="middle" x="942" y="-372" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">&#45;&#45;calibrate</text>
 </g>
 <!-- scripts/teleop/control_position.py -->
-<g id="node18" class="node">
+<g id="node19" class="node">
 <title>scripts/teleop/control_position.py</title>
-<g id="a_node18"><a xlink:href="../scripts/teleop/control_position.py" xlink:title="scripts/teleop/control_position.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1255,-484C1255,-484 1044,-484 1044,-484 1038,-484 1032,-478 1032,-472 1032,-472 1032,-460 1032,-460 1032,-454 1038,-448 1044,-448 1044,-448 1255,-448 1255,-448 1261,-448 1267,-454 1267,-460 1267,-460 1267,-472 1267,-472 1267,-478 1261,-484 1255,-484"/>
-<text text-anchor="middle" x="1149.5" y="-462.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_position.py</text>
+<g id="a_node19"><a xlink:href="../scripts/teleop/control_position.py" xlink:title="scripts/teleop/control_position.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M1255,-319C1255,-319 1044,-319 1044,-319 1038,-319 1032,-313 1032,-307 1032,-307 1032,-295 1032,-295 1032,-289 1038,-283 1044,-283 1044,-283 1255,-283 1255,-283 1261,-283 1267,-289 1267,-295 1267,-295 1267,-307 1267,-307 1267,-313 1261,-319 1255,-319"/>
+<text text-anchor="middle" x="1149.5" y="-297.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_position.py</text>
 </a>
 </g>
 </g>
 <!-- pose.launch&#45;&gt;scripts/teleop/control_position.py -->
-<g id="edge18" class="edge">
+<g id="edge19" class="edge">
 <title>pose.launch&#45;&gt;scripts/teleop/control_position.py</title>
-<g id="a_edge18"><a xlink:title="$(arg device_ns)_control_position &#160;if=$(eval arg(&#39;enable_position_control&#39;) or arg(&#39;anchor_mode&#39;) != &#39;none&#39;)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M809.25,-417.04C862.98,-424.79 951.49,-437.57 1024.63,-448.12"/>
-<polygon fill="#718396" stroke="#718396" points="1024.59,-450.52 1031.66,-449.14 1025.27,-445.81 1024.59,-450.52"/>
+<g id="a_edge19"><a xlink:title="$(arg device_ns)_control_position &#160;if=$(eval arg(&#39;enable_position_control&#39;) or arg(&#39;anchor_mode&#39;) != &#39;none&#39;)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M809.25,-298.38C862.98,-298.79 951.49,-299.48 1024.63,-300.04"/>
+<polygon fill="#718396" stroke="#718396" points="1024.84,-302.42 1031.66,-300.1 1024.88,-297.66 1024.84,-302.42"/>
 </a>
 </g>
 </g>
 <!-- scripts/teleop/control_attitude.py -->
-<g id="node19" class="node">
+<g id="node20" class="node">
 <title>scripts/teleop/control_attitude.py</title>
-<g id="a_node19"><a xlink:href="../scripts/teleop/control_attitude.py" xlink:title="scripts/teleop/control_attitude.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1254,-428C1254,-428 1045,-428 1045,-428 1039,-428 1033,-422 1033,-416 1033,-416 1033,-404 1033,-404 1033,-398 1039,-392 1045,-392 1045,-392 1254,-392 1254,-392 1260,-392 1266,-398 1266,-404 1266,-404 1266,-416 1266,-416 1266,-422 1260,-428 1254,-428"/>
-<text text-anchor="middle" x="1149.5" y="-406.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_attitude.py</text>
+<g id="a_node20"><a xlink:href="../scripts/teleop/control_attitude.py" xlink:title="scripts/teleop/control_attitude.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M1254,-263C1254,-263 1045,-263 1045,-263 1039,-263 1033,-257 1033,-251 1033,-251 1033,-239 1033,-239 1033,-233 1039,-227 1045,-227 1045,-227 1254,-227 1254,-227 1260,-227 1266,-233 1266,-239 1266,-239 1266,-251 1266,-251 1266,-257 1260,-263 1254,-263"/>
+<text text-anchor="middle" x="1149.5" y="-241.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_attitude.py</text>
 </a>
 </g>
 </g>
 <!-- pose.launch&#45;&gt;scripts/teleop/control_attitude.py -->
-<g id="edge19" class="edge">
+<g id="edge20" class="edge">
 <title>pose.launch&#45;&gt;scripts/teleop/control_attitude.py</title>
-<g id="a_edge19"><a xlink:title="$(arg device_ns)_control_attitude &#160;if=$(arg enable_position_control)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M809.25,-410C863.27,-410 952.46,-410 1025.84,-410"/>
-<polygon fill="#718396" stroke="#718396" points="1026.09,-412.38 1032.89,-410 1026.09,-407.62 1026.09,-412.38"/>
+<g id="a_edge20"><a xlink:title="$(arg device_ns)_control_attitude &#160;if=$(arg enable_position_control)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M809.25,-291.34C863.27,-283.96 952.46,-271.78 1025.84,-261.76"/>
+<polygon fill="#718396" stroke="#718396" points="1026.47,-264.07 1032.89,-260.79 1025.83,-259.35 1026.47,-264.07"/>
 </a>
 </g>
 </g>
 <!-- scripts/safety/volume_radius_monitor.py -->
-<g id="node20" class="node">
+<g id="node21" class="node">
 <title>scripts/safety/volume_radius_monitor.py</title>
-<g id="a_node20"><a xlink:href="../scripts/safety/volume_radius_monitor.py" xlink:title="scripts/safety/volume_radius_monitor.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1276,-260C1276,-260 1023,-260 1023,-260 1017,-260 1011,-254 1011,-248 1011,-248 1011,-236 1011,-236 1011,-230 1017,-224 1023,-224 1023,-224 1276,-224 1276,-224 1282,-224 1288,-230 1288,-236 1288,-236 1288,-248 1288,-248 1288,-254 1282,-260 1276,-260"/>
-<text text-anchor="middle" x="1149.5" y="-238.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/safety/volume_radius_monitor.py</text>
+<g id="a_node21"><a xlink:href="../scripts/safety/volume_radius_monitor.py" xlink:title="scripts/safety/volume_radius_monitor.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M1276,-207C1276,-207 1023,-207 1023,-207 1017,-207 1011,-201 1011,-195 1011,-195 1011,-183 1011,-183 1011,-177 1017,-171 1023,-171 1023,-171 1276,-171 1276,-171 1282,-171 1288,-177 1288,-183 1288,-183 1288,-195 1288,-195 1288,-201 1282,-207 1276,-207"/>
+<text text-anchor="middle" x="1149.5" y="-185.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/safety/volume_radius_monitor.py</text>
 </a>
 </g>
 </g>
 <!-- shape.launch&#45;&gt;scripts/safety/volume_radius_monitor.py -->
-<g id="edge20" class="edge">
+<g id="edge21" class="edge">
 <title>shape.launch&#45;&gt;scripts/safety/volume_radius_monitor.py</title>
-<g id="a_edge20"><a xlink:title="$(arg robot_ns)_volume_radius_monitor &#160;if=$(arg enable_volume_radius_monitor) | teleop_fc_min_lowpass &#45;&#45;filter if=$(arg enable_fc_min_lowpass)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.23,-290.39C865.21,-282.89 946.75,-271.12 1016.4,-261.07"/>
-<polygon fill="#718396" stroke="#718396" points="1017.14,-263.36 1023.53,-260.04 1016.46,-258.65 1017.14,-263.36"/>
+<g id="a_edge21"><a xlink:title="$(arg robot_ns)_volume_radius_monitor &#160;if=$(arg enable_volume_radius_monitor) | teleop_fc_min_lowpass &#45;&#45;filter if=$(arg enable_fc_min_lowpass)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.23,-234.8C863.51,-227.93 941.44,-217.28 1009.52,-207.98"/>
+<polygon fill="#718396" stroke="#718396" points="1010.08,-210.31 1016.5,-207.03 1009.44,-205.59 1010.08,-210.31"/>
 </a>
 </g>
-<text text-anchor="middle" x="942" y="-279" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">通常 / &#45;&#45;filter</text>
+<text text-anchor="middle" x="942" y="-223" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">通常 / &#45;&#45;filter</text>
 </g>
 <!-- shape_feasibility_node -->
-<g id="node21" class="node">
+<g id="node22" class="node">
 <title>shape_feasibility_node</title>
-<path fill="#fff5df" stroke="#b69249" d="M1221,-204C1221,-204 1078,-204 1078,-204 1072,-204 1066,-198 1066,-192 1066,-192 1066,-180 1066,-180 1066,-174 1072,-168 1078,-168 1078,-168 1221,-168 1221,-168 1227,-168 1233,-174 1233,-180 1233,-180 1233,-192 1233,-192 1233,-198 1227,-204 1221,-204"/>
-<text text-anchor="middle" x="1149.5" y="-182.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#513d17">shape_feasibility_node</text>
+<path fill="#fff5df" stroke="#b69249" d="M1221,-151C1221,-151 1078,-151 1078,-151 1072,-151 1066,-145 1066,-139 1066,-139 1066,-127 1066,-127 1066,-121 1072,-115 1078,-115 1078,-115 1221,-115 1221,-115 1227,-115 1233,-121 1233,-127 1233,-127 1233,-139 1233,-139 1233,-145 1227,-151 1221,-151"/>
+<text text-anchor="middle" x="1149.5" y="-129.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#513d17">shape_feasibility_node</text>
 </g>
 <!-- shape.launch&#45;&gt;shape_feasibility_node -->
-<g id="edge21" class="edge">
+<g id="edge22" class="edge">
 <title>shape.launch&#45;&gt;shape_feasibility_node</title>
-<g id="a_edge21"><a xlink:title="shape_feasibility &#160;if=$(arg enable_feasibility_gate)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.03,-286.56C832.08,-281.98 853.67,-276.29 873,-270 935.94,-249.51 947.63,-233.13 1011,-214 1026.3,-209.38 1042.8,-205.29 1058.87,-201.76"/>
-<polygon fill="#718396" stroke="#718396" points="1059.58,-204.04 1065.72,-200.28 1058.57,-199.39 1059.58,-204.04"/>
+<g id="a_edge22"><a xlink:title="shape_feasibility &#160;if=$(arg enable_feasibility_gate)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.24,-230.29C832.22,-225.7 853.71,-220.08 873,-214 935.66,-194.25 947.93,-179.4 1011,-161 1026.35,-156.52 1042.86,-152.5 1058.94,-149"/>
+<polygon fill="#718396" stroke="#718396" points="1059.65,-151.28 1065.79,-147.53 1058.65,-146.63 1059.65,-151.28"/>
 </a>
 </g>
 </g>
 <!-- scripts/teleop/control_shape.py -->
-<g id="node22" class="node">
+<g id="node23" class="node">
 <title>scripts/teleop/control_shape.py</title>
-<g id="a_node22"><a xlink:href="../scripts/teleop/control_shape.py" xlink:title="scripts/teleop/control_shape.py">
-<path fill="#e9f7f3" stroke="#438b7f" d="M1248,-316C1248,-316 1051,-316 1051,-316 1045,-316 1039,-310 1039,-304 1039,-304 1039,-292 1039,-292 1039,-286 1045,-280 1051,-280 1051,-280 1248,-280 1248,-280 1254,-280 1260,-286 1260,-292 1260,-292 1260,-304 1260,-304 1260,-310 1254,-316 1248,-316"/>
-<text text-anchor="middle" x="1149.5" y="-294.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_shape.py</text>
+<g id="a_node23"><a xlink:href="../scripts/teleop/control_shape.py" xlink:title="scripts/teleop/control_shape.py">
+<path fill="#e9f7f3" stroke="#438b7f" d="M1248,-95C1248,-95 1051,-95 1051,-95 1045,-95 1039,-89 1039,-83 1039,-83 1039,-71 1039,-71 1039,-65 1045,-59 1051,-59 1051,-59 1248,-59 1248,-59 1254,-59 1260,-65 1260,-71 1260,-71 1260,-83 1260,-83 1260,-89 1254,-95 1248,-95"/>
+<text text-anchor="middle" x="1149.5" y="-73.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#123b38">scripts/teleop/control_shape.py</text>
 </a>
 </g>
 </g>
 <!-- shape.launch&#45;&gt;scripts/teleop/control_shape.py -->
-<g id="edge22" class="edge">
+<g id="edge23" class="edge">
 <title>shape.launch&#45;&gt;scripts/teleop/control_shape.py</title>
-<g id="a_edge22"><a xlink:title="$(arg robot_ns)_control_joint_angle &#160;if=$(arg enable_joint_angle_control)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.23,-298C869.13,-298 959.22,-298 1031.93,-298"/>
-<polygon fill="#718396" stroke="#718396" points="1032.11,-300.38 1038.91,-298 1032.11,-295.62 1032.11,-300.38"/>
+<g id="a_edge23"><a xlink:title="$(arg robot_ns)_control_joint_angle &#160;if=$(arg enable_joint_angle_control)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M813.1,-235.52C832.88,-231.43 854.94,-224.79 873,-214 895.69,-200.45 892.95,-187.21 913,-170 952.66,-135.96 962.72,-125.03 1011,-105 1017.98,-102.11 1025.28,-99.5 1032.73,-97.16"/>
+<polygon fill="#718396" stroke="#718396" points="1033.79,-99.33 1039.61,-95.08 1032.41,-94.77 1033.79,-99.33"/>
 </a>
 </g>
 </g>
@@ -401,45 +419,54 @@
 <g id="node7" class="node">
 <title>shape_demo.launch</title>
 <g id="a_node7"><a xlink:href="shape_demo.launch" xlink:title="shape_demo.launch">
-<path fill="#163e61" stroke="#163e61" d="M137,-374C137,-374 12,-374 12,-374 6,-374 0,-368 0,-362 0,-362 0,-350 0,-350 0,-344 6,-338 12,-338 12,-338 137,-338 137,-338 143,-338 149,-344 149,-350 149,-350 149,-362 149,-362 149,-368 143,-374 137,-374"/>
-<text text-anchor="middle" x="74.5" y="-352.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">shape_demo.launch</text>
+<path fill="#163e61" stroke="#163e61" d="M137,-331C137,-331 12,-331 12,-331 6,-331 0,-325 0,-319 0,-319 0,-307 0,-307 0,-301 6,-295 12,-295 12,-295 137,-295 137,-295 143,-295 149,-301 149,-307 149,-307 149,-319 149,-319 149,-325 143,-331 137,-331"/>
+<text text-anchor="middle" x="74.5" y="-309.6" font-family="Noto Sans CJK JP" font-size="13.00" fill="#ffffff">shape_demo.launch</text>
 </a>
 </g>
 </g>
 <!-- shape_demo.launch&#45;&gt;bringup.launch -->
-<g id="edge25" class="edge">
+<g id="edge27" class="edge">
 <title>shape_demo.launch&#45;&gt;bringup.launch</title>
-<g id="a_edge25"><a xlink:title="include">
-<path fill="none" stroke="#718396" d="M139.46,-337.96C172.95,-328.51 213.88,-316.96 247.58,-307.45"/>
-<polygon fill="#718396" stroke="#718396" points="248.32,-309.72 254.22,-305.58 247.03,-305.14 248.32,-309.72"/>
+<g id="a_edge27"><a xlink:title="include">
+<path fill="none" stroke="#718396" d="M149.02,-313C180.56,-313 217.1,-313 247.67,-313"/>
+<polygon fill="#718396" stroke="#718396" points="247.7,-315.38 254.5,-313 247.7,-310.62 247.7,-315.38"/>
 </a>
 </g>
 </g>
 <!-- shape_demo.launch&#45;&gt;gazebo_ros/empty_world.launch -->
-<g id="edge23" class="edge">
+<g id="edge24" class="edge">
 <title>shape_demo.launch&#45;&gt;gazebo_ros/empty_world.launch</title>
-<g id="a_edge23"><a xlink:title="include">
-<path fill="none" stroke="#718396" d="M88.75,-337.7C131.48,-280.35 272.6,-103.92 438,-36 500.92,-10.16 576.69,-4.87 638.76,-6.4"/>
-<polygon fill="#718396" stroke="#718396" points="639.01,-8.79 645.87,-6.61 639.14,-4.03 639.01,-8.79"/>
+<g id="a_edge24"><a xlink:title="include">
+<path fill="none" stroke="#718396" d="M83.91,-294.91C103.58,-254.53 156.59,-156.49 230,-104 349.83,-18.32 523.82,-5.76 639,-8.63"/>
+<polygon fill="#718396" stroke="#718396" points="638.95,-11.01 645.81,-8.82 639.08,-6.25 638.95,-11.01"/>
 </a>
 </g>
 </g>
 <!-- shape_demo.launch&#45;&gt;scripts/simulation/backend.py -->
-<g id="edge26" class="edge">
+<g id="edge28" class="edge">
 <title>shape_demo.launch&#45;&gt;scripts/simulation/backend.py</title>
-<g id="a_edge26"><a xlink:title="shape_input motion if=$(arg motion)">
-<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M149.12,-370.43C214.67,-383.59 313.07,-404.12 398,-425 509.1,-452.31 535.37,-464.85 646,-494 656.4,-496.74 667.35,-499.55 678.18,-502.29"/>
-<polygon fill="#718396" stroke="#718396" points="677.72,-504.63 684.9,-503.99 678.89,-500.02 677.72,-504.63"/>
+<g id="a_edge28"><a xlink:title="shape_input motion if=$(arg motion)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M113.48,-331.12C204,-373.79 440.27,-482.09 646,-550 654.69,-552.87 663.84,-555.6 673.02,-558.16"/>
+<polygon fill="#718396" stroke="#718396" points="672.51,-560.48 679.69,-559.98 673.76,-555.89 672.51,-560.48"/>
 </a>
 </g>
-<text text-anchor="middle" x="314" y="-428" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">motion</text>
+<text text-anchor="middle" x="314" y="-459" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">motion</text>
+</g>
+<!-- shape_demo.launch&#45;&gt;scripts/device/centerline.py -->
+<g id="edge26" class="edge">
+<title>shape_demo.launch&#45;&gt;scripts/device/centerline.py</title>
+<g id="a_edge26"><a xlink:title="centerline &#160;if=$(arg rviz)">
+<path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M96.96,-294.78C150.36,-250.69 295.18,-138.63 438,-94 508.72,-71.9 592.4,-67.36 656.51,-68.1"/>
+<polygon fill="#718396" stroke="#718396" points="656.61,-70.48 663.44,-68.2 656.68,-65.72 656.61,-70.48"/>
+</a>
+</g>
 </g>
 <!-- shape_demo.launch&#45;&gt;dragon/bringup.launch -->
-<g id="edge24" class="edge">
+<g id="edge25" class="edge">
 <title>shape_demo.launch&#45;&gt;dragon/bringup.launch</title>
-<g id="a_edge24"><a xlink:title="include">
-<path fill="none" stroke="#718396" d="M100.6,-374.09C122.94,-389.53 156.94,-411.49 189,-426 203.9,-432.74 220.32,-438.72 236.21,-443.82"/>
-<polygon fill="#718396" stroke="#718396" points="235.78,-446.18 242.98,-445.95 237.21,-441.64 235.78,-446.18"/>
+<g id="a_edge25"><a xlink:title="include">
+<path fill="none" stroke="#718396" d="M82.67,-331.01C97.34,-365.55 134.08,-441.25 189,-482 199.32,-489.66 211.19,-495.79 223.42,-500.69"/>
+<polygon fill="#718396" stroke="#718396" points="222.64,-502.94 229.84,-503.15 224.34,-498.49 222.64,-502.94"/>
 </a>
 </g>
 </g>
