@@ -9,13 +9,9 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-try:
-    from ._shape_kernel import sample_centerlines as _sample_centerlines
-except ModuleNotFoundError as error:
-    if error.name != 'control._shape_kernel':
-        raise
-    # The numerical Python code also supports analysis from a source checkout.
-    _sample_centerlines = None
+from . import _shape_kernel
+
+_sample_centerlines = _shape_kernel.sample_centerlines
 
 DRAGON_JOINTS = ["joint%d_%s" % (i, axis)
                  for i in range(1, 4) for axis in ("pitch", "yaw")]
@@ -58,18 +54,12 @@ def finite_jacobian(function, position, step=1e-6):
 
 
 def rotation(axis, angle):
-    axis = vector(axis, 3)
-    norm = np.linalg.norm(axis)
-    if norm < 1e-12 or not np.isfinite(angle):
-        raise ValueError("invalid axis or angle")
-    x, y, z = axis / norm
-    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
-    return np.eye(3) + np.sin(angle) * skew + (1 - np.cos(angle)) * skew.dot(skew)
+    result = _shape_kernel.axis_rotation(np.ascontiguousarray(axis, dtype=float), angle)
+    return np.asarray(result).reshape(3, 3)
 
 
 def rpy_matrix(rpy):
-    r, p, y = vector(rpy, 3)
-    return rotation([0, 0, 1], y).dot(rotation([0, 1, 0], p)).dot(rotation([1, 0, 0], r))
+    return np.asarray(_shape_kernel.rpy_matrix(np.ascontiguousarray(rpy, dtype=float))).reshape(3, 3)
 
 
 def transform(xyz=(0, 0, 0), rpy=(0, 0, 0)):
@@ -224,15 +214,14 @@ class DragonChain:
         self.lower, self.upper, self.velocity = model.limits(DRAGON_JOINTS)
         self.native_chain = None
         self.native_frames = None
-        if _sample_centerlines is not None:
-            self.native_chain = self.pack_chain(self.chain)
-            try:
-                frames = [self.pack_chain(model.chain('link1', link)) for link in ('fc', 'inter_joint2')]
-            except ValueError:
-                # Preserve root-based FK for an alternative layout.
-                frames = [None, None]
-            if all(frame is not None for frame in frames):
-                self.native_frames = frames
+        self.native_chain = self.pack_chain(self.chain)
+        try:
+            frames = [self.pack_chain(model.chain('link1', link)) for link in ('fc', 'inter_joint2')]
+        except ValueError:
+            # Preserve root-based FK for an alternative layout.
+            frames = [None, None]
+        if all(frame is not None for frame in frames):
+            self.native_frames = frames
 
     @staticmethod
     def pack_chain(chain):
@@ -257,7 +246,7 @@ class DragonChain:
             raise ValueError("input joint outside URDF limits")
         if not len(angles):
             return np.empty((0, samples, 3))
-        if _sample_centerlines is not None and self.native_chain is not None and (not centered or self.native_frames is not None):
+        if self.native_chain is not None and (not centered or self.native_frames is not None):
             empty = self.native_chain[:0]
             fc, mid = self.native_frames if centered else (empty, empty)
             result = np.empty((len(angles), samples, 3))
@@ -324,11 +313,8 @@ class DragonChain:
 
 def limit_step(current, target, velocity, dt, max_step):
     """Limit each axis using elapsed time; no accumulated catch-up motion."""
-    current, target, velocity = (vector(v, 6) for v in (current, target, velocity))
-    if not np.isfinite(dt) or dt < 0 or not np.isfinite(max_step) or max_step <= 0 or np.any(velocity <= 0):
-        raise ValueError("invalid rate limit")
-    bound = np.minimum(velocity * dt, max_step)
-    return current + np.clip(target - current, -bound, bound)
+    vectors = [np.ascontiguousarray(v, dtype=float) for v in (current, target, velocity)]
+    return np.asarray(_shape_kernel.limit_step(*vectors, dt, max_step))
 
 
 class ShapeMapper:

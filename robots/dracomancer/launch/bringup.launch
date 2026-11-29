@@ -105,10 +105,10 @@
       <rosparam command="load" file="$(find dracomancer)/config/simulation/controllers.yaml"/>
       <node pkg="gazebo_ros" type="spawn_model" name="spawn" args="-urdf -param robot_description -model $(arg robot_ns)" output="screen"/>
     </group>
-    <node if="$(eval arg('selected') in ['viewer', 'gazebo'])" pkg="dracomancer" type="backend.py" name="control" output="screen">
+    <node if="$(eval arg('selected') in ['viewer', 'gazebo'])" pkg="dracomancer" type="backend" name="control" output="screen">
       <param name="backend" value="$(arg selected)"/>
     </node>
-    <node if="$(eval arg('selected') == 'hardware')" pkg="dracomancer" type="direct.py" name="spinal_control" output="screen" required="true">
+    <node if="$(eval arg('selected') == 'hardware')" pkg="dracomancer" type="direct" name="spinal_control" output="screen" required="true">
       <rosparam command="load" file="$(arg config)"/>
       <param name="dual_spinal" value="$(arg dual_spinal)"/>
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
@@ -117,7 +117,7 @@
       <param unless="$(arg dual_spinal)" name="current_topic" value="$(eval arg('spinal_ns').rstrip('/')+'/servo/direct_current')"/>
       <param name="haptic_feedback" value="$(arg enable_haptics)"/>
     </node>
-    <node if="$(eval arg('selected') == 'preview')" pkg="dracomancer" type="observe.py" name="observe" required="true" output="screen">
+    <node if="$(eval arg('selected') == 'preview')" pkg="dracomancer" type="observe" name="observe" required="true" output="screen">
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
       <param name="dual_spinal" value="$(arg dual_spinal)"/>
       <param name="arm" value="$(arg arm)"/>

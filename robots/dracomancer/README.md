@@ -33,15 +33,17 @@ The default hardware configuration has actuation disabled.
 | `urdf/dracomancer.urdf`、`urdf/dracomancer.urdf.xacro` | CAD基準URDFと標準・CAD表示共通のXacro。固定ジョイントで肩を上向きに配置 / CAD export and shared Xacro for standard and assembly views |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品を収めるSTL 10点 |
 | [`config/`](config/) | 関節、実機校正、制御、可視化、実験の設定 / Model, calibration, control, visualization, and experiment settings |
-| `scripts/device/` | Spinal直結、読み取りプレビュー、ジョイスティック校正、関節GUI、中心線表示 / Device control, preview, joystick calibration, joint panel, and centerlines |
+| `src/device/` | Spinal直結、計測プレビュー、ジョイスティック入力・校正のC++ノード / Native device I/O, preview, and joystick calibration |
+| `scripts/device/` | 関節操作GUIと中心線の表示 / Joint panel and centerline visualization |
 | `scripts/teleop/` | DRAGONの関節角・位置・姿勢の操作 |
 | `scripts/haptics/` | 力覚フィードバック |
-| `scripts/safety/` | 力・トルク余裕のフィルタと監視 / Force and torque margin filtering and monitoring |
-| `scripts/simulation/` | viewer／Gazeboの関節制御、デモ軌道、接触壁 / Joint control, demo trajectories and wall setup |
-| `scripts/control/` | 形態写像、接触計算、出力排他 / Shape mapping, contact calculations and output ownership |
+| `src/safety/` | 力・トルク余裕のフィルタと監視 / Force and torque margin filtering and monitoring |
+| `scripts/simulation/` | 地上デモの軌道と接触壁の設置 / Demo trajectories and wall setup |
+| `src/control/` | 出力排他、回転演算、角速度制限 / Output ownership, rotation math, and joint rate limits |
+| `scripts/control/` | 形態写像と接触計算、C++基礎機能へのバインディング / Shape mapping, contact calculations, and native bindings |
 | `src/feasibility/` | 候補形態の可行性を評価するROSサービス |
 | `src/kinematics/` | 順運動学と中心線サンプリングのPython拡張 |
-| `src/simulation/` | Gazeboの壁接触プラグイン / Gazebo wall contact plugin |
+| `src/simulation/` | viewer／Gazeboの関節制御と壁接触プラグイン / Joint control backend and Gazebo wall contact plugin |
 | `figures/scripts/` | オフラインの作図スクリプト |
 | `figures/YYYYMMDD_HHMMSS_名前/` | 保存対象の図・CSV・集計・録画 |
 | `rosbags/YYYYMMDD_HHMMSS_名前.bag` | ローカルのROS bag記録 |

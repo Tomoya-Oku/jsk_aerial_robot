@@ -47,7 +47,7 @@
   <arg name="human_description" default="/$(arg robot_ns)/robot_description" />
   <arg name="publish_joints_only_when_hovering" default="true" />
 
-  <node pkg="dracomancer" type="volume_radius_monitor.py" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_volume_radius_monitor)">
+  <node pkg="dracomancer" type="volume_radius_monitor" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_volume_radius_monitor)">
     <param name="robot_name" value="$(arg target_ns)" />
     <param name="device_ns" value="/$(arg robot_ns)" />
     <param name="rate" value="40.0" />
@@ -64,7 +64,7 @@
     <param name="safety_log_period" value="$(arg safety_log_period)" />
   </node>
 
-  <node pkg="dracomancer" type="volume_radius_monitor.py" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_fc_min_lowpass)">
+  <node pkg="dracomancer" type="volume_radius_monitor" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_fc_min_lowpass)">
     <param name="robot_name" value="$(arg target_ns)" />
     <param name="cutoff_hz" value="$(arg fc_min_lowpass_cutoff_hz)" />
   </node>

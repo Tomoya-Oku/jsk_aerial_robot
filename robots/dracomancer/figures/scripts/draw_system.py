@@ -45,6 +45,9 @@ def render_graph():
     for path in sorted(script_root.rglob("*")):
         if path.is_file() and path.suffix in (".py", ".sh"):
             scripts[path.name].append(path.relative_to(PACKAGE).as_posix())
+    sources = defaultdict(list)
+    for path in sorted((PACKAGE / "src").rglob("*.cpp")):
+        sources[path.stem].append(path.relative_to(PACKAGE).as_posix())
 
     nodes = {}
     edges = defaultdict(list)
@@ -73,8 +76,9 @@ def render_graph():
                     kind = "python" if executable.endswith(".py") else "program"
                     nodes[target] = (kind, f"../{target}")
                 else:
-                    target = executable
-                    nodes[target] = ("program", None)
+                    matches = sources[executable]
+                    target = matches[0] if len(matches) == 1 else executable
+                    nodes[target] = ("program", f"../{target}" if len(matches) == 1 else None)
             else:
                 continue
             edges[name, target].append((element.attrib, guards))

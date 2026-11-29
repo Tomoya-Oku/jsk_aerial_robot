@@ -1,11 +1,15 @@
 // Compute DRAGON centerline samples for a batch of joint angles.
 #include <Python.h>
 
+#include "../control/math.h"
+#include "../control/output_lock.h"
+
 #include <Eigen/Geometry>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -185,8 +189,164 @@ PyObject* sampleCenterlines(PyObject*, PyObject* args)
   Py_RETURN_NONE;
 }
 
+template <typename Derived>
+PyObject* toPython(const Eigen::MatrixBase<Derived>& matrix)
+{
+  auto* values = PyList_New(matrix.size());
+  if (!values)
+    return nullptr;
+  for (Eigen::Index i = 0; i < matrix.size(); ++i)
+  {
+    auto* value = PyFloat_FromDouble(matrix(i / matrix.cols(), i % matrix.cols()));
+    if (!value)
+    {
+      Py_DECREF(values);
+      return nullptr;
+    }
+    PyList_SET_ITEM(values, i, value);
+  }
+  return values;
+}
+
+template <typename F>
+PyObject* mathResult(F calculate)
+{
+  try { return toPython(calculate()); }
+  catch (const std::exception& error)
+  {
+    PyErr_SetString(PyExc_ValueError, error.what());
+    return nullptr;
+  }
+}
+
+bool vectorInput(Array& array, PyObject* object, int length)
+{
+  if (!array.read(object, 1))
+    return false;
+  if (array.size(0) == length)
+    return true;
+  PyErr_SetString(PyExc_ValueError, "incorrect vector length");
+  return false;
+}
+
+PyObject* axisRotation(PyObject*, PyObject* args)
+{
+  PyObject* object;
+  double angle;
+  Array axis;
+  if (!PyArg_ParseTuple(args, "Od", &object, &angle) || !vectorInput(axis, object, 3))
+    return nullptr;
+  return mathResult([&] { return dracomancer::axisRotation(Eigen::Map<const Vector>(axis.data()), angle); });
+}
+
+PyObject* eulerQuaternion(PyObject*, PyObject* object)
+{
+  Array input;
+  if (!vectorInput(input, object, 3))
+    return nullptr;
+  return mathResult([&]() -> Eigen::Vector4d
+  {
+    return dracomancer::eulerQuaternion(Eigen::Map<const Vector>(input.data())).coeffs();
+  });
+}
+
+PyObject* quaternionMatrix(PyObject*, PyObject* object)
+{
+  Array input;
+  if (!vectorInput(input, object, 4))
+    return nullptr;
+  return mathResult([&] { return dracomancer::quaternionMatrix(Eigen::Map<const Eigen::Vector4d>(input.data())); });
+}
+
+PyObject* rpyMatrix(PyObject*, PyObject* object)
+{
+  Array input;
+  if (!vectorInput(input, object, 3))
+    return nullptr;
+  return mathResult([&]
+  {
+    return dracomancer::eulerQuaternion(Eigen::Map<const Vector>(input.data())).toRotationMatrix();
+  });
+}
+
+PyObject* matrixRpy(PyObject*, PyObject* object)
+{
+  Array input;
+  if (!input.read(object, 2))
+    return nullptr;
+  if (input.size(0) != 3 || input.size(1) != 3)
+  {
+    PyErr_SetString(PyExc_ValueError, "expected a 3x3 rotation matrix");
+    return nullptr;
+  }
+  return mathResult([&] { return dracomancer::matrixRpy(Eigen::Map<const Matrix>(input.data())); });
+}
+
+PyObject* limitStep(PyObject*, PyObject* args)
+{
+  PyObject *current, *target, *velocity;
+  double dt, max_step;
+  Array q, goal, speed;
+  if (!PyArg_ParseTuple(args, "OOOdd", &current, &target, &velocity, &dt, &max_step) ||
+      !vectorInput(q, current, kJointCount) || !vectorInput(goal, target, kJointCount) ||
+      !vectorInput(speed, velocity, kJointCount))
+    return nullptr;
+  using Joints = Eigen::Map<const dracomancer::JointVector>;
+  return mathResult([&]
+  {
+    return dracomancer::limitStep(Joints(q.data()), Joints(goal.data()), Joints(speed.data()), dt, max_step);
+  });
+}
+
+constexpr const char* kOutputLock = "dracomancer.OutputLock";
+
+void releaseOutput(PyObject* capsule)
+{
+  delete static_cast<dracomancer::OutputLock*>(PyCapsule_GetPointer(capsule, kOutputLock));
+}
+
+PyObject* acquireOutput(PyObject*, PyObject* args)
+{
+  PyObject* sequence;
+  const char *master, *directory;
+  if (!PyArg_ParseTuple(args, "Oss", &sequence, &master, &directory))
+    return nullptr;
+  const auto decref = [](PyObject* object) { Py_DECREF(object); };
+  std::unique_ptr<PyObject, decltype(decref)> items(PySequence_Fast(sequence, "expected output topics"), decref);
+  if (!items)
+    return nullptr;
+  try
+  {
+    std::vector<std::string> topics;
+    for (Py_ssize_t i = 0; i < PySequence_Fast_GET_SIZE(items.get()); ++i)
+    {
+      const char* topic = PyUnicode_AsUTF8(PySequence_Fast_GET_ITEM(items.get(), i));
+      if (!topic)
+        return nullptr;
+      topics.emplace_back(topic);
+    }
+    auto lock = std::make_unique<dracomancer::OutputLock>(topics, master, directory);
+    auto* capsule = PyCapsule_New(lock.get(), kOutputLock, releaseOutput);
+    if (capsule)
+      lock.release();
+    return capsule;
+  }
+  catch (const std::exception& error)
+  {
+    PyErr_SetString(PyExc_RuntimeError, error.what());
+    return nullptr;
+  }
+}
+
 PyMethodDef methods[] = {
   {"sample_centerlines", sampleCenterlines, METH_VARARGS, "Fill the output with sampled DRAGON centerlines."},
+  {"axis_rotation", axisRotation, METH_VARARGS, "Compute an axis-angle rotation matrix."},
+  {"euler_quaternion", eulerQuaternion, METH_O, "Convert RPY to an XYZW quaternion."},
+  {"quaternion_matrix", quaternionMatrix, METH_O, "Convert an XYZW quaternion to a rotation matrix."},
+  {"rpy_matrix", rpyMatrix, METH_O, "Convert RPY to a rotation matrix."},
+  {"matrix_rpy", matrixRpy, METH_O, "Convert a rotation matrix to RPY."},
+  {"limit_step", limitStep, METH_VARARGS, "Limit each joint using elapsed time."},
+  {"acquire_output", acquireOutput, METH_VARARGS, "Hold native actuator output locks until released."},
   {nullptr, nullptr, 0, nullptr},
 };
 PyModuleDef module = {

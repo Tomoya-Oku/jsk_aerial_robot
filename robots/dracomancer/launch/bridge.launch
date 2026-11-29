@@ -25,11 +25,11 @@
       </include>
     </group>
     <group ns="joystick">
-      <node pkg="dracomancer" type="joystick.py" name="decoder_right" output="screen">
+      <node pkg="dracomancer" type="joystick" name="decoder_right" output="screen">
         <remap from="raw" to="raw/right"/>
         <remap from="scaled" to="scaled/right"/>
       </node>
-      <node if="$(arg dual_spinal)" pkg="dracomancer" type="joystick.py" name="decoder_left" output="screen">
+      <node if="$(arg dual_spinal)" pkg="dracomancer" type="joystick" name="decoder_left" output="screen">
         <remap from="raw" to="raw/left"/>
         <remap from="scaled" to="scaled/left"/>
       </node>

@@ -29,7 +29,7 @@
       <arg name="mujoco" value="false"/>
       <arg name="headless" value="$(arg headless)"/>
     </include>
-    <node pkg="dracomancer" type="backend.py" args="wall" name="contact_wall" output="screen"/>
+    <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
   </group>
 
   <!-- Reuse the integrated device, shape, pose, and force-feedback configuration. -->
