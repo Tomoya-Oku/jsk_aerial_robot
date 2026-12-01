@@ -2,7 +2,8 @@
   <arg name="backend" default="viewer" doc="viewer, gazebo, hardware, preview"/>
   <arg name="selected" value="$(eval {'viewer': 'viewer', 'gazebo': 'gazebo', 'hardware': 'hardware', 'preview': 'preview'}[arg('backend')])"/>
   <arg name="robot_ns" default="$(eval 'dracomancer_preview' if arg('selected') == 'preview' else 'dracomancer')"/>
-  <arg name="rviz" default="true"/>
+  <!-- Hardware backends usually run on the onboard Khadas, so show them from another PC with view.launch. -->
+  <arg name="rviz" default="$(eval arg('selected') in ['viewer', 'gazebo'])"/>
   <arg name="centerline" default="$(arg rviz)"/>
   <arg name="panel" default="true"/>
   <arg name="gui" default="true"/>
