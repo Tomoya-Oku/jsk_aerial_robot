@@ -38,13 +38,27 @@ class ServoMonitor(Plugin):
             raise ROSTopicIOException("Unable to communicate with master!")
         board_info_srvs = [srv[0] for srv in srvs if '/get_board_info' in srv[0]]
 
-        # choose the first robot name
-        robot_ns = board_info_srvs[0].split('/get_board_info')[0]
+        # Prefer a dual-arm monitor even when another robot shares the ROS master.
+        service_names = set(board_info_srvs)
+        robot_names = [name.rsplit('/get_board_info', 1)[0] for name in board_info_srvs
+                       if name.endswith('/get_board_info')]
+        dual_names = [name for name in robot_names
+                      if all(name + '/get_board_info/' + side in service_names
+                             for side in ('right', 'left'))]
+        if not robot_names:
+            raise RuntimeError('No get_board_info service is available')
+        robot_ns = '/dracomancer' if '/dracomancer' in dual_names else (dual_names or robot_names)[0]
+        self.dual_arm_ = robot_ns in dual_names
+        self.calibration_clients_ = {
+            side: rospy.ServiceProxy(robot_ns + '/calibrate_servo/' + side, CalibrateServo)
+            for side in ('right', 'left')
+        } if self.dual_arm_ else {}
 
         self.get_board_info_client_ = rospy.ServiceProxy(robot_ns + '/get_board_info', GetBoardInfo)
         self.set_board_config_client_ = rospy.ServiceProxy(robot_ns + '/set_board_config', SetBoardConfig)
         self.set_direct_servo_config_client_ = rospy.ServiceProxy(robot_ns + '/direct_servo_config', SetDirectServoConfig)
-        self.servo_torque_pub_ = rospy.Publisher(robot_ns + '/servo/torque_enable', ServoTorqueCmd, queue_size = 1)
+        self.servo_torque_pub_ = None if self.dual_arm_ else rospy.Publisher(
+            robot_ns + '/servo/torque_enable', ServoTorqueCmd, queue_size=1)
 
         from argparse import ArgumentParser
         parser = ArgumentParser()
@@ -82,12 +96,23 @@ class ServoMonitor(Plugin):
         boardRebootAction = QAction("board reboot", self._widget.servoTableWidget)
         boardRebootAction.triggered.connect(self.boardReboot)
         self._widget.servoTableWidget.addAction(boardRebootAction)
+        if self.dual_arm_:
+            # The fixed RS485 buses expose only the arm-specific calibration operation.
+            self._widget.allServoOnButton.hide()
+            self._widget.allServoOffButton.hide()
+            for action in (servoOnAction, servoOffAction, boardRebootAction):
+                action.setVisible(False)
+            self._widget.labelHomingOffset.setText('Reference position (ticks)')
+            self._widget.homingOffsetLineEdit.setValidator(QIntValidator(-32768, 32767, self._widget))
+            self._widget.servoTableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            self._widget.servoTableWidget.setContextMenuPolicy(Qt.CustomContextMenu)
+            self._widget.servoTableWidget.customContextMenuRequested.connect(
+                lambda position: self.showCalibrationMenu(position, jointCalibAction))
 
         self._table_data = []
         self._board_id = None
         self._servo_id = None
         self._command = None
-        self._servo_num = 0
 
         self._current_servo_serial_index = None
 
@@ -96,6 +121,8 @@ class ServoMonitor(Plugin):
         # Add widget to the user interface
         context.add_widget(self._widget)
         self._headers = ["torque", "joint name", "board", "index", "id", "angle", "temperature", "load", "error", "pid_gains", "profile_velocity", "current_limit", "send_data_flag"]
+        if self.dual_arm_:
+            self._headers[2] = 'arm'
 
         self._widget.setLayout(self._widget.gridLayout)
         self.joint_id_name_map = {}
@@ -137,6 +164,8 @@ class ServoMonitor(Plugin):
         # Usually used to open a modal configuration dialog
 
     def servoTorqueControl(self, enable):
+        if self.servo_torque_pub_ is None:
+            return
         servo_index = self._widget.servoTableWidget.currentIndex().row()
         if servo_index == -1:
             rospy.logerr("No servo exists")
@@ -153,6 +182,8 @@ class ServoMonitor(Plugin):
         self.servoTorqueControl(0)
 
     def allServoTorqueControl(self, enable):
+        if self.servo_torque_pub_ is None:
+            return
         servo_num = self._widget.servoTableWidget.rowCount()
         if servo_num == 0:
             rospy.logerr("No servo exists")
@@ -172,6 +203,9 @@ class ServoMonitor(Plugin):
         servo_index = self._widget.servoTableWidget.currentIndex().row()
         if servo_index == -1:
             rospy.logerr("No servo exists")
+            return
+        if self.dual_arm_:
+            self.calibrateDualServo(servo_index)
             return
         
         board_id = int(self._widget.servoTableWidget.item(servo_index, self._headers.index("board")).text())
@@ -210,7 +244,60 @@ class ServoMonitor(Plugin):
         except rospy.ServiceException as e:
             print("/set_board_config service call failed: %s"%e)
 
+    def showCalibrationMenu(self, position, action):
+        table = self._widget.servoTableWidget
+        index = table.indexAt(position)
+        if index.isValid():
+            table.setCurrentIndex(index)
+            menu = QMenu(table)
+            menu.addAction(action)
+            menu.exec_(table.viewport().mapToGlobal(position))
+
+    def calibrateDualServo(self, row):
+        table = self._widget.servoTableWidget
+        arm = table.item(row, self._headers.index('arm')).text()
+        servo_id = int(table.item(row, self._headers.index('id')).text())
+        title = '{} arm, ID {}'.format(arm.capitalize(), servo_id)
+        field = self._widget.homingOffsetLineEdit
+        try:
+            reference = int(field.text())
+            if not field.hasAcceptableInput():
+                raise ValueError
+        except ValueError:
+            QMessageBox.warning(self._widget, title, 'Enter a reference position in ticks.')
+            return
+        proceed = QMessageBox.question(self._widget, title,
+                                       'Set the current pose to {} ticks?'.format(reference),
+                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if proceed != QMessageBox.Yes:
+            return
+        try:
+            result = self.calibration_clients_[arm](servo_id, reference)
+        except rospy.ServiceException as error:
+            QMessageBox.warning(self._widget, title, str(error))
+            return
+
+        if result.status == CalibrateServoResponse.OK:
+            QMessageBox.information(self._widget, title, 'Position: {} ticks\nHoming Offset: {} ticks'.format(
+                result.position, result.homing_offset))
+            return
+        failures = {
+            CalibrateServoResponse.INVALID_ID: 'The selected ID was not detected on this arm.',
+            CalibrateServoResponse.BUS_FAULT: 'Spinal reported a bus or servo fault.',
+            CalibrateServoResponse.ACTIVE_CONTROL: 'Stop the active current-control session first.',
+            CalibrateServoResponse.TORQUE_ON: 'The servo reports that torque is ON.',
+            CalibrateServoResponse.UNSUPPORTED: 'The servo model or operating mode does not support this operation.',
+            CalibrateServoResponse.OUT_OF_RANGE: 'The calculated Homing Offset is outside the operating mode range.',
+            CalibrateServoResponse.IO_ERROR: 'Spinal could not read the servo.',
+            CalibrateServoResponse.WRITE_FAILED: 'The write failed. The previous offset was verified.',
+            CalibrateServoResponse.UNCONFIRMED: 'The offset could not be confirmed. Inspect the servo before retrying.',
+            CalibrateServoResponse.BUSY: 'The servo bus is busy. Try again.',
+        }
+        QMessageBox.warning(self._widget, title, failures.get(result.status, 'Unknown calibration status.'))
+
     def boardReboot(self):
+        if self.dual_arm_:
+            return
         servo_index = self._widget.servoTableWidget.currentIndex().row()
         board_id = int(self._widget.servoTableWidget.item(servo_index, self._headers.index("board")).text())
         if servo_index == -1:
@@ -257,27 +344,24 @@ class ServoMonitor(Plugin):
             return 'No Error'
 
     def servoStateCallback(self, msg):
-        cnt = 0
+        table_data = self._table_data
         for s in msg.servos:
-            # process to avoid to read non exist servo
-            cnt +=1
-            if cnt > self._servo_num:
-                return
-            self._table_data[s.index][self._headers.index("angle")] = s.angle
-            self._table_data[s.index][self._headers.index("temperature")] = s.temp
-            self._table_data[s.index][self._headers.index("load")] = s.load
-            self._table_data[s.index][self._headers.index("error")] = self.error2string(int(s.error))
+            if s.index >= len(table_data):
+                continue
+            row = table_data[s.index]
+            row[self._headers.index("angle")] = s.angle
+            row[self._headers.index("temperature")] = s.temp
+            row[self._headers.index("load")] = s.load
+            row[self._headers.index("error")] = self.error2string(int(s.error))
 
     def servoTorqueStatesCallback(self, msg):
-        cnt = 0
+        table_data = self._table_data
         for i, s in enumerate(msg.torque_enable):
-            # process to avoid to read non exist servo
-            cnt +=1
-            if cnt > self._servo_num:
+            if i >= len(table_data):
                 return
             if PYTHON_VERSION == 2:
                 s = ord(s)
-            self._table_data[i][self._headers.index("torque")] = "on" if bool(s) else "off"
+            table_data[i][self._headers.index("torque")] = "on" if bool(s) else "off"
 
     def update(self):
         if not self._table_data:
@@ -308,17 +392,19 @@ class ServoMonitor(Plugin):
     def updateButtonCallback(self):
         try:
             res = self.get_board_info_client_()
+            if self.dual_arm_ and (len(res.boards) != 2 or any(board.slave_id for board in res.boards)):
+                rospy.logerr('Expected one direct-servo board per arm')
+                return
 
             servo_index = 0
-            self._servo_num = 0
-            self._table_data = []
-            for b in res.boards:
+            table_data = []
+            for board_index, b in enumerate(res.boards):
                 for i, s in enumerate(b.servos):
                     rowData = []
                     rowData.append(None)
                     rowData.append(self.joint_id_name_map.get(servo_index))
                     servo_index += 1
-                    rowData.append(b.slave_id)
+                    rowData.append(('right', 'left')[board_index] if self.dual_arm_ else b.slave_id)
                     rowData.append(i)
                     rowData.append(s.id)
                     rowData.extend([None] * 4)
@@ -327,8 +413,8 @@ class ServoMonitor(Plugin):
                     rowData.append(s.current_limit)
                     rowData.append(str(bool(s.send_data_flag)))
 
-                    self._table_data.append(rowData)
-                    self._servo_num += 1
+                    table_data.append(rowData)
+            self._table_data = table_data
 
         except rospy.ServiceException as e:
             rospy.logerr("/get_board_info service call failed: %s"%e)

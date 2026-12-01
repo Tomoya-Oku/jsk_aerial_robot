@@ -17,6 +17,8 @@
       <remap if="$(arg dual_spinal)" from="left/direct_servo_mode" to="direct_servo_mode/left"/>
       <remap if="$(arg dual_spinal)" from="right/get_board_info" to="get_board_info/right"/>
       <remap if="$(arg dual_spinal)" from="left/get_board_info" to="get_board_info/left"/>
+      <remap if="$(arg dual_spinal)" from="right/calibrate_servo" to="calibrate_servo/right"/>
+      <remap if="$(arg dual_spinal)" from="left/calibrate_servo" to="calibrate_servo/left"/>
       <remap from="joystick/raw" to="joystick/raw/right"/>
       <remap from="joystick/left/raw" to="joystick/raw/left"/>
       <include file="$(find spinal)/launch/bridge.launch">

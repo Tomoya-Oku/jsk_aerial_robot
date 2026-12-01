@@ -75,6 +75,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 
 - プレビューは両腕の最初の計測からサーボ角を表示する。
 - 両腕のブリッジ起動中は、rqt の `Plugins → aerial robot → Servo Monitor` で右腕・左腕の順にサーボを表示できる。読み取り専用の統合先は `/dracomancer/get_board_info` サービスと `/dracomancer/servo/states`、`/dracomancer/servo/torque_states` トピック。Wayland のプラグインがない環境では `QT_QPA_PLATFORM=xcb rqt` で起動する。
+- サーボ本体を校正するときは、電流制御を停止して対象の関節を基準姿勢に置く。Servo Monitor で `Reference position (ticks)` を入力し、`arm` と `id` を確認して対象行の右クリックメニューから `joint calib` を選ぶ。Spinal は対象軸のトルク OFF を確認して書き込み、結果の角度と Homing Offset を返す。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
 - 既定の[実機設定](config/device/hardware.yaml)は`calibrated: false`かつ空の関節対応表で、サーボを駆動しない。
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
@@ -155,6 +156,7 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 
 - The preview displays both arms from the first complete sample.
 - With the dual-arm bridge running, open `Plugins → aerial robot → Servo Monitor` in rqt to display the right arm followed by the left. The read-only aggregate interface provides the `/dracomancer/get_board_info` service and the `/dracomancer/servo/states` and `/dracomancer/servo/torque_states` topics. Use `QT_QPA_PLATFORM=xcb rqt` if the Wayland plugin is unavailable.
+- To calibrate a servo, stop current control and place the joint at its reference pose. Enter `Reference position (ticks)`, check the `arm` and `id`, and choose `joint calib` from the row's context menu. Spinal verifies torque is off on that servo, writes the calibration, and returns the resulting position and Homing Offset.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false` and an empty joint mapping, so it does not actuate the servos.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).
