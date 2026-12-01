@@ -26,6 +26,7 @@
 
   <arg name="assembly" default="false"/>
   <arg name="arm" default="$(eval 'both' if arg('dual_spinal') else 'right')" doc="Preview arms: both, right, or left."/>
+  <arg name="publish_measured" default="false" doc="Publish selected preview arms under spinal_ns/measured_joint_states."/>
   <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
@@ -84,6 +85,7 @@
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
       <param name="dual_spinal" value="$(arg dual_spinal)"/>
       <param name="arm" value="$(arg arm)"/>
+      <param name="publish_measured" value="$(arg publish_measured)"/>
       <!-- Physical servo IDs come from the same hardware YAML as the direct driver. -->
       <rosparam command="load" file="$(arg config)"/>
     </node>

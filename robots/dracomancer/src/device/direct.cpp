@@ -317,6 +317,12 @@ private:
       const auto& values = it->second;
       if (!joints_.count(name) || values.getType() != Xml::TypeStruct)
         throw std::invalid_argument("Invalid actuator: " + name);
+      // Allow recording a measured zero before the remaining actuator calibration is available.
+      if (!calibrated_ && values.size() == 1 && values.hasMember("zero_tick"))
+      {
+        number(values, "zero_tick");
+        continue;
+      }
       auto& joint = joints_.at(name);
       joint.bus = dual_ ? name.substr(0, name.find('_')) : "legacy";
       joint.index = integer(values, "index");

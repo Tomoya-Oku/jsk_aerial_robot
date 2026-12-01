@@ -20,6 +20,7 @@ namespace
 {
 constexpr std::size_t kAxes = 7;
 constexpr double kTimeout = 0.5;
+constexpr int kReferenceTick = 2047;
 const double kAnglePerCount = 2. * std::acos(-1.) / 4096.;
 
 struct Arm
@@ -66,6 +67,8 @@ public:
       arms_.push_back(std::move(arm));
     }
     state_ = nh.advertise<sensor_msgs::JointState>("joint_states", 1);
+    if (params.param("publish_measured", false))
+      measured_ = nh.advertise<sensor_msgs::JointState>(prefix + "/measured_joint_states", 1);
     status_ = nh.advertise<std_msgs::String>("preview/status", 1, true);
     publishStatus();
     for (auto& arm : arms_)
@@ -147,7 +150,9 @@ private:
       const auto& servo = servos[scan->second];
       if (servo.external_encoder_flag || servo.joint_resolution != servo.servo_resolution)
         throw std::invalid_argument(arm.name + ": preview requires direct shaft drive without an external encoder");
-      arm.directions[index] = arm.ids[index] == (arm.name == "right" ? 5 : 15) ? 1 : -1;
+      const bool right = arm.name == "right";
+      const int direction = arm.ids[index] == (right ? 5 : 15) ? 1 : -1;
+      arm.directions[index] = right ? -direction : direction;
     }
   }
 
@@ -186,11 +191,33 @@ private:
       return;
     sensor_msgs::JointState state;
     std::map<std::string, double> positions;
+    ros::Time oldest = arm.stamp;
     for (const auto& observed : arms_)
     {
       state.header.stamp = std::max(observed.stamp, state.header.stamp);
+      oldest = std::min(observed.stamp, oldest);
       for (std::size_t i = 0; i < kAxes; ++i)
-        positions[observed.joints[i]] = observed.directions[i] * observed.ticks[i] * kAnglePerCount;
+      {
+        // The servo calibration reference corresponds to zero in the URDF joint coordinates.
+        const auto displacement = observed.ticks[i] - kReferenceTick;
+        positions[observed.joints[i]] = observed.directions[i] * displacement * kAnglePerCount;
+      }
+    }
+    if (measured_ && (ros::Time::now() - oldest).toSec() <= kTimeout &&
+        std::none_of(arms_.begin(), arms_.end(), [this](const Arm& observed) {
+          return stale(observed) || !observed.errors.empty();
+        }))
+    {
+      sensor_msgs::JointState measured;
+      // Stamp the combined measurement with the older sample and omit model-only joints.
+      measured.header.stamp = oldest;
+      for (const auto& observed : arms_)
+        for (const auto& joint : observed.joints)
+        {
+          measured.name.push_back(joint);
+          measured.position.push_back(positions.at(joint));
+        }
+      measured_.publish(measured);
     }
     state.name = names_;
     for (const auto& joint : names_)
@@ -243,7 +270,7 @@ private:
 
   std::vector<std::string> names_;
   std::vector<Arm> arms_;
-  ros::Publisher state_, status_;
+  ros::Publisher state_, measured_, status_;
   ros::WallTimer watchdog_;
 };
 }
