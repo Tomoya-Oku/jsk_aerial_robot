@@ -26,7 +26,7 @@
 
   <arg name="assembly" default="false"/>
   <arg name="arm" default="$(eval 'both' if arg('dual_spinal') else 'right')" doc="Preview arms: both, right, or left."/>
-  <arg name="publish_measured" default="false" doc="Publish selected preview arms under spinal_ns/measured_joint_states."/>
+  <arg name="publish_measured" default="true" doc="Publish selected preview arms under spinal_ns/measured_joint_states; set false to view without commanding DRAGON."/>
   <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
