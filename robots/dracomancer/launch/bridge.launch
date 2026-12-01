@@ -24,6 +24,7 @@
         <arg name="serial_baud" value="$(arg serial_baud)"/>
       </include>
     </group>
+    <node if="$(arg dual_spinal)" pkg="dracomancer" type="monitor" name="servo_monitor" output="screen"/>
     <group ns="joystick">
       <node pkg="dracomancer" type="joystick" name="decoder_right" output="screen">
         <remap from="raw" to="raw/right"/>

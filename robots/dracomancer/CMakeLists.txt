@@ -61,9 +61,10 @@ target_link_libraries(shape_feasibility_node ${catkin_LIBRARIES} ${NLOPT_LIBRARI
 add_executable(direct src/device/direct.cpp)
 add_executable(joystick src/device/joystick.cpp)
 add_executable(observe src/device/observe.cpp)
+add_executable(monitor src/device/monitor.cpp)
 add_executable(backend src/simulation/backend.cpp)
 add_executable(volume_radius_monitor src/safety/volume_radius_monitor.cpp)
-foreach(node direct joystick observe backend volume_radius_monitor)
+foreach(node direct joystick observe monitor backend volume_radius_monitor)
   add_dependencies(${node} ${catkin_EXPORTED_TARGETS})
   target_link_libraries(${node} ${catkin_LIBRARIES})
 endforeach()
@@ -80,7 +81,7 @@ catkin_install_python(PROGRAMS
 install(PROGRAMS scripts/record.sh DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 install(TARGETS wall_contact LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION})
 install(TARGETS retarget_kernel LIBRARY DESTINATION ${RETARGET_KERNEL_DESTINATION})
-install(TARGETS shape_feasibility_node direct joystick observe backend volume_radius_monitor
+install(TARGETS shape_feasibility_node direct joystick observe monitor backend volume_radius_monitor
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 install(DIRECTORY config launch urdf meshes
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION} USE_SOURCE_PERMISSIONS)

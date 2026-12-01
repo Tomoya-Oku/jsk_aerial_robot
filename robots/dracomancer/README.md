@@ -21,7 +21,7 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 | `config/simulation/` | Gazeboのコントローラと接触壁の設定 |
 | `config/visualization/` | RViz・PlotJugglerの表示設定 |
 | `launch/` | 起動ファイル（`bringup`、`shape_demo`、`haptics`ほか）と起動構成図`system.svg` |
-| `src/device/` | Spinal直結制御、計測プレビュー、ジョイスティック入力・校正のC++ノード |
+| `src/device/` | Spinal直結制御、計測プレビュー、両腕のサーボ監視、ジョイスティック入力・校正のC++ノード |
 | `src/control/` | 出力排他と角速度制限のC++基礎機能 |
 | `src/feasibility/` | 候補形状の可行性を評価するROSサービス |
 | `src/safety/` | 力・トルク余裕のフィルタと監視 |
@@ -74,6 +74,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 ```
 
 - プレビューは両腕の最初の計測からサーボ角を表示する。
+- 両腕のブリッジ起動中は、rqt の `Plugins → aerial robot → Servo Monitor` で右腕・左腕の順にサーボを表示できる。読み取り専用の統合先は `/dracomancer/get_board_info` サービスと `/dracomancer/servo/states`、`/dracomancer/servo/torque_states` トピック。Wayland のプラグインがない環境では `QT_QPA_PLATFORM=xcb rqt` で起動する。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
 - 既定の[実機設定](config/device/hardware.yaml)は`calibrated: false`かつ空の関節対応表で、サーボを駆動しない。
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
@@ -100,7 +101,7 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 | `config/simulation/` | Gazebo controllers and contact wall settings |
 | `config/visualization/` | RViz and PlotJuggler layouts |
 | `launch/` | Launch files (`bringup`, `shape_demo`, `haptics`, and others) and the launch diagram `system.svg` |
-| `src/device/` | C++ nodes for direct Spinal control, measurement preview, and joystick input and calibration |
+| `src/device/` | C++ nodes for direct Spinal control, measurement preview, dual-arm servo monitoring, and joystick input and calibration |
 | `src/control/` | C++ core: output ownership and joint rate limits |
 | `src/feasibility/` | ROS service that evaluates the feasibility of candidate shapes |
 | `src/safety/` | Force and torque margin filtering and monitoring |
@@ -153,6 +154,7 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 ```
 
 - The preview displays both arms from the first complete sample.
+- With the dual-arm bridge running, open `Plugins → aerial robot → Servo Monitor` in rqt to display the right arm followed by the left. The read-only aggregate interface provides the `/dracomancer/get_board_info` service and the `/dracomancer/servo/states` and `/dracomancer/servo/torque_states` topics. Use `QT_QPA_PLATFORM=xcb rqt` if the Wayland plugin is unavailable.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false` and an empty joint mapping, so it does not actuate the servos.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).
