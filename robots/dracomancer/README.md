@@ -56,7 +56,7 @@ source devel/setup.bash
 roslaunch dracomancer bringup.launch
 # Gazebo上でのDracomancerの角度・トルク操作
 roslaunch dracomancer bringup.launch backend:=gazebo
-# DRAGONの地上形状操作デモ（両腕は assembly:=true）
+# DRAGONの地上形状操作デモ（CAD外観は assembly:=true）
 roslaunch dracomancer shape_demo.launch
 # DRAGONシミュレーションと接触壁を用いた力覚フィードバック
 roslaunch dracomancer haptics.launch simulation:=true
@@ -81,7 +81,8 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 - 左の初回校正はブリッジ起動中に `rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"` を実行する。画面の指示に従い、中央位置と可動範囲を計測すると保存して終了する。
 - 両腕のブリッジ起動中は、rqt の `Plugins → aerial robot → Servo Monitor` で右腕・左腕の順にサーボを表示できる。読み取り専用の統合先は `/dracomancer/get_board_info` サービスと `/dracomancer/servo/states`、`/dracomancer/servo/torque_states` トピック。Wayland のプラグインがない環境では `QT_QPA_PLATFORM=xcb rqt` で起動する。
 - サーボ本体を校正するときは、電流制御を停止して対象の関節を基準姿勢に置く。Servo Monitor で `Reference position (ticks)` を入力し、`arm` と `id` を確認して対象行の右クリックメニューから `joint calib` を選ぶ。Spinal は対象軸のトルク OFF を確認して書き込み、結果の角度と Homing Offset を返す。Position Control Mode では Homing Offset が ±1024 tick に制限されるため、範囲外の軸はホーンを回さずに、全関節0radの姿勢で Servo Monitor に表示される tick を `zero_tick` として実機設定に書けばよい（起動時に1回転以内の差は自動で補正）。
-- `bringup.launch`の`backend:=preview`・`hardware`は既定でRVizと中心線を起動しない（同じPCで表示する場合は`rviz:=true`）。`view.launch`は別PCで起動中のbringupをRVizと中心線だけで表示する。名前空間は`backend`（既定`preview`）から決まるため、bringupと同じ`backend`を指定する。
+- `bringup.launch`の`backend:=preview`・`hardware`は既定でRVizと中心線を起動しない（同じPCで表示する場合は`rviz:=true`）。`view.launch`は別PCで起動中のbringupをRVizと中心線だけで表示する。bringupはどのbackendでも名前空間`/dracomancer`を使うため、bringupは1つだけ起動する。
+- 形状写像（`mapping_mode`）の既定は両腕の形状ベース`dual_shape`（右腕のみは`shape`、関節対応は`joint`・`dual_joint`）。DRAGONへの指令は`/dracomancer/enabled`（`std_msgs/Bool`、起動時の既定は`enabled:=false`）で有効化し、`/dracomancer/shape/diagnostics`の`enabled`で状態を確認する。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
 - 既定の[実機設定](config/device/hardware.yaml)は `calibrated: false` で、サーボ駆動を無効にしている。`zero_tick` だけを書いた軸は駆動せず、計測角を `joint_states`・`measured_joint_states` に配信する（`calibrated` の値によらない）。実機駆動には、`calibrated: true` にして使用する軸の校正値と電流・トルク上限を一式設定する。
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
@@ -143,7 +144,7 @@ Simulation:
 roslaunch dracomancer bringup.launch
 # Dracomancer position and torque control in Gazebo
 roslaunch dracomancer bringup.launch backend:=gazebo
-# Ground-based DRAGON shape demo (both arms: assembly:=true)
+# Ground-based DRAGON shape demo (CAD appearance: assembly:=true)
 roslaunch dracomancer shape_demo.launch
 # Haptic feedback with the DRAGON simulation and a contact wall
 roslaunch dracomancer haptics.launch simulation:=true
@@ -168,7 +169,8 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 - For first-time left-stick calibration, run `rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"` with the bridge running. Follow the prompts to measure the center and full travel. The command saves the calibration and exits.
 - With the dual-arm bridge running, open `Plugins → aerial robot → Servo Monitor` in rqt to display the right arm followed by the left. The read-only aggregate interface provides the `/dracomancer/get_board_info` service and the `/dracomancer/servo/states` and `/dracomancer/servo/torque_states` topics. Use `QT_QPA_PLATFORM=xcb rqt` if the Wayland plugin is unavailable.
 - To calibrate a servo, stop current control and place the joint at its reference pose. Enter `Reference position (ticks)`, check the `arm` and `id`, and choose `joint calib` from the row's context menu. Spinal verifies torque is off on that servo, writes the calibration, and returns the resulting position and Homing Offset. In Position Control Mode the Homing Offset is limited to ±1024 ticks. For a joint outside that range, you do not need to turn the servo horn: put all joints at 0 rad and write the tick shown in the Servo Monitor to the hardware configuration as `zero_tick`. Whole-turn differences are resolved at startup.
-- With `backend:=preview` or `hardware`, `bringup.launch` does not start RViz or the centerline by default (add `rviz:=true` to show them on the same PC). `view.launch` shows a bringup running on another machine with only RViz and the centerline. The namespace follows `backend` (default `preview`), so pass the same `backend` as the bringup.
+- With `backend:=preview` or `hardware`, `bringup.launch` does not start RViz or the centerline by default (add `rviz:=true` to show them on the same PC). `view.launch` shows a bringup running on another machine with only RViz and the centerline. Every bringup backend uses the `/dracomancer` namespace, so run only one bringup.
+- The default shape mapping (`mapping_mode`) is the dual-arm shape mapping `dual_shape` (`shape` for the right arm only; `joint` and `dual_joint` for joint mapping). Enable DRAGON commands with `/dracomancer/enabled` (`std_msgs/Bool`; the startup default is `enabled:=false`), and check the state in the `enabled` field of `/dracomancer/shape/diagnostics`.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false`, which disables servo actuation. A joint with only `zero_tick` is never actuated, but its measured angle is published on `joint_states` and `measured_joint_states` regardless of `calibrated`. Actuation requires `calibrated: true` and complete calibration and current and torque limits for every configured actuator.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).

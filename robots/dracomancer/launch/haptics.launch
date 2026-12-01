@@ -8,7 +8,7 @@
   <arg name="config" default="$(eval find('dracomancer') + ('/config/simulation/contact.yaml' if arg('simulation') else '/config/device/hardware.yaml'))"
        doc="Calibrated actuator YAML for hardware, or wall YAML for simulation."/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
-  <arg name="mapping_mode" default="shape"/>
+  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enable_haptics" default="$(eval not arg('simulation'))"/>
   <arg name="enable_position_control" default="$(arg simulation)"/>
   <arg name="use_contact_wrench" default="$(arg simulation)"/>

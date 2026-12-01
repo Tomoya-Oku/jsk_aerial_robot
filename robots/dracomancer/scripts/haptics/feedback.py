@@ -140,7 +140,7 @@ class Feedback:
         self.device = rospy.get_param('~device_ns', '/dracomancer').rstrip('/')
         self.robot = rospy.get_param('~robot_name', 'dragon')
         self.config = rospy.get_param('~shape')
-        self.mode = rospy.get_param('~mapping_mode', 'shape')
+        self.mode = rospy.get_param('~mapping_mode', 'dual_shape')
         human = UrdfModel(rospy.get_param(self.device+'/robot_description'))
         xml = rospy.get_param('/'+self.robot+'/robot_description')
         dragon = DragonChain(UrdfModel(xml), self.config['dragon_tail'])

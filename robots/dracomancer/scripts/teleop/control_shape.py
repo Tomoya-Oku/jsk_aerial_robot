@@ -21,7 +21,7 @@ class ControlJoints:
         rospy.init_node('control_joint_angle')
         self.robot_name = rospy.get_param('~robot_name', 'dragon')
         self.device_ns = rospy.get_param('~device_ns', '/dracomancer').rstrip('/')
-        self.mapping_mode = rospy.get_param('~mapping_mode', 'shape')
+        self.mapping_mode = rospy.get_param('~mapping_mode', 'dual_shape')
         if self.mapping_mode not in ('shape', 'joint', 'dual_shape', 'dual_joint'):
             raise ValueError('mapping_mode must be shape, joint, dual_shape, or dual_joint')
         if rospy.get_param('~feasibility_gate_mode', 'hold') != 'hold':
@@ -505,7 +505,7 @@ class ControlJoints:
     def publish_shape_diagnostics(self):
         data = {k: v for k, v in self.shape_result.items() if k != "q"}
         data.update(q_command=list(self.current_target), stamp=rospy.Time.now().to_sec(),
-                    teleop=self.enabled)
+                    enabled=self.enabled)
         # One immutable nominal packet for the feedback/anchor consumers.
         data.update(q_previous=self.shape_solution_previous or getattr(self, 'cycle_previous', list(self.current_target)),
                     human=self.shape_solution_human or dict(self.latest_device_joints), robot=dict(self.latest_robot_joints),

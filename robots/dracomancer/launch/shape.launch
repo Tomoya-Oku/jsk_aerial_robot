@@ -4,7 +4,7 @@
   <arg name="robot_ns" default="dracomancer" doc="Dracomancer device namespace"/>
   <arg name="target_ns" default="dragon" doc="DRAGON namespace"/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
-  <arg name="mapping_mode" default="shape"/>
+  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
   <arg name="enable_joint_angle_control" default="true" />
   <arg name="device_joint_topic" value="/$(arg robot_ns)/measured_joint_states" />
