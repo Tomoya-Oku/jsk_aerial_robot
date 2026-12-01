@@ -10,7 +10,8 @@ from aerial_robot_msgs.msg import FlightNav
 from geometry_msgs.msg import PoseStamped, QuaternionStamped
 from nav_msgs.msg import Odometry
 from spinal.msg import Imu as SpinalImu
-from std_msgs.msg import Bool, Empty, Float32MultiArray, String, UInt8
+from sensor_msgs.msg import Joy
+from std_msgs.msg import Bool, Empty, String, UInt8
 
 from retarget.contacts import ContactModel, anchor_position
 from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
@@ -120,7 +121,7 @@ class ControlPose:
 
         self.robot_name = rospy.get_param("~robot_name", "dragon")
         self.device_ns = rospy.get_param("~device_ns", "/dracomancer").rstrip("/")
-        self.joy_topic = rospy.get_param("~joy_topic", self.device_ns + "/right/joystick/calibrated")
+        self.joy_topic = rospy.get_param("~joy_topic", self.device_ns + "/joystick/scaled/right")
         self.imu_topic = rospy.get_param("~imu_topic", "/dracomancer/imu")
         self.rate_hz = rospy.get_param("~rate", 40.0)
         self.wait_after_hover = rospy.get_param("~wait_after_hover", 3.0)
@@ -207,7 +208,7 @@ class ControlPose:
         # Subscribers
         self.robot_flight_state_sub = rospy.Subscriber('/'+self.robot_name+'/flight_state', UInt8, self.robot_flight_state_cb)
         self.robot_pos_sub = rospy.Subscriber('/'+self.robot_name+'/mocap/pose', PoseStamped, self.robot_pos_cb)
-        self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Float32MultiArray, self.joystick_calib_cb, queue_size=1)
+        self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Joy, self.joystick_calib_cb, queue_size=1)
         self.imu_sub = rospy.Subscriber(self.imu_topic, SpinalImu, self.imu_cb, queue_size=1)
         self.recapture_sub = rospy.Subscriber("~recapture_neutral", Empty, self.recapture_cb, queue_size=1)
         self.mode_sub = rospy.Subscriber(self.mode_topic, Bool, self.enabled_cb, queue_size=1)
@@ -402,7 +403,7 @@ class ControlPose:
         return 0.0 if abs(v) < self.deadzone else v
 
     def joystick_calib_cb(self, msg):
-        self.latest_axes = list(msg.data)
+        self.latest_axes = list(msg.axes)
         self.last_joy_time = time.monotonic()
 
     def rotate_command(self, body_vec):

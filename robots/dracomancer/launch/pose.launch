@@ -1,5 +1,8 @@
 <launch>
   <arg name="device_ns" default="dracomancer" />
+  <arg name="js_scaled_topic" default="/$(arg device_ns)/joystick/scaled/right"/>
+  <arg name="left_js_scaled_topic" default="/$(arg device_ns)/joystick/scaled/left"/>
+  <arg name="calibrate_joysticks" default="false" doc="Start calibrated publishers when using a raw source without bridge.launch."/>
   <arg name="js_raw_topic" default="/$(arg device_ns)/joystick/raw/right"/>
   <arg name="left_js_raw_topic" default="/$(arg device_ns)/joystick/raw/left"/>
   <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
@@ -11,23 +14,24 @@
   <arg name="view_mode" default="false" doc="Use the operator's viewpoint for translation and rotation." />
   <arg name="enable_position_control" default="true" doc="Enable joystick position and attitude control." />
 
-  <node pkg="dracomancer" type="joystick" args="--calibrate" name="$(arg device_ns)_calibrate_joystick" output="screen">
-    <param name="js_raw_topic" value="$(arg js_raw_topic)" />
-    <param name="js_calibrated_topic" value="/$(arg device_ns)/right/joystick/calibrated" />
-    <param name="raw_timeout" value="0.1" />
-    <param name="yaml_path" value="$(arg right_joystick_calibration)" />
-  </node>
-
-  <node pkg="dracomancer" type="joystick" args="--calibrate" name="$(arg device_ns)_left_joystick"
-        output="screen" if="$(arg enable_position_control)">
-    <param name="js_raw_topic" value="$(arg left_js_raw_topic)"/>
-    <param name="js_calibrated_topic" value="/$(arg device_ns)/left/joystick/calibrated"/>
-    <param name="raw_timeout" value="0.1"/>
-    <param name="yaml_path" value="$(arg left_joystick_calibration)"/>
-  </node>
+  <!-- bridge.launch normally owns the scaled topics. Raw-only sources can start publishers here. -->
+  <group if="$(arg calibrate_joysticks)">
+    <node pkg="dracomancer" type="joystick" name="$(arg device_ns)_calibrate_joystick" output="screen">
+      <param name="js_raw_topic" value="$(arg js_raw_topic)"/>
+      <param name="js_calibrated_topic" value="$(arg js_scaled_topic)"/>
+      <param name="yaml_path" value="$(arg right_joystick_calibration)"/>
+    </node>
+    <node pkg="dracomancer" type="joystick" name="$(arg device_ns)_left_joystick"
+          output="screen" if="$(arg enable_position_control)">
+      <param name="js_raw_topic" value="$(arg left_js_raw_topic)"/>
+      <param name="js_calibrated_topic" value="$(arg left_js_scaled_topic)"/>
+      <param name="yaml_path" value="$(arg left_joystick_calibration)"/>
+    </node>
+  </group>
 
   <node pkg="dracomancer" type="control_position.py" name="$(arg device_ns)_control_position" output="screen" if="$(eval arg('enable_position_control') or arg('anchor_mode') != 'none')">
     <param name="device_ns" value="/$(arg device_ns)" />
+    <param name="joy_topic" value="$(arg js_scaled_topic)"/>
     <param name="imu_topic" value="$(arg imu_topic)"/>
     <param name="anchor_mode" value="$(arg anchor_mode)" />
     <param name="allow_joystick" value="$(arg enable_position_control)" />
@@ -42,6 +46,7 @@
         output="screen" if="$(arg enable_position_control)">
     <rosparam command="load" file="$(arg shape_config)" />
     <param name="device_ns" value="/$(arg device_ns)" />
+    <param name="joy_topic" value="$(arg left_js_scaled_topic)"/>
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
     <param name="view_mode" type="bool" value="$(arg view_mode)" />

@@ -1,8 +1,6 @@
 #include <ros/package.h>
 #include <ros/ros.h>
 #include <sensor_msgs/Joy.h>
-#include <std_msgs/Bool.h>
-#include <std_msgs/Float32MultiArray.h>
 #include <std_msgs/Int16MultiArray.h>
 #include <yaml-cpp/yaml.h>
 
@@ -28,36 +26,15 @@ std::optional<bool> pressed(const Raw& message)
   return message.data[2] == 0;  // Joystick2's button is active-low.
 }
 
-void decode(ros::NodeHandle& nh)
-{
-  const auto output = nh.advertise<sensor_msgs::Joy>("scaled", 1);
-  const auto input = nh.subscribe<Raw>("raw", 1, [output](const Raw::ConstPtr& raw)
-  {
-    const auto button = pressed(*raw);
-    if (raw->data.size() != 3 || !button)
-    {
-      ROS_WARN_THROTTLE(5., "Expected three Joystick2 values and a 0/1 button level");
-      return;
-    }
-    sensor_msgs::Joy message;
-    message.header.stamp = ros::Time::now();
-    for (int count : {raw->data[0], raw->data[1]})
-      message.axes.push_back(count / (count < 0 ? 32768.f : 32767.f));
-    message.buttons = {static_cast<int>(*button)};
-    output.publish(message);
-  });
-  ros::spin();
-}
-
 class Calibration
 {
 public:
   Calibration(ros::NodeHandle& nh, ros::NodeHandle& params)
     : raw_topic_(params.param<std::string>("js_raw_topic", "/dracomancer/joystick/raw/right")),
-      calibrated_topic_(params.param<std::string>("js_calibrated_topic", "/dracomancer/right/joystick/calibrated")),
+      scaled_topic_(params.param<std::string>("js_calibrated_topic", "/dracomancer/joystick/scaled/right")),
       path_(params.param<std::string>("yaml_path",
             ros::package::getPath("dracomancer") + "/config/device/joystick_calibration.yaml")),
-      rate_(params.param("rate", 40.)), timeout_(params.param("raw_timeout", 0.)),
+      rate_(params.param("rate", 40.)), timeout_(params.param("raw_timeout", 0.1)),
       center_duration_(params.param("center_duration", 2.)), range_duration_(params.param("range_duration", 5.)),
       save_(params.param("save_yaml", true)),
       load_(params.param("use_saved_calibration", true) && !params.param("force_calibration", false))
@@ -67,26 +44,43 @@ public:
     data_.axes = params.param("axis_indices", std::vector<int>{0, 1});
     data_.invert = params.param("invert_axes", std::vector<int>{});
     data_.deadzone = params.param("deadzone", 0.05);
-    output_ = nh.advertise<std_msgs::Float32MultiArray>(calibrated_topic_, 10);
-    button_ = nh.advertise<std_msgs::Bool>(calibrated_topic_ + "/pressed", 1);
-    input_ = nh.subscribe<Raw>(raw_topic_, 10, [this](const Raw::ConstPtr& message)
+    input_ = nh.subscribe<Raw>(raw_topic_, 1, [this](const Raw::ConstPtr& message)
     {
+      if (message->data.size() != 3 || !pressed(*message))
+      {
+        ROS_WARN_THROTTLE(5., "Expected two joystick axes and a 0/1 button level");
+        return;
+      }
       raw_ = message;
+      stamp_ = ros::Time::now();
       received_ = ros::SteadyTime::now();
     });
   }
 
-  void run()
+  void run(ros::NodeHandle& nh, bool interactive)
   {
-    if (!loadCalibration())
-      calibrate();
-    ROS_INFO_STREAM("Publishing calibrated joystick to " << calibrated_topic_);
+    if (interactive)
+    {
+      if (!load_ || !loadCalibration())
+        calibrate();
+      return;
+    }
+    // Keep the input available for interactive calibration while the publisher waits for its YAML.
+    while (ros::ok() && !loadCalibration())
+    {
+      ROS_WARN_STREAM_THROTTLE(5., "Waiting for joystick calibration: " << path_);
+      ros::WallDuration(1.).sleep();
+    }
+    if (!ros::ok())
+      return;
+    const auto output = nh.advertise<sensor_msgs::Joy>(scaled_topic_, 1);
+    ROS_INFO_STREAM("Publishing calibrated joystick to " << output.getTopic());
     ros::Rate rate(rate_);
     while (ros::ok())
     {
       ros::spinOnce();
       if (raw_ && (timeout_ <= 0. || (ros::SteadyTime::now() - received_).toSec() <= timeout_))
-        publish();
+        publish(output);
       rate.sleep();
     }
   }
@@ -101,7 +95,7 @@ private:
 
   bool loadCalibration()
   {
-    if (!load_ || path_.empty() || !std::filesystem::exists(path_))
+    if (path_.empty() || !std::filesystem::exists(path_))
       return false;
     try
     {
@@ -119,14 +113,28 @@ private:
       if (loaded.axes.size() != loaded.center.size() || loaded.axes.size() != loaded.low.size() ||
           loaded.axes.size() != loaded.high.size())
         throw std::invalid_argument("axis/calibration length mismatch");
+      validateCalibration(loaded);
       data_ = std::move(loaded);
       ROS_INFO_STREAM("Loaded joystick calibration yaml: " << path_);
       return true;
     }
     catch (const std::exception& error)
     {
-      ROS_WARN_STREAM("Failed to load joystick calibration from " << path_ << ": " << error.what());
+      ROS_WARN_STREAM_THROTTLE(5., "Failed to load joystick calibration from " << path_ << ": " << error.what());
       return false;
+    }
+  }
+
+  static void validateCalibration(const Data& data)
+  {
+    if (data.axes.empty() || !std::isfinite(data.deadzone) || data.deadzone < 0. || data.deadzone >= 1.)
+      throw std::invalid_argument("invalid joystick axes or dead zone");
+    for (std::size_t i = 0; i < data.axes.size(); ++i)
+    {
+      if (data.axes[i] < -3 || data.axes[i] >= 3 || !std::isfinite(data.center[i]) ||
+          !std::isfinite(data.low[i]) || !std::isfinite(data.high[i]) ||
+          !(data.low[i] < data.center[i] && data.center[i] < data.high[i]))
+        throw std::invalid_argument("invalid joystick axis range or center");
     }
   }
 
@@ -211,6 +219,7 @@ private:
         data_.high[i] = std::max(data_.high[i], values[i]);
       }
     });
+    validateCalibration(data_);
     if (save_)
       saveCalibration();
   }
@@ -235,12 +244,13 @@ private:
     ROS_INFO_STREAM("Saved calibration yaml: " << path_);
   }
 
-  void publish() const
+  void publish(const ros::Publisher& output) const
   {
     const auto values = axes();
     if (!values)
       return;
-    std_msgs::Float32MultiArray message;
+    sensor_msgs::Joy message;
+    message.header.stamp = stamp_;
     for (std::size_t i = 0; i < values->size(); ++i)
     {
       const double delta = (*values)[i] - data_.center[i];
@@ -248,24 +258,19 @@ private:
       double value = delta / std::max(range, 1e-6);
       if (std::find(data_.invert.begin(), data_.invert.end(), static_cast<int>(i)) != data_.invert.end())
         value = -value;
-      message.data.push_back(std::abs(value) < data_.deadzone ? 0. : std::clamp(value, -1., 1.));
+      message.axes.push_back(std::abs(value) < data_.deadzone ? 0. : std::clamp(value, -1., 1.));
     }
-    output_.publish(message);
-    if (const auto contact = pressed(*raw_))
-    {
-      std_msgs::Bool message;
-      message.data = *contact;
-      button_.publish(message);
-    }
+    message.buttons = {static_cast<int>(*pressed(*raw_))};
+    output.publish(message);
   }
 
-  std::string raw_topic_, calibrated_topic_, path_;
+  std::string raw_topic_, scaled_topic_, path_;
   double rate_, timeout_, center_duration_, range_duration_;
   bool save_, load_;
   Data data_;
   Raw::ConstPtr raw_;
+  ros::Time stamp_;
   ros::SteadyTime received_;
-  ros::Publisher output_, button_;
   ros::Subscriber input_;
 };
 }
@@ -281,13 +286,8 @@ int main(int argc, char** argv)
   ros::NodeHandle nh, params("~");
   try
   {
-    if (calibrate)
-    {
-      Calibration node(nh, params);
-      node.run();
-    }
-    else
-      decode(nh);
+    Calibration node(nh, params);
+    node.run(nh, calibrate);
     return 0;
   }
   catch (const std::exception& error)

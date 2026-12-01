@@ -32,8 +32,7 @@
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
        doc="Start the controllers even when operation is initially disabled."/>
-  <arg name="js_raw_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/right')"/>
-  <arg name="left_js_raw_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/joystick/raw/left')"/>
+  <arg name="joystick_ns" value="$(eval arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns'))"/>
   <arg name="imu_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/imu')"/>
   <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
   <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
@@ -55,6 +54,8 @@
     <arg name="dual_spinal" value="$(arg dual_spinal)"/>
     <arg name="serial_port" value="$(arg fc_serial_port)"/>
     <arg name="serial_baud" value="$(arg fc_serial_baud)"/>
+    <arg name="right_joystick_calibration" value="$(arg right_joystick_calibration)"/>
+    <arg name="left_joystick_calibration" value="$(arg left_joystick_calibration)"/>
   </include>
   <include file="$(find gazebo_ros)/launch/empty_world.launch" if="$(eval arg('selected') == 'gazebo')">
     <arg name="gui" value="$(arg gui)"/>
@@ -120,16 +121,14 @@
 
     <include file="$(find dracomancer)/launch/pose.launch">
       <arg name="device_ns" value="$(arg robot_ns)"/>
-      <arg name="js_raw_topic" value="$(arg js_raw_topic)"/>
-      <arg name="left_js_raw_topic" value="$(arg left_js_raw_topic)"/>
+      <arg name="js_scaled_topic" value="$(arg joystick_ns)/joystick/scaled/right"/>
+      <arg name="left_js_scaled_topic" value="$(arg joystick_ns)/joystick/scaled/left"/>
       <arg name="imu_topic" value="$(arg imu_topic)"/>
-      <arg name="right_joystick_calibration" value="$(arg right_joystick_calibration)"/>
-      <arg name="left_joystick_calibration" value="$(arg left_joystick_calibration)"/>
       <arg name="robot_ns" value="$(arg target_ns)"/>
       <arg name="anchor_mode" value="$(arg anchor_mode)"/>
       <arg name="shape_config" value="$(arg shape_config)"/>
       <arg name="view_mode" value="$(arg view_mode)"/>
       <arg name="enable_position_control" value="$(arg enable_position_control)"/>
-            </include>
+    </include>
   </group>
 </launch>

@@ -8,7 +8,8 @@ import numpy as np
 import rospy
 from geometry_msgs.msg import QuaternionStamped
 from nav_msgs.msg import Odometry
-from std_msgs.msg import Bool, Float32MultiArray, UInt8
+from sensor_msgs.msg import Joy
+from std_msgs.msg import Bool, UInt8
 
 from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
 from retarget.shape import rotation, rpy_matrix, vector
@@ -46,8 +47,8 @@ class ControlAttitude:
         self.publisher = rospy.Publisher(robot + '/target_rotation_motion', Odometry, queue_size=1)
         rospy.Subscriber(robot + '/flight_state', UInt8, self.flight_state, queue_size=1)
         rospy.Subscriber(robot + '/uav/cog/odom', Odometry, self.cog_odom, queue_size=1)
-        rospy.Subscriber(device + '/left/joystick/calibrated', Float32MultiArray,
-                         self.joystick, queue_size=1)
+        joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
+        rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
         if self.view_mode:
             rospy.Subscriber(device + '/view_frame', QuaternionStamped, self.view_axes, queue_size=1)
@@ -68,7 +69,7 @@ class ControlAttitude:
 
     def joystick(self, msg):
         try:
-            axes = np.clip(vector(msg.data, 2), -1., 1.)
+            axes = np.clip(vector(msg.axes, 2), -1., 1.)
         except ValueError:
             self.joy = None
             return
