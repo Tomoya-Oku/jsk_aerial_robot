@@ -65,7 +65,8 @@ public:
       std::copy_n(ids.begin() + i * kAxes, kAxes, arm.ids.begin());
       const std::string suffix = dual ? "/" + arm.name : "";
       arm.topic = prefix + "/servo/states" + suffix;
-      configure(nh, arm, prefix + "/get_board_info" + suffix);
+      if (!configure(nh, arm, prefix + "/get_board_info" + suffix))
+        return;
       zeroTicks(params, arm);
       arms_.push_back(std::move(arm));
     }
@@ -155,15 +156,27 @@ private:
     }
   }
 
-  void configure(ros::NodeHandle& nh, Arm& arm, const std::string& path)
+  bool configure(ros::NodeHandle& nh, Arm& arm, const std::string& path)
   {
     if (std::set<int>(arm.ids.begin(), arm.ids.end()).size() != kAxes)
       throw std::invalid_argument(arm.name + ": servo_ids must contain seven unique bus IDs");
     auto client = nh.serviceClient<spinal::GetBoardInfo>(path);
     spinal::GetBoardInfo board;
-    if (!client.waitForExistence(ros::Duration(10.)) || !client.call(board) ||
-        board.response.boards.size() != 1 || board.response.boards.front().slave_id != 0)
-      throw std::runtime_error(arm.name + ": preview requires one direct-UART board");
+    // Transport can come up after roslaunch starts the preview. Only validate the bus once it replies.
+    while (ros::ok())
+    {
+      if (!client.exists())
+        ROS_WARN_STREAM_THROTTLE(5., "Waiting for Spinal service " << path);
+      else if (client.call(board))
+        break;
+      else
+        ROS_WARN_STREAM_THROTTLE(5., "No reply from Spinal service " << path << "; retrying");
+      ros::WallDuration(1.).sleep();
+    }
+    if (!ros::ok())
+      return false;
+    if (board.response.boards.size() != 1 || board.response.boards.front().slave_id != 0)
+      throw std::runtime_error(path + ": preview requires one direct-UART board (slave_id=0)");
     const auto& servos = board.response.boards.front().servos;
     std::map<int, std::size_t> scans;
     for (std::size_t index = 0; index < servos.size(); ++index)
@@ -184,6 +197,7 @@ private:
         throw std::invalid_argument(arm.name + ": preview requires direct shaft drive without an external encoder");
       arm.directions[index] = dracomancer::defaultServoDirection(arm.name == "right", arm.ids[index]);
     }
+    return true;
   }
 
   void update(Arm& arm, const spinal::ServoStates& message)
