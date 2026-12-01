@@ -1,0 +1,16 @@
+<launch>
+  <!-- RViz-only view of a bringup running on another machine (e.g. the Khadas) under the same ROS master.
+       The namespace follows bringup.launch, so only the backend has to match. -->
+  <arg name="backend" default="preview" doc="Backend used by the remote bringup: viewer, gazebo, hardware, preview."/>
+  <arg name="robot_ns" default="$(eval 'dracomancer_preview' if arg('backend') == 'preview' else 'dracomancer')"/>
+  <!-- bringup.launch rviz:=false also disables its centerline, so draw it here by default. -->
+  <arg name="centerline" default="true"/>
+
+  <group ns="$(arg robot_ns)">
+    <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg centerline)">
+      <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
+    </node>
+    <node pkg="rviz" type="rviz" name="rviz"
+          args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
+  </group>
+</launch>
