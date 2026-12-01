@@ -1,7 +1,12 @@
 # Fill from the real wiring, CAD-zero calibration, and measured joint Nm/A.
 # Empty configuration is intentionally read-only and never arms a motor.
 calibrated: false
-actuators: {}
+# Measured ticks at URDF q=0 (preview zero only). Unlisted joints use 2047.
+actuators:
+  left_joint_1: {zero_tick: 3077}
+  left_joint_2: {zero_tick: 14}
+  left_joint_3: {zero_tick: 5160}
+  left_joint_5: {zero_tick: -547}
 # Physical DYNAMIXEL IDs in CAD joint order; these are not Spinal scan indexes.
 servo_ids:
   right_joint_1: 1
