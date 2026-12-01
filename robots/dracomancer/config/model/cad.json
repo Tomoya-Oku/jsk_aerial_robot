@@ -155,5 +155,12 @@
   ],
   "source_urdf_sha256": "4e321ae6b30e8fdb8bdebb2823defacbfebc7b15605e2aa41e80f2e60bab99c4",
   "baseline_urdf_sha256": "a0bc4ff4c6d9421d26027aead9fb37ea09ab33d50d377b3d6361cecca22b9fe1",
-  "baseline_note": "From the 2026-11-27 repository CAD export with mirror axes, with mesh paths and robot name normalized."
+  "baseline_note": "From the 2026-11-27 repository CAD export with mirror axes, with mesh paths and robot name normalized.",
+  "neutral_pose": {
+    "description": "Shoulder to elbow, elbow to wrist, and wrist to hand center point along base_link -X, which is down in the upright mount. On both arms, the joint 6 wrist bracket is instead turned 90 deg in the negative joint direction from pointing along base_link -X, which makes it horizontal along world -X. Joint 7 then turns the hand to the nearest pose parallel to the ground. Shoulder and forearm axial twist retain their CAD reference.",
+    "joint_angles_from_cad_rad": {
+      "right": [-0.509242467066325, 0.107286828247805, 0, -0.253455581816448, 0, -0.0471626595244665, -0.112821034233797],
+      "left": [-0.504400344948598, 0.105492159538955, 0, -0.214180109911692, 0, -0.0384283282081366, 0.0310609927171685]
+    }
+  }
 }

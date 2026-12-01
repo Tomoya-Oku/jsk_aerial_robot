@@ -13,7 +13,7 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 
 | 場所 | 内容 |
 | --- | --- |
-| `urdf/` | CAD基準URDFと、標準・CAD表示共通のXacro |
+| `urdf/` | CAD由来のURDFと標準・アセンブリ共通のXacro。全関節角ゼロで両腕を伸ばして真下に下ろし、手首（ID 6・16）は90°曲げて水平にし、手先（ID 7・17）を地面と平行にする |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品のSTL |
 | `config/model/` | 関節定義、CAD情報、関節対応表 |
 | `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）とジョイスティック校正値 |
@@ -95,7 +95,7 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 
 | Path | Contents |
 | --- | --- |
-| `urdf/` | CAD-based URDF and the Xacro shared by the standard and assembly views |
+| `urdf/` | CAD-based URDF and shared Xacro. At zero joint angles, both arms extend straight down in the upright mount, with the wrists (IDs 6 and 16) bent 90 degrees to horizontal and the hands (IDs 7 and 17) parallel to the ground |
 | `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
 | `config/model/` | Joint definitions, CAD data, and joint mapping table |
 | `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs) and joystick calibration |
