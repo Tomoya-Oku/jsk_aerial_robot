@@ -1,3 +1,5 @@
+#include "../control/joints.h"
+
 #include <ros/ros.h>
 #include <sensor_msgs/JointState.h>
 #include <spinal/GetBoardInfo.h>
@@ -20,16 +22,14 @@ namespace
 {
 constexpr std::size_t kAxes = 7;
 constexpr double kTimeout = 0.5;
-constexpr int kReferenceTick = 2047;
-constexpr std::int64_t kCountsPerTurn = 4096;
-const double kAnglePerCount = 2. * std::acos(-1.) / kCountsPerTurn;
 
 struct Arm
 {
   std::string name, topic;
   std::array<int, kAxes> ids{}, indexes{}, directions{}, previous{};
   // Raw tick at URDF zero: actuators/<joint>/zero_tick, or the servo calibration reference.
-  std::array<std::int64_t, kAxes> ticks{}, zeros{};
+  std::array<std::int64_t, kAxes> ticks{};
+  std::array<double, kAxes> zeros{};
   std::array<std::string, kAxes> joints;
   ros::Time stamp;
   ros::SteadyTime last_received{ros::SteadyTime::now()};
@@ -135,7 +135,7 @@ private:
       throw std::invalid_argument("actuators must be a map of joint settings");
     for (std::size_t i = 0; i < kAxes; ++i)
     {
-      arm.zeros[i] = kReferenceTick;
+      arm.zeros[i] = dracomancer::kServoReferenceTick;
       if (!has_actuators || !actuators.hasMember(arm.joints[i]))
         continue;
       auto& values = actuators[arm.joints[i]];
@@ -151,7 +151,7 @@ private:
         throw std::invalid_argument("zero_tick must be a number for " + arm.joints[i]);
       if (!std::isfinite(tick) || tick != std::nearbyint(tick))
         throw std::invalid_argument("zero_tick must be an integer for " + arm.joints[i]);
-      arm.zeros[i] = static_cast<std::int64_t>(tick);
+      arm.zeros[i] = tick;
     }
   }
 
@@ -182,9 +182,7 @@ private:
       const auto& servo = servos[scan->second];
       if (servo.external_encoder_flag || servo.joint_resolution != servo.servo_resolution)
         throw std::invalid_argument(arm.name + ": preview requires direct shaft drive without an external encoder");
-      const bool right = arm.name == "right";
-      const int direction = arm.ids[index] == (right ? 5 : 15) ? 1 : -1;
-      arm.directions[index] = right ? -direction : direction;
+      arm.directions[index] = dracomancer::defaultServoDirection(arm.name == "right", arm.ids[index]);
     }
   }
 
@@ -207,16 +205,10 @@ private:
     for (std::size_t i = 0; i < kAxes; ++i)
     {
       const auto& servo = *indexed[arm.indexes[i]];
-      // Spinal's signed 16-bit counter rolls over at +/-32768.
-      arm.ticks[i] = arm.received ?
-          arm.ticks[i] + (servo.angle - arm.previous[i] + 32768 + 65536) % 65536 - 32768 : servo.angle;
-      // The servo reports a single turn after boot, so pick the zero turn nearest the first sample.
+      arm.ticks[i] = arm.received ? dracomancer::unwrapServoTick(arm.ticks[i], arm.previous[i], servo.angle) :
+                                    servo.angle;
       if (!arm.received)
-      {
-        const auto turns = static_cast<std::int64_t>(
-            std::floor(static_cast<double>(arm.ticks[i] - arm.zeros[i] + kCountsPerTurn / 2) / kCountsPerTurn));
-        arm.zeros[i] += turns * kCountsPerTurn;
-      }
+        arm.zeros[i] = dracomancer::nearestTurnZero(arm.ticks[i], arm.zeros[i]);
       arm.previous[i] = servo.angle;
       if (servo.error)
         arm.errors.emplace(arm.ids[i], servo.error);
@@ -239,7 +231,7 @@ private:
       {
         // The configured zero tick corresponds to zero in the URDF joint coordinates.
         const auto displacement = observed.ticks[i] - observed.zeros[i];
-        positions[observed.joints[i]] = observed.directions[i] * displacement * kAnglePerCount;
+        positions[observed.joints[i]] = observed.directions[i] * displacement * dracomancer::kServoAnglePerCount;
       }
     }
     if (measured_ && (ros::Time::now() - oldest).toSec() <= kTimeout &&

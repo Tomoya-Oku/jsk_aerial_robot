@@ -38,6 +38,11 @@ using Clock = std::chrono::steady_clock;
 using Mode = spinal::DirectServoMode;
 using JointState = sensor_msgs::JointState;
 using Xml = XmlRpc::XmlRpcValue;
+using dracomancer::defaultServoDirection;
+using dracomancer::kServoAnglePerCount;
+using dracomancer::kServoReferenceTick;
+using dracomancer::nearestTurnZero;
+using dracomancer::unwrapServoTick;
 constexpr double kCurrentUnit = 0.00269;
 constexpr double kTimeout = 0.15;
 constexpr double kArmSkew = 0.05;
@@ -171,6 +176,11 @@ struct Joint
   double zero{}, radians_per_tick{}, nm_per_amp{}, configured_torque{}, torque_limit{};
   int current_limit{}, device_limit{};
 
+  // Read-only joints publish measured angles from zero_tick without torque calibration.
+  bool observed{false}, received{false};
+  std::int64_t ticks{};
+  int previous{};
+
   double position{}, commanded{};
   int raw{}, error{255};
   ros::Time stamp;
@@ -200,7 +210,7 @@ struct Joint
 
 struct Bus
 {
-  std::vector<std::string> joints;
+  std::vector<std::string> joints, observed;
   // Physical IDs expected on this bus, from the servo_ids table in the hardware YAML.
   std::set<int> expected_ids;
   std::unique_ptr<RpcQueue> queue;
@@ -308,6 +318,16 @@ private:
       throw std::invalid_argument("Invalid actuators or physical servo ID table");
     if (dual_)
       expectIds(has_ids ? &ids : nullptr);
+    if (dual_)
+      for (const auto& name : names_)
+      {
+        // Physical IDs for read-only measurement: servo_ids, or right 1-7 and left 11-17.
+        const auto split = name.find("_joint_");
+        if (has_ids && ids.hasMember(name))
+          ids_[name] = integer(ids, name);
+        else if (!has_ids && split != std::string::npos)
+          ids_[name] = std::stoi(name.substr(split + 7)) + (name.rfind("left_", 0) == 0 ? 10 : 0);
+      }
     if (!has_config)
       return;
     std::set<std::pair<std::string, int>> indexes, physical_ids;
@@ -317,10 +337,10 @@ private:
       const auto& values = it->second;
       if (!joints_.count(name) || values.getType() != Xml::TypeStruct)
         throw std::invalid_argument("Invalid actuator: " + name);
-      // Allow recording a measured zero before the remaining actuator calibration is available.
-      if (!calibrated_ && values.size() == 1 && values.hasMember("zero_tick"))
+      // A zero_tick-only entry is a read-only measured zero; the joint is never actuated.
+      if (values.size() == 1 && values.hasMember("zero_tick"))
       {
-        number(values, "zero_tick");
+        zero_ticks_[name] = number(values, "zero_tick");
         continue;
       }
       auto& joint = joints_.at(name);
@@ -370,7 +390,7 @@ private:
     }
   }
 
-  void verifyBoard(ros::NodeHandle& nh, const std::string& service, const std::string& bus)
+  std::vector<spinal::ServoInfo> verifyBoard(ros::NodeHandle& nh, const std::string& service, const std::string& bus)
   {
     auto client = nh.serviceClient<spinal::GetBoardInfo>(service);
     spinal::GetBoardInfo board;
@@ -392,6 +412,55 @@ private:
       if (servos.at(joint.index).id != joint.id)
         throw std::runtime_error("Spinal scan index and physical ID disagree for " + name);
     }
+    return servos;
+  }
+
+  // Measure the unactuated joints on a bus with the same conversion as the preview.
+  void observeJoints(const std::string& bus_name, Bus& bus, const std::vector<spinal::ServoInfo>& servos)
+  {
+    std::map<int, std::size_t> scans;
+    for (std::size_t index = 0; index < servos.size(); ++index)
+      scans.emplace(servos[index].id, index);
+    for (const auto& name : names_)
+    {
+      auto& joint = joints_.at(name);
+      const auto id = ids_.find(name);
+      if (joint.mapped || name.rfind(bus_name + "_", 0) != 0 || id == ids_.end())
+        continue;
+      const auto scan = scans.find(id->second);
+      if (scan == scans.end() || servos[scan->second].external_encoder_flag ||
+          servos[scan->second].joint_resolution != servos[scan->second].servo_resolution)
+      {
+        ROS_WARN_STREAM("Servo ID " << id->second << " for " << name << " is not a detected direct-drive servo");
+        continue;
+      }
+      joint.bus = bus_name;
+      joint.index = static_cast<int>(scan->second);
+      joint.id = id->second;
+      joint.direction = defaultServoDirection(bus_name == "right", joint.id);
+      joint.radians_per_tick = kServoAnglePerCount;
+      const auto zero = zero_ticks_.find(name);
+      joint.zero = zero == zero_ticks_.end() ? kServoReferenceTick : zero->second;
+      joint.observed = true;
+      bus.observed.push_back(name);
+    }
+  }
+
+  // A bus without actuated joints only needs its board info and servo states.
+  void observeBus(ros::NodeHandle& nh, const std::string& prefix, const std::string& name, Bus& bus)
+  {
+    auto client = nh.serviceClient<spinal::GetBoardInfo>(prefix + "/get_board_info/" + name);
+    spinal::GetBoardInfo board;
+    if (!client.waitForExistence(ros::Duration(10.)) || !client.call(board) ||
+        board.response.boards.size() != 1 || board.response.boards.front().slave_id != 0)
+    {
+      ROS_WARN_STREAM("No direct-UART board on " << name << "; its joints stay unmeasured");
+      return;
+    }
+    observeJoints(name, bus, board.response.boards.front().servos);
+    if (!bus.observed.empty())
+      bus.states = nh.subscribe<spinal::ServoStates>(prefix + "/servo/states/" + name, 1,
+          [this, name](const spinal::ServoStates::ConstPtr& message) { states(*message, name); });
   }
 
   void connect(ros::NodeHandle& nh, ros::NodeHandle& params)
@@ -415,9 +484,12 @@ private:
     for (auto& [name, bus] : buses_)
     {
       if (dual_ && bus.joints.empty())
+      {
+        observeBus(nh, prefix, name, bus);
         continue;
+      }
       if (dual_)
-        verifyBoard(nh, prefix + "/get_board_info/" + name, name);
+        observeJoints(name, bus, verifyBoard(nh, prefix + "/get_board_info/" + name, name));
       auto client = nh.serviceClient<Mode>(modePath(params, prefix, name));
       if (!client.waitForExistence(ros::Duration(30.)))
         throw std::runtime_error("Spinal mode service is unavailable for " + name);
@@ -455,13 +527,21 @@ private:
       indexed[servo.index] = &servo;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    for (const auto& name : buses_.at(bus).joints)
+    auto names = buses_.at(bus).joints;
+    names.insert(names.end(), buses_.at(bus).observed.begin(), buses_.at(bus).observed.end());
+    for (const auto& name : names)
     {
       auto& joint = joints_.at(name);
       const auto* servo = indexed[joint.index];
       if (!servo || message.stamp <= joint.stamp)
         continue;
-      joint.position = (servo->angle - joint.zero) * joint.radians_per_tick * joint.direction;
+      joint.ticks = joint.received ? unwrapServoTick(joint.ticks, joint.previous, servo->angle) : servo->angle;
+      joint.previous = servo->angle;
+      // Only a direct-drive joint turns once per servo turn, so only then resolve the boot turn.
+      if (!joint.received && std::abs(joint.radians_per_tick / kServoAnglePerCount - 1.) < 1e-6)
+        joint.zero = nearestTurnZero(joint.ticks, joint.zero);
+      joint.received = true;
+      joint.position = (joint.ticks - joint.zero) * joint.radians_per_tick * joint.direction;
       joint.error = servo->error;
       joint.stamp = message.stamp;
       joint.feedback = Clock::now();
@@ -504,7 +584,7 @@ private:
       std::lock_guard<std::mutex> lock(mutex_);
       if (!joint.mapped)
       {
-        response.message = "Unmapped joint (displayed at CAD q=0)";
+        response.message = "Unmapped joint (read-only measured angle, never actuated)";
         return;
       }
       if (!enabled)
@@ -735,7 +815,15 @@ private:
       const auto& joint = joints_.at(name);
       status["max_torque_by_joint"][name] = joint.torque_limit;
       status["measured_joints"].append(name);
-      if (calibrated_ && joint.fresh())
+    }
+    // Read-only joints add measured angles, but status keeps describing actuated joints only.
+    const auto measurable = [this](const Joint& joint) {
+      return joint.fresh() && ((calibrated_ && joint.mapped) || joint.observed);
+    };
+    for (const auto& name : names_)
+    {
+      const auto& joint = joints_.at(name);
+      if (measurable(joint))
       {
         fresh_buses.insert(joint.bus);
         newest = std::max(newest, joint.stamp);
@@ -751,7 +839,7 @@ private:
       status["commanded_torque"][name] = joint.commanded;
       status["available"][name] = available;
       status["armed"][name] = joint.armed;
-      if (!available || (fresh_buses.size() == 2 && (newest - joint.stamp).toSec() > kArmSkew))
+      if (!measurable(joint) || (fresh_buses.size() == 2 && (newest - joint.stamp).toSec() > kArmSkew))
         continue;
       measured.name.push_back(name);
       measured.position.push_back(joint.position);
@@ -809,6 +897,8 @@ private:
   std::random_device random_;
   std::vector<std::string> names_, mapped_;
   std::map<std::string, Joint> joints_;
+  std::map<std::string, double> zero_ticks_;
+  std::map<std::string, int> ids_;
   std::shared_ptr<dracomancer::OutputLock> output_lock_;
   std::map<std::string, Bus> buses_;
   std::optional<RpcQueue::Ticket> monitor_request_;
