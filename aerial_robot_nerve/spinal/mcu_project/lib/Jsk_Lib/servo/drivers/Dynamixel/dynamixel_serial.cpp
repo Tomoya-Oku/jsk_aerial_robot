@@ -22,6 +22,7 @@ void DynamixelSerial::resetBus(UART_HandleTypeDef* huart, osMutexId* mutex, uint
 	servo_num_ = 0;
   current_pending_=current_busy_=current_done_=current_cancel_=false;
   current_generation_=0;
+  calibration_state_ = CalibrationState::Idle;
 	set_pos_tick_ = 0;
 	get_pos_tick_ = 0;
 	get_load_tick_ = 0;
@@ -400,6 +401,7 @@ void DynamixelSerial::updateRs485()
   if (servo_num_ == 0) return;
   worker_running_ = true;
   currentUpdate();
+  updateCalibration();
   const uint32_t now = HAL_GetTick();
   if (poll_index_ == 0) {
     if (now - poll_started_ < GET_POS_DU) return;
@@ -1452,6 +1454,76 @@ bool DynamixelSerial::currentWrite(uint8_t id, uint16_t address, uint8_t size, u
 bool DynamixelSerial::currentManaged(uint8_t index) const
 {
   return index<servo_num_ && current_[index].managed;
+}
+
+spinal_calibration::Result DynamixelSerial::calibrateServo(uint8_t id, int16_t reference)
+{
+  using namespace spinal_calibration;
+  if (!fixed_rs485_ || !mutex_ || !*mutex_) return Result(BUS_FAULT);
+  uint8_t index = 0;
+  while (index < servo_num_ && servo_[index].id_ != id) ++index;
+  if (index == servo_num_) return Result(INVALID_ID);
+
+  if (osMutexWait(*mutex_, 50) != osOK) return Result(BUSY);
+  if (calibration_state_ == CalibrationState::Pending || calibration_state_ == CalibrationState::Running) {
+    osMutexRelease(*mutex_);
+    return Result(BUSY);
+  }
+  calibration_index_ = index;
+  calibration_reference_ = reference;
+  calibration_state_ = CalibrationState::Pending;
+  osMutexRelease(*mutex_);
+
+  const uint32_t start = HAL_GetTick();
+  for (;;) {
+    const bool expired = static_cast<uint32_t>(HAL_GetTick() - start) >= 300;
+    if (osMutexWait(*mutex_, 10) == osOK) {
+      if (calibration_state_ == CalibrationState::Done) {
+        const auto result = calibration_result_;
+        calibration_state_ = CalibrationState::Idle;
+        osMutexRelease(*mutex_);
+        return result;
+      }
+      if (expired) {
+        const bool pending = calibration_state_ == CalibrationState::Pending;
+        if (pending) calibration_state_ = CalibrationState::Idle;
+        osMutexRelease(*mutex_);
+        return Result(pending ? BUSY : UNCONFIRMED);
+      }
+      osMutexRelease(*mutex_);
+    }
+    osDelay(1);
+  }
+}
+
+void DynamixelSerial::updateCalibration()
+{
+  using namespace spinal_calibration;
+  if (osMutexWait(*mutex_, 0) != osOK) return;
+  if (calibration_state_ != CalibrationState::Pending) {
+    osMutexRelease(*mutex_);
+    return;
+  }
+  calibration_state_ = CalibrationState::Running;
+  const auto index = calibration_index_;
+  const auto reference = calibration_reference_;
+  osMutexRelease(*mutex_);
+
+  // Prepared current sessions can arm without another PREPARE. Make the operator stop them first.
+  const auto& session = current_[index];
+  CurrentBus bus(*this, servo_[index].id_);
+  const auto result = session.armed || session.ready ? Result(ACTIVE_CONTROL) : calibrate(bus, reference);
+  if (result.status == OK) {
+    auto& servo = servo_[index];
+    servo.homing_offset_ = result.offset;
+    servo.internal_offset_ = 0;
+    servo.setPresentPosition(result.position);
+    position_received_[index] = false;
+  }
+  osMutexWait(*mutex_, osWaitForever);
+  calibration_result_ = result;
+  calibration_state_ = CalibrationState::Done;
+  osMutexRelease(*mutex_);
 }
 
 bool DynamixelSerial::currentCommand(uint8_t index, uint32_t token, uint32_t sequence, int16_t raw)

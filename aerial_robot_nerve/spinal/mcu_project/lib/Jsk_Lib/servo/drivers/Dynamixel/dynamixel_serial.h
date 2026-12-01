@@ -11,6 +11,7 @@
 #include <inttypes.h>
 #include "current_session.h"
 #include "current_packet.h"
+#include "calibration.h"
 #include <stdlib.h>
 #include <array>
 #include <algorithm>
@@ -294,6 +295,7 @@ public:
   bool currentManaged(uint8_t index) const;
   bool currentCommand(uint8_t index,uint32_t token,uint32_t sequence,int16_t raw);
   bool currentRequest(uint8_t index,uint8_t id,uint8_t action,uint32_t token,uint16_t limit,CurrentResult& result);
+  spinal_calibration::Result calibrateServo(uint8_t id, int16_t reference);
 
 
   void init(UART_HandleTypeDef* huart, osMutexId* mutex = NULL) override;
@@ -350,6 +352,13 @@ private:
   uint32_t diagnostics_tick_[MAX_SERVO_NUM]{};
   bool currentWrite(uint8_t id,uint16_t address,uint8_t size,uint32_t value);
   void currentUpdate();
+  // The RS485 worker owns all UART traffic, including calibration transactions.
+  enum class CalibrationState {Idle, Pending, Running, Done};
+  CalibrationState calibration_state_ = CalibrationState::Idle;
+  uint8_t calibration_index_ = 0;
+  int16_t calibration_reference_ = 0;
+  spinal_calibration::Result calibration_result_{spinal_calibration::BUSY};
+  void updateCalibration();
 
   bool direct_ttl_mode_;
 

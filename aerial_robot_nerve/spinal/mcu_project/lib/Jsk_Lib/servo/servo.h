@@ -15,6 +15,7 @@ includes ------------------------------------------------------------------*/
 #include <spinal/ServoControlCmd.h>
 #include <spinal/DirectServoCurrent.h>
 #include <spinal/DirectServoMode.h>
+#include <spinal/CalibrateServo.h>
 #include <spinal/ServoStates.h>
 #include <spinal/ServoTorqueStates.h>
 #include <spinal/ServoTorqueCmd.h>
@@ -51,6 +52,10 @@ public:
     servo_torque_state_pub_(endpoint(arm, "servo/torque_states", "right/servo/torque_states",
                                     "left/servo/torque_states"), &servo_torque_state_msg_),
     servo_config_srv_("direct_servo_config", &DirectServo::servoConfigCallback, this),
+#if DYNAMIXEL && !KONDO
+    calibration_srv_(endpoint(arm, "calibrate_servo", "right/calibrate_servo", "left/calibrate_servo"),
+                     &DirectServo::calibrationCallback, this),
+#endif
     board_info_srv_(endpoint(arm, "get_board_info", "right/get_board_info", "left/get_board_info"),
                     &DirectServo::boardInfoCallback,this)
   {
@@ -101,6 +106,10 @@ private:
   ros::Publisher servo_torque_state_pub_;
 
   ros::ServiceServer<spinal::SetDirectServoConfig::Request, spinal::SetDirectServoConfig::Response, DirectServo> servo_config_srv_;
+#if DYNAMIXEL && !KONDO
+  ros::ServiceServer<spinal::CalibrateServo::Request, spinal::CalibrateServo::Response, DirectServo> calibration_srv_;
+  void calibrationCallback(const spinal::CalibrateServo::Request& req, spinal::CalibrateServo::Response& res);
+#endif
   ros::ServiceServer<spinal::GetBoardInfo::Request, spinal::GetBoardInfo::Response, DirectServo> board_info_srv_;
 
   spinal::ServoStates servo_state_msg_;

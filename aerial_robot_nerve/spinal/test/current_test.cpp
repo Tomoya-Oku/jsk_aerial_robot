@@ -1,5 +1,6 @@
 #include "current_session.h"
 #include "current_packet.h"
+#include "calibration.h"
 #include <assert.h>
 #include <map>
 #include <tuple>
@@ -26,11 +27,64 @@ struct Bus {
     regs[a]=value; return true;
   }
 };
+
+struct CalibrationBus : Bus {
+  bool fail_position_after_write = false;
+  bool fail_rollback = false;
+
+  CalibrationBus() { regs[20] = 10; regs[64] = 0; }
+
+  bool read(unsigned address, unsigned size, uint32_t& value) {
+    if (fail_position_after_write && address == 132 && !writes.empty()) return false;
+    return Bus::read(address, size, value);
+  }
+
+  bool write(unsigned address, unsigned size, uint32_t value) {
+    assert(address == 20 && regs[64] == 0);
+    if (fail_rollback && !writes.empty()) return false;
+    const auto before = static_cast<int32_t>(regs[20]);
+    if (!Bus::write(address, size, value)) return false;
+    regs[132] = static_cast<int32_t>(regs[132]) + static_cast<int32_t>(value) - before;
+    return true;
+  }
+};
+
+void testCalibration() {
+  namespace calibration = spinal_calibration;
+  {
+    CalibrationBus bus;
+    const auto result = calibration::calibrate(bus, 2047);
+    assert(result.status == calibration::OK && result.position == 2047 && result.offset == 7);
+    assert(bus.writes.size() == 1 && bus.regs[20] == 7);
+    assert(calibration::calibrate(bus, 2047).status == calibration::OK);
+    assert(bus.writes.size() == 1); // Skip EEPROM writes when already calibrated.
+  }
+  {
+    CalibrationBus bus;
+    bus.regs[64] = 1;
+    assert(calibration::calibrate(bus, 2047).status == calibration::TORQUE_ON);
+    bus.regs[64] = 0;
+    assert(calibration::calibrate(bus, 4095).status == calibration::OUT_OF_RANGE);
+    bus.regs[0] = 999;
+    assert(calibration::calibrate(bus, 2047).status == calibration::UNSUPPORTED);
+    assert(bus.writes.empty());
+  }
+  {
+    CalibrationBus bus;
+    bus.fail_position_after_write = true;
+    assert(calibration::calibrate(bus, 2047).status == calibration::WRITE_FAILED);
+    assert(bus.writes.size() == 2 && bus.regs[20] == 10);
+    bus.writes.clear();
+    bus.fail_rollback = true;
+    assert(calibration::calibrate(bus, 2047).status == calibration::UNCONFIRMED);
+  }
+}
 void arm(Session& s,Bus& b,uint32_t token=7) {
   assert(s.prepare(b,100,token)); assert(!s.armed && b.regs[64]==0 && b.regs[102]==0);
   assert(s.arm(b,token)); assert(s.armed && b.regs[64]==1 && b.regs[102]==0);
 }
 int main() {
+  testCalibration();
   {
     Bus b; Session s; arm(s,b);
     assert(s.command(b,7,1,-80)); b.time=20; s.tick(b); assert(b.regs[102]==uint16_t(-80));

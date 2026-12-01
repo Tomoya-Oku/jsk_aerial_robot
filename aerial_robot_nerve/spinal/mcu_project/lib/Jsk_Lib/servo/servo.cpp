@@ -64,6 +64,9 @@ bool DirectServo::registerRos(ros::NodeHandle* nh)
     nh_->subscribe(joint_profiles_sub_);
     nh_->advertiseService(servo_config_srv_);
   }
+#if DYNAMIXEL && !KONDO
+  if (fixed_rs485_) nh_->advertiseService(calibration_srv_);
+#endif
 #if !KONDO
   nh_->subscribe(direct_current_sub_);
   nh_->advertiseService(direct_mode_srv_);
@@ -481,6 +484,18 @@ void DirectServo::directCurrentCallback(const spinal::DirectServoCurrent& msg)
     servo_handler_.currentCommand(msg.index[i],msg.session[i],msg.sequence[i],msg.current[i]);
 #endif
 }
+
+#if DYNAMIXEL && !KONDO
+void DirectServo::calibrationCallback(const spinal::CalibrateServo::Request& req,
+                                      spinal::CalibrateServo::Response& res)
+{
+  const auto result = rs485_startup_fault_ ? spinal_calibration::Result(spinal_calibration::BUS_FAULT) :
+                      servo_handler_.calibrateServo(req.servo_id, req.reference_tick);
+  res.status = result.status;
+  res.homing_offset = result.offset;
+  res.position = result.position;
+}
+#endif
 
 void DirectServo::directModeCallback(const spinal::DirectServoMode::Request& req,spinal::DirectServoMode::Response& res)
 {

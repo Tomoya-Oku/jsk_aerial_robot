@@ -53,6 +53,7 @@ add_message_files(
 
 add_service_files(
   FILES
+  CalibrateServo.srv
   DirectServoMode.srv
   GetBoardInfo.srv
   SetBoardConfig.srv
