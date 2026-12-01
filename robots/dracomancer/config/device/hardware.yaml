@@ -18,13 +18,15 @@ servo_ids:
   left_joint_5: 15
   left_joint_6: 16
   left_joint_7: 17
+# While calibrated is false, a zero_tick-only entry sets the preview zero without moving the servo horn:
+#   right_joint_6: {zero_tick: 1234}
 # Example schema (calibration/limits must come from measurements):
 # actuators:
 #   right_joint_1:
 #     index: <Spinal scan index, 0..6 on this arm; confirm via get_board_info>
 #     id: <optional override; defaults to servo_ids for this joint>
 #     direction: <1 or -1>
-#     zero_tick: <servo/states.angle at CAD q=0>
+#     zero_tick: <servo/states.angle at URDF q=0; the preview also uses it, default 2047>
 #     radians_per_tick: <joint rad/count; 2*pi/4096 for direct shaft drive>
 #     joint_nm_per_amp: <measured joint Nm/A>
 #     max_current_amp: <approved current cap in A>

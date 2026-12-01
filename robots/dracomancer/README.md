@@ -73,10 +73,10 @@ roslaunch dracomancer bringup.launch backend:=hardware config:=<校正済みYAML
 roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 ```
 
-- プレビューでは、サーボの計測値から `2047 tick` を引き、関節の回転方向と `2π/4096 rad/tick` を掛けた角度を表示する。換算時の符号は右腕が ID 5 のみ負、左腕が ID 15 のみ正。
+- プレビューでは、サーボの計測値から各軸のゼロ点を引き、関節の回転方向と `2π/4096 rad/tick` を掛けた角度を表示する。ゼロ点は実機設定の `actuators/<関節名>/zero_tick`、未指定の軸は `2047 tick`。換算時の符号は右腕が ID 5 のみ負、左腕が ID 15 のみ正。
 - `backend:=preview publish_measured:=true` を指定すると、選択した腕の新鮮な実測角を `/dracomancer/measured_joint_states` に配信する。両腕選択時は右腕・左腕の順に14軸をまとめる。配信元は実機ドライバとプレビューのどちらか一方にする。
 - 両腕のブリッジ起動中は、rqt の `Plugins → aerial robot → Servo Monitor` で右腕・左腕の順にサーボを表示できる。読み取り専用の統合先は `/dracomancer/get_board_info` サービスと `/dracomancer/servo/states`、`/dracomancer/servo/torque_states` トピック。Wayland のプラグインがない環境では `QT_QPA_PLATFORM=xcb rqt` で起動する。
-- サーボ本体を校正するときは、電流制御を停止して対象の関節を基準姿勢に置く。Servo Monitor で `Reference position (ticks)` を入力し、`arm` と `id` を確認して対象行の右クリックメニューから `joint calib` を選ぶ。Spinal は対象軸のトルク OFF を確認して書き込み、結果の角度と Homing Offset を返す。
+- サーボ本体を校正するときは、電流制御を停止して対象の関節を基準姿勢に置く。Servo Monitor で `Reference position (ticks)` を入力し、`arm` と `id` を確認して対象行の右クリックメニューから `joint calib` を選ぶ。Spinal は対象軸のトルク OFF を確認して書き込み、結果の角度と Homing Offset を返す。Position Control Mode では Homing Offset が ±1024 tick に制限されるため、範囲外の軸はホーンを回さずに、全関節0radの姿勢で Servo Monitor に表示される tick を `zero_tick` として実機設定に書けばよい（プレビューの起動時に1回転以内の差は自動で補正）。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
 - 既定の[実機設定](config/device/hardware.yaml)は `calibrated: false` で、サーボ駆動を無効にしている。この状態では、実測したゼロ点を軸ごとの `zero_tick` だけで記録できる。実機駆動には、使用する軸の校正値と電流・トルク上限を一式設定する。
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
@@ -155,10 +155,10 @@ roslaunch dracomancer bringup.launch backend:=hardware config:=<calibrated YAML>
 roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 ```
 
-- The preview subtracts `2047 ticks` from the servo reading and applies the joint direction and `2π/4096 rad/tick` to display the angle. The right-arm sign is negative only for ID 5. The left-arm sign is positive only for ID 15.
+- The preview subtracts each joint's zero from the servo reading and applies the joint direction and `2π/4096 rad/tick` to display the angle. The zero is `actuators/<joint>/zero_tick` in the hardware configuration, or `2047 ticks` if unset. The right-arm sign is negative only for ID 5. The left-arm sign is positive only for ID 15.
 - With `backend:=preview publish_measured:=true`, the preview publishes fresh measured angles for the selected arms on `/dracomancer/measured_joint_states`. When both arms are selected, one message contains all 14 joints, right arm first. Run either the hardware driver or the preview as the sole publisher on this topic.
 - With the dual-arm bridge running, open `Plugins → aerial robot → Servo Monitor` in rqt to display the right arm followed by the left. The read-only aggregate interface provides the `/dracomancer/get_board_info` service and the `/dracomancer/servo/states` and `/dracomancer/servo/torque_states` topics. Use `QT_QPA_PLATFORM=xcb rqt` if the Wayland plugin is unavailable.
-- To calibrate a servo, stop current control and place the joint at its reference pose. Enter `Reference position (ticks)`, check the `arm` and `id`, and choose `joint calib` from the row's context menu. Spinal verifies torque is off on that servo, writes the calibration, and returns the resulting position and Homing Offset.
+- To calibrate a servo, stop current control and place the joint at its reference pose. Enter `Reference position (ticks)`, check the `arm` and `id`, and choose `joint calib` from the row's context menu. Spinal verifies torque is off on that servo, writes the calibration, and returns the resulting position and Homing Offset. In Position Control Mode the Homing Offset is limited to ±1024 ticks. For a joint outside that range, you do not need to turn the servo horn: put all joints at 0 rad and write the tick shown in the Servo Monitor to the hardware configuration as `zero_tick`. The preview resolves whole-turn differences when it starts.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false`, which disables servo actuation. In this state you can record a measured zero with a `zero_tick`-only entry per joint. Actuation requires complete calibration and current and torque limits for every configured actuator.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).

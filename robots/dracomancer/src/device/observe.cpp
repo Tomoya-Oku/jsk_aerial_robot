@@ -21,13 +21,15 @@ namespace
 constexpr std::size_t kAxes = 7;
 constexpr double kTimeout = 0.5;
 constexpr int kReferenceTick = 2047;
-const double kAnglePerCount = 2. * std::acos(-1.) / 4096.;
+constexpr std::int64_t kCountsPerTurn = 4096;
+const double kAnglePerCount = 2. * std::acos(-1.) / kCountsPerTurn;
 
 struct Arm
 {
   std::string name, topic;
   std::array<int, kAxes> ids{}, indexes{}, directions{}, previous{};
-  std::array<std::int64_t, kAxes> ticks{};
+  // Raw tick at URDF zero: actuators/<joint>/zero_tick, or the servo calibration reference.
+  std::array<std::int64_t, kAxes> ticks{}, zeros{};
   std::array<std::string, kAxes> joints;
   ros::Time stamp;
   ros::SteadyTime last_received{ros::SteadyTime::now()};
@@ -64,6 +66,7 @@ public:
       const std::string suffix = dual ? "/" + arm.name : "";
       arm.topic = prefix + "/servo/states" + suffix;
       configure(nh, arm, prefix + "/get_board_info" + suffix);
+      zeroTicks(params, arm);
       arms_.push_back(std::move(arm));
     }
     state_ = nh.advertise<sensor_msgs::JointState>("joint_states", 1);
@@ -123,6 +126,35 @@ private:
     return ids;
   }
 
+  // A software zero avoids moving the servo horn when the Homing Offset range is too small.
+  void zeroTicks(ros::NodeHandle& params, Arm& arm)
+  {
+    XmlRpc::XmlRpcValue actuators;
+    const bool has_actuators = params.getParam("actuators", actuators);
+    if (has_actuators && actuators.getType() != XmlRpc::XmlRpcValue::TypeStruct)
+      throw std::invalid_argument("actuators must be a map of joint settings");
+    for (std::size_t i = 0; i < kAxes; ++i)
+    {
+      arm.zeros[i] = kReferenceTick;
+      if (!has_actuators || !actuators.hasMember(arm.joints[i]))
+        continue;
+      auto& values = actuators[arm.joints[i]];
+      if (values.getType() != XmlRpc::XmlRpcValue::TypeStruct || !values.hasMember("zero_tick"))
+        continue;
+      auto& zero = values["zero_tick"];
+      double tick;
+      if (zero.getType() == XmlRpc::XmlRpcValue::TypeInt)
+        tick = static_cast<int>(zero);
+      else if (zero.getType() == XmlRpc::XmlRpcValue::TypeDouble)
+        tick = static_cast<double>(zero);
+      else
+        throw std::invalid_argument("zero_tick must be a number for " + arm.joints[i]);
+      if (!std::isfinite(tick) || tick != std::nearbyint(tick))
+        throw std::invalid_argument("zero_tick must be an integer for " + arm.joints[i]);
+      arm.zeros[i] = static_cast<std::int64_t>(tick);
+    }
+  }
+
   void configure(ros::NodeHandle& nh, Arm& arm, const std::string& path)
   {
     if (std::set<int>(arm.ids.begin(), arm.ids.end()).size() != kAxes)
@@ -178,6 +210,13 @@ private:
       // Spinal's signed 16-bit counter rolls over at +/-32768.
       arm.ticks[i] = arm.received ?
           arm.ticks[i] + (servo.angle - arm.previous[i] + 32768 + 65536) % 65536 - 32768 : servo.angle;
+      // The servo reports a single turn after boot, so pick the zero turn nearest the first sample.
+      if (!arm.received)
+      {
+        const auto turns = static_cast<std::int64_t>(
+            std::floor(static_cast<double>(arm.ticks[i] - arm.zeros[i] + kCountsPerTurn / 2) / kCountsPerTurn));
+        arm.zeros[i] += turns * kCountsPerTurn;
+      }
       arm.previous[i] = servo.angle;
       if (servo.error)
         arm.errors.emplace(arm.ids[i], servo.error);
@@ -198,8 +237,8 @@ private:
       oldest = std::min(observed.stamp, oldest);
       for (std::size_t i = 0; i < kAxes; ++i)
       {
-        // The servo calibration reference corresponds to zero in the URDF joint coordinates.
-        const auto displacement = observed.ticks[i] - kReferenceTick;
+        // The configured zero tick corresponds to zero in the URDF joint coordinates.
+        const auto displacement = observed.ticks[i] - observed.zeros[i];
         positions[observed.joints[i]] = observed.directions[i] * displacement * kAnglePerCount;
       }
     }
