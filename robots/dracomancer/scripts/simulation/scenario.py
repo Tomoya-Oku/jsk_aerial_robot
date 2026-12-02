@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Optional demo trajectories and Gazebo wall setup."""
+"""Optional demo trajectories, RViz display, and Gazebo wall setup."""
 import argparse
 import math
+import os
+from pathlib import Path
 import random
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 import rospy
@@ -121,8 +126,34 @@ def spawn_wall():
         raise RuntimeError(response.status_message)
 
 
+def show_demo_rviz():
+    import yaml
+
+    source = Path(os.environ['DRACOMANCER_RVIZ_CONFIG'])
+    config = yaml.safe_load(source.read_text(encoding='utf-8'))
+    manager = config['Visualization Manager']
+    displays = {display['Name']: display for display in manager['Displays']}
+    # The same displays follow live TF in view.launch and the fixed comparison pose here.
+    displays['DRAGON']['TF Prefix'] = os.environ['DRACOMANCER_DEMO_TF_PREFIX']
+    displays['Grid']['Offset'] = {'X': 0.0, 'Y': 1.0, 'Z': 0.0}
+    displays['Normalized centerlines']['Enabled'] = True
+    manager['Global Options']['Frame Rate'] = 15
+    manager['Views']['Current'].update({
+        'Distance': 4.8, 'Focal Point': {'X': 0.0, 'Y': 1.0, 'Z': 0.7}, 'Yaw': 3.60,
+    })
+
+    remaps = [arg for arg in sys.argv[1:] if ':=' in arg]
+    with TemporaryDirectory(prefix='dracomancer-rviz-') as directory:
+        demo_config = Path(directory) / source.name
+        demo_config.write_text(yaml.safe_dump(config, sort_keys=False), encoding='utf-8')
+        try:
+            return subprocess.call(['rosrun', 'rviz', 'rviz', '-d', str(demo_config), *remaps])
+        except KeyboardInterrupt:
+            return 0
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("motion", "wall"))
+    parser.add_argument("mode", choices=("motion", "wall", "rviz"))
     args = parser.parse_args(rospy.myargv()[1:])
-    {"motion": publish_demo_motion, "wall": spawn_wall}[args.mode]()
+    raise SystemExit({"motion": publish_demo_motion, "wall": spawn_wall, "rviz": show_demo_rviz}[args.mode]())

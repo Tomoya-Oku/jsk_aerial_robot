@@ -1,15 +1,23 @@
 <launch>
-  <!-- RViz-only view of a bringup running on another machine (e.g. the Khadas) under the same ROS master.
-       It uses the same namespace as bringup.launch. -->
+  <!-- Use the existing model TF and joint states from both robots on the same ROS master. -->
   <arg name="robot_ns" default="dracomancer"/>
-  <!-- bringup.launch rviz:=false also disables its centerline, so draw it here by default. -->
   <arg name="centerline" default="true"/>
 
   <group ns="$(arg robot_ns)">
-    <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg centerline)">
+    <node pkg="dracomancer" type="centerline.py" name="view_centerline" if="$(arg centerline)">
+      <remap from="centerline" to="view/centerline"/>
       <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
     </node>
-    <node pkg="rviz" type="rviz" name="rviz"
-          args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
+    <node pkg="rviz" type="rviz" name="view_rviz"
+          args="-d $(find dracomancer)/config/visualization/dracomancer_dragon.rviz">
+      <remap from="centerline" to="view/centerline"/>
+      <remap from="/dragon/centerline" to="/dragon/view/centerline"/>
+    </node>
   </group>
+
+  <node pkg="dracomancer" type="centerline.py" name="view_centerline" ns="dragon" if="$(arg centerline)">
+    <remap from="centerline" to="view/centerline"/>
+    <param name="dragon_tf_prefix" value="dragon"/>
+    <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
+  </node>
 </launch>

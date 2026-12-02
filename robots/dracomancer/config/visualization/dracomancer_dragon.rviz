@@ -6,38 +6,39 @@ Visualization Manager:
   Global Options:
     Fixed Frame: world
     Background Color: 38; 38; 38
-    Frame Rate: 15
+    Frame Rate: 30
   Displays:
     - Class: rviz/Grid
       Name: Grid
       Enabled: true
       Plane Cell Count: 20
       Cell Size: 0.25
-      Offset: {X: 0.0, Y: 1.0, Z: 0.0}
     - Class: rviz/RobotModel
       Name: Dracomancer
       Enabled: true
-      Robot Description: /dracomancer/robot_description
+      Robot Description: robot_description
+      Alpha: 0.75
       Visual Enabled: true
       Collision Enabled: false
     - Class: rviz/RobotModel
-      Name: DRAGON Gazebo feedback
+      Name: DRAGON
       Enabled: true
       Robot Description: /dragon/robot_description
-      TF Prefix: dragon_view
+      TF Prefix: dragon
+      Alpha: 0.45
       Visual Enabled: true
       Collision Enabled: false
     - Class: rviz/MarkerArray
       Name: Dracomancer centerline
       Enabled: true
-      Marker Topic: /dracomancer/centerline
+      Marker Topic: centerline
     - Class: rviz/MarkerArray
       Name: DRAGON centerline
       Enabled: true
       Marker Topic: /dragon/centerline
     - Class: rviz/MarkerArray
       Name: Normalized centerlines
-      Enabled: true
+      Enabled: false
       Marker Topic: /dracomancer/shape/markers
       Namespaces:
         shape_2: false
@@ -45,10 +46,10 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 4.8
-      Focal Point: {X: 0.0, Y: 1.0, Z: 0.7}
+      Distance: 3.4
+      Focal Point: {X: 0.3, Y: 0.0, Z: 0.7}
       Pitch: 0.40
-      Yaw: 3.60
+      Yaw: 0.8
 Window Geometry:
   Width: 1300
   Height: 850

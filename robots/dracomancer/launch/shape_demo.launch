@@ -9,6 +9,7 @@
   <arg name="assembly" default="false"/>
   <arg name="geometry_only" default="false" doc="Preview geometric mapping in the ground simulator without flight feasibility gating."/>
   <arg name="display_height" value="$(eval 0.35 if arg('assembly') else 1.0)"/>
+  <arg name="display_tf_prefix" value="dragon_view"/>
   <arg name="mapping_mode" default="dual_shape"/>
   <!-- Both URDF variants contain both arms, so the dual-arm alignment does not need the assembly view. -->
   <arg name="assembly_defaults" value="$(eval (arg('assembly') or arg('mapping_mode') == 'dual_shape') and arg('shape_config') == arg('stock_shape_config'))"/>
@@ -29,20 +30,24 @@
   <!-- Reuse measured DRAGON joints with a fixed root for the comparison view. -->
   <group ns="dragon">
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="display_state">
-      <param name="tf_prefix" value="dragon_view"/>
+      <param name="tf_prefix" value="$(arg display_tf_prefix)"/>
     </node>
     <node pkg="aerial_robot_model" type="rotor_tf_publisher" name="display_rotors">
-      <param name="tf_prefix" value="dragon_view"/>
+      <param name="tf_prefix" value="$(arg display_tf_prefix)"/>
     </node>
     <node pkg="tf2_ros" type="static_transform_publisher" name="display_mount"
-          args="0 2.0 $(arg display_height) 0 0 0 world dragon_view/root"/>
+          args="0 2.0 $(arg display_height) 0 0 0 world $(arg display_tf_prefix)/root"/>
     <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg rviz)">
-      <param name="dragon_tf_prefix" value="dragon_view"/>
+      <param name="dragon_tf_prefix" value="$(arg display_tf_prefix)"/>
       <rosparam command="load" file="$(arg stock_shape_config)"/>
     </node>
   </group>
-  <node pkg="rviz" type="rviz" name="shape_rviz" if="$(arg rviz)"
-        args="-d $(find dracomancer)/config/visualization/dracomancer_dragon.rviz"/>
+  <node pkg="dracomancer" type="scenario.py" name="shape_rviz" args="rviz" if="$(arg rviz)">
+    <env name="DRACOMANCER_RVIZ_CONFIG" value="$(find dracomancer)/config/visualization/dracomancer_dragon.rviz"/>
+    <env name="DRACOMANCER_DEMO_TF_PREFIX" value="$(arg display_tf_prefix)"/>
+    <remap from="robot_description" to="/dracomancer/robot_description"/>
+    <remap from="centerline" to="/dracomancer/centerline"/>
+  </node>
   <include file="$(find dracomancer)/launch/bringup.launch">
     <arg name="record_bag" value="false"/>
     <arg name="rviz" value="false"/>
@@ -69,7 +74,7 @@
   <!-- Stock simulation uses the model origin. Custom shape YAML supplies its own torso point. -->
   <rosparam param="/dracomancer_control_joint_angle/shape/torso_point"
             if="$(eval arg('shape_config') == arg('stock_shape_config'))">[0, 0, 0]</rosparam>
-  <param name="/dracomancer_control_joint_angle/dragon_marker_frame" value="dragon_view/link4"/>
+  <param name="/dracomancer_control_joint_angle/dragon_marker_frame" value="$(arg display_tf_prefix)/link4"/>
   <rosparam param="/dracomancer_control_joint_angle/shape_marker_origin">[0.0, 1.0, 1.55]</rosparam>
   <node pkg="dracomancer" type="scenario.py" args="motion" name="shape_input" if="$(eval arg('pattern') != 'manual')">
     <param name="pattern" value="$(arg pattern)"/>
