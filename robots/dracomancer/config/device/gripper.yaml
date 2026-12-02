@@ -1,0 +1,7 @@
+# Directions of positive calibrated stick axes in the right gripper frame.
+# Rightward is negative axis 0. Forward is positive axis 1.
+# At the CAD all-zero pose, rightward points along world +X and forward along -Z.
+frame: right_link7_wrist_lower
+axes:
+  - [0.0, 0.041459412481533, -0.999140188920797]
+  - [-1.0, 0.0, 0.0]

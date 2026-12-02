@@ -30,10 +30,11 @@
     <param name="imu_topic" value="$(arg input_prefix)/imu"/>
     <param name="anchor_mode" value="$(arg anchor_mode)" />
     <param name="allow_joystick" value="$(arg enable_position_control)" />
+    <param name="default_navigation_mode" value="gripper" />
+    <rosparam command="load" file="$(find dracomancer)/config/device/gripper.yaml" ns="navigation/gripper" />
     <rosparam command="load" file="$(arg shape_config)" />
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
-    <param name="navigation_mode" value="legacy" unless="$(arg view_mode)" />
     <param name="navigation_mode" value="view" if="$(arg view_mode)" />
   </node>
 

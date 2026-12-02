@@ -16,7 +16,7 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 | `urdf/` | CAD由来のURDFと標準・アセンブリ共通のXacro。全関節角ゼロで両腕を伸ばして真下に下ろし、手首（ID 6・16）は90°曲げて水平にし、手先（ID 7・17）を地面と平行にする |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品のSTL |
 | `config/model/` | 関節定義、CAD情報、関節対応表 |
-| `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）、Spinal通信・校正ファイルの指定（`bridge.yaml`）、ジョイスティック校正値 |
+| `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）、Spinal通信・校正ファイルの指定（`bridge.yaml`）、ジョイスティック校正値と右グリッパの操作軸（`gripper.yaml`） |
 | `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON依存の可行性・安全閾値（`safety.yaml`） |
 | `config/simulation/` | Gazeboのコントローラと接触壁の設定 |
 | `config/visualization/` | RViz・PlotJugglerの表示設定 |
@@ -78,6 +78,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 - `backend:=preview` では既定（`publish_measured:=true`）で、選択した腕の新鮮な実測角を `/dracomancer/measured_joint_states` に配信する。表示のみの場合は `publish_measured:=false` を指定する。両腕選択時は右腕・左腕の順に14軸をまとめる。配信元は実機ドライバとプレビューのどちらか一方にする。
 - プレビューの起動時にSpinalの `get_board_info` が未登録または応答しない場合、ノードは応答を待って再試行する。選択した全ての腕のサーボ情報と最初の計測値が揃うと表示を開始する。
 - `bridge.launch` は左右のSpinal生入力を `/dracomancer/joystick/raw/{right,left}` に配信する。校正YAMLが揃った側から、校正済み軸値とボタン状態を `/dracomancer/joystick/scaled/{right,left}` (`sensor_msgs/Joy`) に配信する。`pose.launch` は右を位置、左を姿勢の操作に使う。ブリッジ以外の生入力を使う場合は `pose.launch calibrate_joysticks:=true` を指定する。
+- `pose.launch` の既定では、右スティックを倒した向きに DRAGON がワールド座標系で移動する。Dracomancer の全関節が 0 rad のとき、右倒し（`axes[0] < 0`）は +X、前倒し（`axes[1] > 0`）は −Z。右グリッパの TF に従って上下成分を含む並進速度を求める。TF や位置制限に使うオドメトリが古い場合は並進入力を保留する。利用者視点の操作は `view_mode:=true` で選べる。従来のワールド軸固定操作を使う場合は、`shape_config` のルートに `navigation_mode: legacy` を設定する。
 - 左の初回校正はブリッジ起動中に `rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"` を実行する。画面の指示に従い、中央位置と可動範囲を計測すると保存して終了する。
 - 両腕のブリッジ起動中は、rqt の `Plugins → aerial robot → Servo Monitor` で右腕・左腕の順にサーボを表示できる。読み取り専用の統合先は `/dracomancer/get_board_info` サービスと `/dracomancer/servo/states`、`/dracomancer/servo/torque_states` トピック。Wayland のプラグインがない環境では `QT_QPA_PLATFORM=xcb rqt` で起動する。
 - サーボ本体を校正するときは、電流制御を停止して対象の関節を基準姿勢に置く。Servo Monitor で `Reference position (ticks)` を入力し、`arm` と `id` を確認して対象行の右クリックメニューから `joint calib` を選ぶ。Spinal は対象軸のトルク OFF を確認して書き込み、結果の角度と Homing Offset を返す。Position Control Mode では Homing Offset が ±1024 tick に制限されるため、範囲外の軸はホーンを回さずに、全関節0radの姿勢で Servo Monitor に表示される tick を `zero_tick` として実機設定に書けばよい（起動時に1回転以内の差は自動で補正）。
@@ -104,7 +105,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 | `bridge.launch` | Spinal 接続 | `spinal_ns=/dracomancer`、`dual_spinal=true`、`serial_port=/dev/ttyUSB0`、`bridge_config=config/device/bridge.yaml`（通信速度・左右の校正 YAML） |
 | `view.launch` | Dracomancer と DRAGON の同時表示 | `robot_ns=dracomancer`（Dracomancer の名前空間）、`centerline=true`（両方の中心線） |
 | `pose.launch` | 操作入力と名前空間 | `device_ns=dracomancer`（Dracomancer）、`robot_ns=dragon`（DRAGON）、`input_ns=/<device_ns>`（ジョイスティックと IMU）、`calibrate_joysticks=false`（生入力から校正済み入力を配信） |
-| `pose.launch` | 位置・姿勢操作 | `view_mode=false`、`enable_position_control=true`（位置・姿勢の両方）、`anchor_mode=none`、`shape_config=config/control/shape.yaml` |
+| `pose.launch` | 位置・姿勢操作 | `view_mode=false`（右グリッパ基準の並進。`true` は利用者視点）、`enable_position_control=true`（位置・姿勢の両方）、`anchor_mode=none`、`shape_config=config/control/shape.yaml` |
 | `shape.launch` | 対象と写像 | `robot_ns=dracomancer`、`target_ns=dragon`、`shape_config=config/control/shape.yaml`、`mapping_mode=dual_shape`（`shape` / `joint` / `dual_joint` も可）、`hardware=true`（実機入力。関節対応モードに校正を要求） |
 | `shape.launch` | 指令と安全監視 | `enabled=false`、`publish_joints_only_when_hovering=true`、`use_contact_wrench=false`、`enable_feasibility_gate=true`、`enable_volume_radius_monitor=true`（フィルタと監視を起動） |
 | `shape_demo.launch` | 地上デモ | `gui=true`、`rviz=true`、`assembly=false`、`motion=false`（手動。`true` / `sine` は正弦波、`natural` は固定シードの軌道）、`geometry_only=false`、`mapping_mode=dual_shape`、`shape_config=config/control/shape.yaml` |
@@ -140,7 +141,7 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 | `urdf/` | CAD-based URDF and shared Xacro. At zero joint angles, both arms extend straight down in the upright mount, with the wrists (IDs 6 and 16) bent 90 degrees to horizontal and the hands (IDs 7 and 17) parallel to the ground |
 | `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
 | `config/model/` | Joint definitions, CAD data, and joint mapping table |
-| `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs), Spinal link and calibration file settings (`bridge.yaml`), and joystick calibration |
+| `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs), Spinal link and calibration file settings (`bridge.yaml`), joystick calibration and right gripper stick axes (`gripper.yaml`) |
 | `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |
 | `config/simulation/` | Gazebo controllers and contact wall settings |
 | `config/visualization/` | RViz and PlotJuggler layouts |
@@ -202,6 +203,7 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 - With `backend:=preview`, the preview publishes fresh measured angles for the selected arms on `/dracomancer/measured_joint_states` by default (`publish_measured:=true`). Set `publish_measured:=false` to view only. When both arms are selected, one message contains all 14 joints, right arm first. Run either the hardware driver or the preview as the sole publisher on this topic.
 - If Spinal's `get_board_info` service is unavailable or fails to respond at startup, the preview waits and retries. The display starts once it has servo information and the first measurements for every selected arm.
 - `bridge.launch` publishes the raw Spinal inputs to `/dracomancer/joystick/raw/{right,left}`. When each side's calibration YAML is available, it publishes calibrated axes and button state to `/dracomancer/joystick/scaled/{right,left}` (`sensor_msgs/Joy`). `pose.launch` uses the right stick for position and the left stick for attitude. For a raw source outside the bridge, use `pose.launch calibrate_joysticks:=true`.
+- By default, `pose.launch` moves DRAGON in the world-frame direction of the right stick deflection. With all Dracomancer joints at 0 rad, right (`axes[0] < 0`) is +X and forward (`axes[1] > 0`) is −Z. Translation follows the right gripper TF in three dimensions and holds the input when the TF or the odometry used for position limits is stale. Set `view_mode:=true` for operator-view control. For fixed world-axis control, set `navigation_mode: legacy` at the top level of `shape_config`.
 - For first-time left-stick calibration, run `rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"` with the bridge running. Follow the prompts to measure the center and full travel. The command saves the calibration and exits.
 - With the dual-arm bridge running, open `Plugins → aerial robot → Servo Monitor` in rqt to display the right arm followed by the left. The read-only aggregate interface provides the `/dracomancer/get_board_info` service and the `/dracomancer/servo/states` and `/dracomancer/servo/torque_states` topics. Use `QT_QPA_PLATFORM=xcb rqt` if the Wayland plugin is unavailable.
 - To calibrate a servo, stop current control and place the joint at its reference pose. Enter `Reference position (ticks)`, check the `arm` and `id`, and choose `joint calib` from the row's context menu. Spinal verifies torque is off on that servo, writes the calibration, and returns the resulting position and Homing Offset. In Position Control Mode the Homing Offset is limited to ±1024 ticks. For a joint outside that range, you do not need to turn the servo horn: put all joints at 0 rad and write the tick shown in the Servo Monitor to the hardware configuration as `zero_tick`. Whole-turn differences are resolved at startup.
@@ -228,7 +230,7 @@ Configuration paths below are relative to the Dracomancer package. The launch de
 | `bridge.launch` | Spinal link | `spinal_ns=/dracomancer`, `dual_spinal=true`, `serial_port=/dev/ttyUSB0`, `bridge_config=config/device/bridge.yaml` (baud and calibration paths) |
 | `view.launch` | Combined Dracomancer and DRAGON display | `robot_ns=dracomancer` (Dracomancer namespace), `centerline=true` (both centerlines) |
 | `pose.launch` | Input and namespaces | `device_ns=dracomancer`, `robot_ns=dragon`, `input_ns=/<device_ns>` (joysticks and IMU), `calibrate_joysticks=false` (publish calibrated input from raw input) |
-| `pose.launch` | Position and attitude control | `view_mode=false`, `enable_position_control=true` (both position and attitude), `anchor_mode=none`, `shape_config=config/control/shape.yaml` |
+| `pose.launch` | Position and attitude control | `view_mode=false` (right-gripper translation. `true` selects operator view), `enable_position_control=true` (both position and attitude), `anchor_mode=none`, `shape_config=config/control/shape.yaml` |
 | `shape.launch` | Target and mapping | `robot_ns=dracomancer`, `target_ns=dragon`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape` (`shape` / `joint` / `dual_joint` are also supported), `hardware=true` (hardware input, requires calibration for joint mapping) |
 | `shape.launch` | Commands and safety monitor | `enabled=false`, `publish_joints_only_when_hovering=true`, `use_contact_wrench=false`, `enable_feasibility_gate=true`, `enable_volume_radius_monitor=true` (filter and monitor) |
 | `shape_demo.launch` | Ground demo | `gui=true`, `rviz=true`, `assembly=false`, `motion=false` (manual. `true` / `sine` select a sine wave, `natural` selects a seeded trajectory), `geometry_only=false`, `mapping_mode=dual_shape`, `shape_config=config/control/shape.yaml` |

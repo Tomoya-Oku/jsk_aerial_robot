@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 import rospy
+import tf2_ros
 from aerial_robot_msgs.msg import FlightNav
 from geometry_msgs.msg import PoseStamped, QuaternionStamped
 from nav_msgs.msg import Odometry
@@ -99,6 +100,27 @@ class ViewControl:
         if speed > self.maximum:
             velocity *= self.maximum / speed
         return velocity
+
+
+class GripperControl:
+    def __init__(self, axes, linear, maximum, max_vertical):
+        self.axes = np.asarray(axes, dtype=float)
+        if self.axes.shape != (2, 3) or not np.allclose(self.axes @ self.axes.T, np.eye(2), atol=1e-6):
+            raise ValueError('gripper joystick axes must be orthonormal')
+        self.linear = vector(linear, 2)
+        self.maximum = self.linear.max() if maximum is None else float(maximum)
+        self.max_vertical = float(max_vertical)
+        if (np.any(self.linear <= 0) or not np.all(np.isfinite([self.maximum, self.max_vertical]))
+                or min(self.maximum, self.max_vertical) <= 0):
+            raise ValueError('positive gripper translation scales and speed limits required')
+
+    def velocity(self, orientation, axes):
+        local = self.axes.T @ (self.linear * np.clip(axes, -1., 1.))
+        velocity = quaternion_matrix(orientation) @ local
+        velocity[np.abs(velocity) < 1e-9] = 0.
+        # Uniform scaling keeps the command parallel to the stick direction.
+        ratio = max(1., np.linalg.norm(velocity) / self.maximum, abs(velocity[2]) / self.max_vertical)
+        return velocity / ratio
 
 
 class ControlPose:
@@ -213,11 +235,12 @@ class ControlPose:
         self.recapture_sub = rospy.Subscriber("~recapture_neutral", Empty, self.recapture_cb, queue_size=1)
         self.mode_sub = rospy.Subscriber(self.mode_topic, Bool, self.enabled_cb, queue_size=1)
         self.init_anchor()
-        self.navigation_mode = rospy.get_param('~navigation_mode', 'legacy')
-        if self.navigation_mode not in ('view', 'legacy'):
-            raise ValueError('navigation_mode must be view or legacy')
+        default_mode = rospy.get_param('~default_navigation_mode', 'legacy')
+        self.navigation_mode = rospy.get_param('~navigation_mode', default_mode)
+        if self.navigation_mode not in ('gripper', 'view', 'legacy'):
+            raise ValueError('navigation_mode must be gripper, view or legacy')
+        self.navigation_config = rospy.get_param('~navigation', {})
         if self.navigation_mode == 'view':
-            self.navigation_config = rospy.get_param('~navigation', {})
             operator = self.navigation_config.get('operator_position', [])
             self.view = self.make_view(operator) if operator else None
             self.operator_received = None
@@ -228,6 +251,16 @@ class ControlPose:
                                             QuaternionStamped, queue_size=1)
             rospy.Subscriber(self.device_ns + '/operator_position', PoseStamped,
                              self.operator_position, queue_size=1)
+        elif self.navigation_mode == 'gripper':
+            gripper = self.navigation_config['gripper']
+            self.gripper_frame = gripper['frame']
+            self.gripper = GripperControl(gripper['axes'], self.navigation_config.get('linear_scale', [.3, .3]),
+                                          self.navigation_config.get('max_linear_speed'), self.z_vel)
+            self.gripper_tf_timeout = float(rospy.get_param('~gripper_tf_timeout', .25))
+            if not np.isfinite(self.gripper_tf_timeout) or self.gripper_tf_timeout <= 0:
+                raise ValueError('gripper_tf_timeout must be positive')
+            self.gripper_tf = tf2_ros.Buffer()
+            self.gripper_tf_listener = tf2_ros.TransformListener(self.gripper_tf)
 
         # Logger
         rospy.loginfo("robot_name: %s", self.robot_name)
@@ -427,27 +460,65 @@ class ControlPose:
         q_rel = quat_mult(self.q_wo, quat_inverse(self.neutral_q))
         return quat_rotate_vec(q_rel, body_vec)
 
+    def gripper_velocity(self, axes):
+        zero = np.zeros(3)
+        indices = [self.axis_x, self.axis_y]
+        if any(index < 0 or index >= len(axes) or not math.isfinite(axes[index]) for index in indices):
+            return zero
+        command = [self.get_axis(axes, index) for index in indices]
+        if not any(command):
+            return zero
+
+        now = rospy.Time.now()
+        try:
+            transform = self.gripper_tf.lookup_transform('world', self.gripper_frame, rospy.Time(0))
+            stamp = transform.header.stamp
+            # The physical arm can publish wall-time TF alongside a Gazebo DRAGON.
+            fresh = 0 <= (now - stamp).to_sec() <= self.gripper_tf_timeout
+            if not rospy.rostime.is_wallclock():
+                fresh = fresh or 0 <= time.time() - stamp.to_sec() <= self.gripper_tf_timeout
+            if not stamp or not now or not fresh:
+                raise ValueError('stale gripper transform')
+            q = transform.transform.rotation
+            velocity = self.gripper.velocity([q.x, q.y, q.z, q.w], command)
+        except (tf2_ros.TransformException, ValueError) as error:
+            rospy.logwarn_throttle(3., 'gripper input held: %s', str(error))
+            return zero
+
+        if self.pos_limit:
+            odom = self.anchor_odom
+            if (odom is None or odom.header.frame_id.lstrip('/') != 'world'
+                    or not odom.header.stamp or not 0 <= (now - odom.header.stamp).to_sec() <= .25
+                    or time.monotonic() - self.odom_received > .25):
+                return zero
+            p = odom.pose.pose.position
+            position = [p.x, p.y, p.z]
+            bounds = [self.LIMIT_X, self.LIMIT_Y, self.LIMIT_Z]
+            # At a boundary, hold instead of redirecting a blocked command sideways.
+            if not np.all(np.isfinite(position)) or any(
+                self.limit_velocity_axis(pos, speed, limits) != speed
+                for pos, speed, limits in zip(position, velocity, bounds)
+            ):
+                return zero
+        return velocity
+
     def make_nav_msg(self):
         if self.navigation_mode=='view':return self.view_nav()
-        if (not self.allow_joystick or self.latest_axes is None or
-                (self.joy_timeout > 0 and (self.last_joy_time is None or
-                 time.monotonic() - self.last_joy_time > self.joy_timeout))):
+        axes, received = self.latest_axes, self.last_joy_time
+        if (not self.allow_joystick or axes is None or
+                (self.joy_timeout > 0 and (received is None or time.monotonic() - received > self.joy_timeout))):
             self.flight_nav.target_vel_x = 0.0
             self.flight_nav.target_vel_y = 0.0
             self.flight_nav.target_vel_z = 0.0
             return self.flight_nav
 
-        x_cmd = self.get_axis(self.latest_axes, self.axis_x)
-        y_cmd = self.get_axis(self.latest_axes, self.axis_y)
-        z_cmd = self.get_axis(self.latest_axes, self.axis_z)
-
-        # body-frame velocity command from joystick
-        body_vec = np.array([x_cmd * self.xy_vel,
-                             y_cmd * self.xy_vel,
-                             z_cmd * self.z_vel])
-
-        world_vec = self.rotate_command(body_vec)
-        world_vec = self.limit_velocity_by_position(world_vec)
+        if self.navigation_mode == 'gripper':
+            world_vec = self.gripper_velocity(axes)
+        else:
+            body_vec = np.array([self.get_axis(axes, self.axis_x) * self.xy_vel,
+                                 self.get_axis(axes, self.axis_y) * self.xy_vel,
+                                 self.get_axis(axes, self.axis_z) * self.z_vel])
+            world_vec = self.limit_velocity_by_position(self.rotate_command(body_vec))
 
         self.flight_nav.target_vel_x = float(world_vec[0])
         self.flight_nav.target_vel_y = float(world_vec[1])
