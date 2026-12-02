@@ -11,6 +11,7 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, UInt8
 
+from retarget.gripper import GripperTF, joystick_axes
 from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
 from retarget.shape import rotation, rpy_matrix, vector
 
@@ -27,6 +28,15 @@ class ControlAttitude:
         self.deadzone = float(rospy.get_param('~deadzone', .05))
         self.wait_after_hover = float(rospy.get_param('~wait_after_hover', 3.))
         cfg = rospy.get_param('~navigation', {})
+        default_mode = rospy.get_param('~default_attitude_mode', 'legacy')
+        attitude_mode = rospy.get_param('~attitude_mode', default_mode)
+        if attitude_mode not in ('gripper', 'legacy'):
+            raise ValueError('attitude_mode must be gripper or legacy')
+        self.gripper_tf = None
+        if not self.view_mode and attitude_mode == 'gripper':
+            left = cfg['gripper']['left']
+            self.rotation_axes = joystick_axes(left['rotation_axes'])
+            self.gripper_tf = GripperTF(left['frame'], rospy.get_param('~gripper_tf_timeout', .25))
         self.scale = vector(cfg.get('angular_scale', [.3, .3]), 2)
         self.maximum = float(cfg.get('max_angular_speed', self.scale.max()))
         limits = np.asarray(cfg.get('attitude_limits', [[-.5, .5], [-.5, .5], [-np.pi, np.pi]]),
@@ -117,9 +127,14 @@ class ControlAttitude:
         x, y = self.scale * joy[0]
         if not dt or (x == 0. and y == 0.):
             return None
-        # A horizontal stick motion rotates about the input plane's up axis.
-        basis = self.orientation(view_frame[0].quaternion) if self.view_mode else np.eye(3)
-        omega = basis @ [-y, x, 0.]
+        if self.gripper_tf is not None:
+            # Convert the calibrated gripper axes to world before integrating the attitude.
+            omega = self.gripper_tf.orientation(now) @ self.rotation_axes @ [x, y]
+        else:
+            # Apply the tilt about axes perpendicular to stick motion in the selected plane.
+            omega = np.array([-y, x, 0.])
+            if self.view_mode:
+                omega = self.orientation(view_frame[0].quaternion) @ omega
         angle = min(np.linalg.norm(omega), self.maximum) * dt
         if self.target is None:
             self.target = self.orientation(odom[0].pose.pose.orientation)
@@ -143,6 +158,7 @@ class ControlAttitude:
                 try:
                     msg = self.command(rospy.Time.now(), time.monotonic())
                 except ValueError as error:
+                    self.last_step = None
                     rospy.logwarn_throttle(3., 'attitude input held: %s', error)
                     msg = None
                 if msg is not None:

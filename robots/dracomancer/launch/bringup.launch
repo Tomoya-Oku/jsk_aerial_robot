@@ -9,7 +9,8 @@
   <arg name="panel" default="true"/>
   <arg name="gui" default="true"/>
   <arg name="record_bag" default="true" doc="Record all ROS topics until bringup exits."/>
-  <arg name="mount_height" default="1.0"/>
+  <arg name="mount_height" default="$(eval 1.0 if arg('selected') == 'gazebo' else 0.0)"
+       doc="Height of the back center in world coordinates, in metres."/>
   <arg name="config" default="$(find dracomancer)/config/device/hardware.yaml"/>
   <arg name="dual_spinal" default="true"/>
   <arg name="spinal_ns" default="$(eval '/' if arg('selected') == 'preview' and not arg('dual_spinal') else '/dracomancer')"/>

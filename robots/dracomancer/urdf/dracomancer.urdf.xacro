@@ -1,8 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <robot name="dracomancer" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="robot_ns" default="dracomancer" />
-  <xacro:arg name="mount_height" default="1.0" />
+  <xacro:arg name="mount_height" default="0.0" />
   <xacro:arg name="assembly" default="false" />
+  <!-- Center of the CAD back structure's bounding box in base_link. -->
+  <xacro:property name="back_center_height" value="0.45881399512291" />
+  <xacro:property name="back_center_depth" value="0.0744999975431695" />
 
   <xacro:if value="$(arg assembly)">
     <xacro:include filename="dracomancer.urdf" />
@@ -26,7 +29,7 @@
       </material>
     </visual>
     <collision>
-      <origin xyz="0.45881399512291 0 0.0744999975431695" rpy="1.5707963267949 0 1.5707963267949" />
+      <origin xyz="${back_center_height} 0 ${back_center_depth}" rpy="1.5707963267949 0 1.5707963267949" />
       <geometry>
         <box size="0.359999984502792 0.154999995138496 0.430000007152557" />
       </geometry>
@@ -380,7 +383,7 @@
     <limit effort="2.0" velocity="2.0" />
     <dynamics damping="0.08" friction="0.0" />
   </joint>
-  <!-- Right wrist bracket (ID 6) points horizontally along world -X at zero (90 deg before straight down). -->
+  <!-- Right wrist bracket (ID 6) points along base_link +Z at zero (90 deg before straight down). -->
   <joint name="right_joint_6" type="continuous">
     <origin xyz="0 0 -0.112" rpy="1.5707963267949 0 -1.5707963267949" />
     <parent link="right_link5_lower_arm_lower" />
@@ -438,7 +441,7 @@
     <limit effort="2.0" velocity="2.0" />
     <dynamics damping="0.08" friction="0.0" />
   </joint>
-  <!-- Left wrist bracket (ID 16) mirrors the right one and points along world -X at zero. -->
+  <!-- Left wrist bracket (ID 16) mirrors the right one and points along base_link +Z at zero. -->
   <joint name="left_joint_6" type="continuous">
     <origin xyz="0 0 -0.112" rpy="1.5707963267949 0 1.5707963267949" />
     <parent link="left_link5_lower_arm_lower" />
@@ -669,7 +672,15 @@
   <joint name="mount" type="fixed">
     <parent link="world" />
     <child link="base_link" />
-    <!-- Aim the CAD torso-to-shoulder direction (+X) up (+Z). -->
-    <origin xyz="0 0 $(arg mount_height)" rpy="0 ${-pi / 2} 0" />
+    <!-- CAD +X is up and CAD -Y is to the right. Place the back center at mount_height. -->
+    <origin xyz="0 ${back_center_depth} ${float('$(arg mount_height)') - back_center_height}"
+            rpy="0 ${-pi / 2} ${pi / 2}" />
+  </joint>
+  <link name="dracomancer_center" />
+  <joint name="back_center" type="fixed">
+    <parent link="base_link" />
+    <child link="dracomancer_center" />
+    <!-- Undo the mount rotation so this frame uses the world axes. -->
+    <origin xyz="${back_center_height} 0 ${back_center_depth}" rpy="${-pi / 2} 0 ${-pi / 2}" />
   </joint>
 </robot>

@@ -335,7 +335,7 @@
     <child link="right_link5_lower_arm_lower"/>
     <axis xyz="0 0 1"/>
   </joint>
-  <!-- Right wrist bracket (ID 6) points horizontally along world -X at zero (90 deg before straight down). -->
+  <!-- Right wrist bracket (ID 6) points along base_link +Z at zero (90 deg before straight down). -->
   <joint name="right_joint_6" type="continuous">
     <origin xyz="0 0 -0.112" rpy="1.5707963267949 0 -1.5707963267949"/>
     <parent link="right_link5_lower_arm_lower"/>
@@ -380,7 +380,7 @@
     <child link="left_link5_lower_arm_lower"/>
     <axis xyz="0 0 -1"/>
   </joint>
-  <!-- Left wrist bracket (ID 16) mirrors the right one and points along world -X at zero. -->
+  <!-- Left wrist bracket (ID 16) mirrors the right one and points along base_link +Z at zero. -->
   <joint name="left_joint_6" type="continuous">
     <origin xyz="0 0 -0.112" rpy="1.5707963267949 0 1.5707963267949"/>
     <parent link="left_link5_lower_arm_lower"/>
