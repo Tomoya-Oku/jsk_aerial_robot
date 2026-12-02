@@ -6,30 +6,21 @@
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="enable_joint_angle_control" default="true" />
-  <arg name="device_joint_topic" value="/$(arg robot_ns)/measured_joint_states" />
   <arg name="enable_feasibility_gate" default="true" />
-  <arg name="feasibility_service" value="/$(arg target_ns)/shape_feasibility/check_shape" />
   <arg name="use_contact_wrench" default="false" />
-  <arg name="enable_volume_radius_monitor" default="true" />
-  <arg name="enable_shape_safety" default="true" />
-  <arg name="enable_fc_min_lowpass" default="true" />
-  <arg name="monitor_force_inradius_topic" value="$(eval '/' + arg('target_ns') + '/debug/fc_f_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
-  <arg name="monitor_torque_inradius_topic" value="$(eval '/' + arg('target_ns') + '/debug/fc_t_min' + ('_filtered' if arg('enable_fc_min_lowpass') else ''))" />
-  <arg name="human_description" value="/$(arg robot_ns)/robot_description" />
+  <arg name="enable_volume_radius_monitor" default="true" doc="Start both the inradius filter and monitor."/>
   <arg name="publish_joints_only_when_hovering" default="true" />
   <arg name="hardware" default="true" doc="Real Dracomancer input: require calibrated joint mapping."/>
 
   <node pkg="dracomancer" type="volume_radius_monitor" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_volume_radius_monitor)">
     <param name="robot_name" value="$(arg target_ns)" />
     <param name="device_ns" value="/$(arg robot_ns)" />
-    <param name="force_inradius_topic" value="$(arg monitor_force_inradius_topic)" />
-    <param name="torque_inradius_topic" value="$(arg monitor_torque_inradius_topic)" />
-    <param name="enable_shape_safety" value="$(arg enable_shape_safety)" />
+    <param name="force_inradius_topic" value="/$(arg target_ns)/debug/fc_f_min_filtered" />
+    <param name="torque_inradius_topic" value="/$(arg target_ns)/debug/fc_t_min_filtered" />
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />
   </node>
 
-  <node pkg="dracomancer" type="volume_radius_monitor" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_fc_min_lowpass)">
+  <node pkg="dracomancer" type="volume_radius_monitor" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_volume_radius_monitor)">
     <param name="robot_name" value="$(arg target_ns)" />
   </node>
 
@@ -37,16 +28,16 @@
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />
   </node>
 
-  <node pkg="dracomancer" type="control_shape.py" name="$(arg robot_ns)_control_joint_angle" output="screen" if="$(arg enable_joint_angle_control)">
+  <node pkg="dracomancer" type="control_shape.py" name="$(arg robot_ns)_control_joint_angle" output="screen">
     <param name="device_ns" value="/$(arg robot_ns)" />
     <param name="robot_name" value="$(arg target_ns)" />
     <param name="mapping_mode" value="$(arg mapping_mode)" />
-    <param name="device_joint_topic" value="$(arg device_joint_topic)" />
-    <param name="human_description" value="$(arg human_description)" />
+    <param name="device_joint_topic" value="/$(arg robot_ns)/measured_joint_states" />
+    <param name="human_description" value="/$(arg robot_ns)/robot_description" />
     <param name="enabled" type="bool" value="$(arg enabled)" />
     <param name="publish_only_when_hovering" value="$(arg publish_joints_only_when_hovering)" />
     <param name="enable_feasibility_gate" value="$(arg enable_feasibility_gate)" />
-    <param name="feasibility_service" value="$(arg feasibility_service)" />
+    <param name="feasibility_service" value="/$(arg target_ns)/shape_feasibility/check_shape" />
     <param name="use_contact_wrench" value="$(arg use_contact_wrench)" />
     <param name="hardware" value="$(arg hardware)" />
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />

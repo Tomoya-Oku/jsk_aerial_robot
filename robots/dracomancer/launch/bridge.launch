@@ -2,9 +2,7 @@
   <arg name="spinal_ns" default="/dracomancer"/>
   <arg name="dual_spinal" default="true"/>
   <arg name="serial_port" default="/dev/ttyUSB0"/>
-  <arg name="serial_baud" default="921600"/>
-  <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
-  <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
+  <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
 
   <group ns="$(arg spinal_ns)">
     <group>
@@ -25,7 +23,6 @@
       <remap from="joystick/left/raw" to="joystick/raw/left"/>
       <include file="$(find spinal)/launch/bridge.launch">
         <arg name="serial_port" value="$(arg serial_port)"/>
-        <arg name="serial_baud" value="$(arg serial_baud)"/>
       </include>
     </group>
     <node if="$(arg dual_spinal)" pkg="dracomancer" type="monitor" name="servo_monitor" output="screen"/>
@@ -33,13 +30,13 @@
       <node pkg="dracomancer" type="joystick" name="decoder_right" output="screen">
         <param name="js_raw_topic" value="raw/right"/>
         <param name="js_calibrated_topic" value="scaled/right"/>
-        <param name="yaml_path" value="$(arg right_joystick_calibration)"/>
       </node>
       <node if="$(arg dual_spinal)" pkg="dracomancer" type="joystick" name="decoder_left" output="screen">
         <param name="js_raw_topic" value="raw/left"/>
         <param name="js_calibrated_topic" value="scaled/left"/>
-        <param name="yaml_path" value="$(arg left_joystick_calibration)"/>
       </node>
     </group>
+    <!-- The site configuration can override the serial driver's default baud. -->
+    <rosparam command="load" file="$(arg bridge_config)" subst_value="true"/>
   </group>
 </launch>

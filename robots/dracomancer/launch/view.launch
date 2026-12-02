@@ -1,8 +1,6 @@
 <launch>
   <!-- RViz-only view of a bringup running on another machine (e.g. the Khadas) under the same ROS master.
        It uses the same namespace as bringup.launch. -->
-  <!-- Kept for compatibility: every backend now shares the same namespace. -->
-  <arg name="backend" default="preview" doc="Ignored; all bringup backends use /dracomancer."/>
   <arg name="robot_ns" default="dracomancer"/>
   <!-- bringup.launch rviz:=false also disables its centerline, so draw it here by default. -->
   <arg name="centerline" default="true"/>

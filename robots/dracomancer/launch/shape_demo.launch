@@ -1,23 +1,18 @@
 <launch>
   <!-- Ground-only simulation: no takeoff or fictitious HOVER state. -->
   <arg name="gui" default="true"/>
-  <arg name="motion" default="false"/>
-  <arg name="motion_pattern" default="sine"/>
-  <arg name="motion_seed" default="27"/>
-  <arg name="panel" default="$(eval not arg('motion'))"/>
+  <arg name="motion" default="false" doc="false (manual), true or sine (sine motion), natural (seeded motion)."/>
+  <arg name="pattern" value="$(eval {False: 'manual', True: 'sine', 'sine': 'sine', 'natural': 'natural'}[arg('motion')])"/>
   <arg name="rviz" default="true"/>
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="shape_config" default="$(arg stock_shape_config)"/>
   <arg name="assembly" default="false"/>
   <arg name="geometry_only" default="false" doc="Preview geometric mapping in the ground simulator without flight feasibility gating."/>
-  <arg name="display_gap" default="2.0" doc="Distance between the two model origins in RViz, in metres."/>
   <arg name="display_height" value="$(eval 0.35 if arg('assembly') else 1.0)"/>
-  <arg name="comparison_origin" value="$(eval [0.0, arg('display_gap') / 2.0, 1.55])"/>
   <arg name="mapping_mode" default="dual_shape"/>
   <!-- Both URDF variants contain both arms, so the dual-arm alignment does not need the assembly view. -->
   <arg name="assembly_defaults" value="$(eval (arg('assembly') or arg('mapping_mode') == 'dual_shape') and arg('shape_config') == arg('stock_shape_config'))"/>
   <arg name="assembly_alignment" value="$(eval [0.0, 0.0, -pi / 2 if arg('mapping_mode') == 'dual_shape' else pi])"/>
-  <arg name="torso_point" default="[0, 0, 0]"/>
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
     <arg name="world_name" value="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"/>
     <arg name="gui" value="$(arg gui)"/>
@@ -40,7 +35,7 @@
       <param name="tf_prefix" value="dragon_view"/>
     </node>
     <node pkg="tf2_ros" type="static_transform_publisher" name="display_mount"
-          args="0 $(arg display_gap) $(arg display_height) 0 0 0 world dragon_view/root"/>
+          args="0 2.0 $(arg display_height) 0 0 0 world dragon_view/root"/>
     <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg rviz)">
       <param name="dragon_tf_prefix" value="dragon_view"/>
       <rosparam command="load" file="$(arg stock_shape_config)"/>
@@ -52,30 +47,31 @@
     <arg name="record_bag" value="false"/>
     <arg name="rviz" value="false"/>
     <arg name="centerline" value="$(arg rviz)"/>
-    <arg name="panel" value="$(arg panel)"/>
+    <arg name="panel" value="$(eval arg('rviz') and arg('pattern') == 'manual')"/>
     <arg name="assembly" value="$(arg assembly)"/>
     <arg name="mount_height" value="$(arg display_height)"/>
+    <arg name="start_control" value="false"/>
+  </include>
+  <include file="$(find dracomancer)/launch/shape.launch">
     <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-      <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
     <arg name="enabled" value="true"/>
+    <arg name="hardware" value="false"/>
     <arg name="publish_joints_only_when_hovering" value="false"/>
     <arg name="enable_feasibility_gate" value="$(eval not arg('geometry_only'))"/>
     <arg name="enable_volume_radius_monitor" value="$(eval not arg('geometry_only'))"/>
-    <arg name="enable_fc_min_lowpass" value="$(eval not arg('geometry_only'))"/>
   </include>
   <!-- Align the torso-to-shoulder (+X) or left-to-right (-Y) direction with DRAGON's -X. -->
   <rosparam param="/dracomancer_control_joint_angle/shape/human_alignment" subst_value="true"
             if="$(eval arg('assembly_defaults') and arg('mapping_mode') in ['shape', 'dual_shape'])">
     $(arg assembly_alignment)
   </rosparam>
-  <!-- Loaded after bringup's private YAML so the demo value wins. -->
+  <!-- Stock simulation uses the model origin. Custom shape YAML supplies its own torso point. -->
   <rosparam param="/dracomancer_control_joint_angle/shape/torso_point"
-            subst_value="true">$(arg torso_point)</rosparam>
+            if="$(eval arg('shape_config') == arg('stock_shape_config'))">[0, 0, 0]</rosparam>
   <param name="/dracomancer_control_joint_angle/dragon_marker_frame" value="dragon_view/link4"/>
-  <rosparam param="/dracomancer_control_joint_angle/shape_marker_origin"
-            subst_value="true">$(arg comparison_origin)</rosparam>
-  <node pkg="dracomancer" type="scenario.py" args="motion" name="shape_input" if="$(arg motion)">
-    <param name="pattern" value="$(arg motion_pattern)"/>
-    <param name="seed" type="int" value="$(arg motion_seed)"/>
+  <rosparam param="/dracomancer_control_joint_angle/shape_marker_origin">[0.0, 1.0, 1.55]</rosparam>
+  <node pkg="dracomancer" type="scenario.py" args="motion" name="shape_input" if="$(eval arg('pattern') != 'manual')">
+    <param name="pattern" value="$(arg pattern)"/>
   </node>
 </launch>

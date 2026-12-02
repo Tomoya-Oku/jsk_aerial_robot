@@ -9,15 +9,13 @@
   <arg name="panel" default="true"/>
   <arg name="gui" default="true"/>
   <arg name="record_bag" default="true" doc="Record all ROS topics until bringup exits."/>
-  <arg name="bag_dir" default="$(find dracomancer)/rosbags" doc="Destination for ROS bags."/>
-  <arg name="bag_name" default="bringup" doc="Name after the recording start timestamp."/>
   <arg name="mount_height" default="1.0"/>
   <arg name="config" default="$(find dracomancer)/config/device/hardware.yaml"/>
   <arg name="dual_spinal" default="true"/>
   <arg name="spinal_ns" default="$(eval '/' if arg('selected') == 'preview' and not arg('dual_spinal') else '/dracomancer')"/>
   <arg name="connect_fc" default="true" doc="Start the Spinal rosserial bridge for hardware and preview."/>
   <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
-  <arg name="fc_serial_baud" default="921600"/>
+  <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
   <arg name="view_mode" default="false" doc="Use the operator's viewpoint for translation and rotation."/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
@@ -33,30 +31,17 @@
   <arg name="target_ns" default="dragon"/>
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
        doc="Start the controllers even when operation is initially disabled."/>
-  <arg name="joystick_ns" value="$(eval arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns'))"/>
-  <arg name="imu_topic" value="$(eval (arg('spinal_ns').rstrip('/') if arg('selected') == 'hardware' else '/' + arg('robot_ns')) + '/imu')"/>
-  <arg name="right_joystick_calibration" default="$(find dracomancer)/config/device/joystick_calibration.yaml"/>
-  <arg name="left_joystick_calibration" default="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
-  <arg name="enable_feasibility_gate" default="true" />
   <arg name="use_contact_wrench" default="false" />
-  <arg name="enable_volume_radius_monitor" default="true" />
-  <arg name="enable_shape_safety" default="true" />
-  <arg name="enable_fc_min_lowpass" default="true" />
-  <arg name="enable_joint_angle_control" default="$(arg start_control)"
-       doc="Enable the shape controller, including when start_control is false."/>
-  <arg name="publish_joints_only_when_hovering" default="true" />
 
   <node if="$(arg record_bag)" pkg="dracomancer" type="record.sh" ns="$(arg robot_ns)"
-        name="bag_record" args="&quot;$(arg bag_dir)&quot; &quot;$(arg bag_name)&quot;" output="screen"/>
+        name="bag_record" args="&quot;$(find dracomancer)/rosbags&quot; bringup" output="screen"/>
 
   <include file="$(find dracomancer)/launch/bridge.launch"
            if="$(eval arg('selected') in ['hardware', 'preview'] and arg('connect_fc'))">
     <arg name="spinal_ns" value="$(arg spinal_ns)"/>
     <arg name="dual_spinal" value="$(arg dual_spinal)"/>
     <arg name="serial_port" value="$(arg fc_serial_port)"/>
-    <arg name="serial_baud" value="$(arg fc_serial_baud)"/>
-    <arg name="right_joystick_calibration" value="$(arg right_joystick_calibration)"/>
-    <arg name="left_joystick_calibration" value="$(arg left_joystick_calibration)"/>
+    <arg name="bridge_config" value="$(arg bridge_config)"/>
   </include>
   <include file="$(find gazebo_ros)/launch/empty_world.launch" if="$(eval arg('selected') == 'gazebo')">
     <arg name="gui" value="$(arg gui)"/>
@@ -103,14 +88,17 @@
           args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
   </group>
 
-  <include file="$(find dracomancer)/launch/shape.launch" pass_all_args="true"
-           if="$(eval (arg('start_control') or arg('enable_joint_angle_control')) and arg('selected') != 'preview')">
-    <arg name="publish_joints_only_when_hovering"
-         value="$(eval arg('selected') == 'hardware' or arg('publish_joints_only_when_hovering'))"/>
-    <arg name="hardware" value="$(eval arg('selected') == 'hardware')"/>
-  </include>
-
   <group if="$(eval arg('start_control') and arg('selected') != 'preview')">
+    <include file="$(find dracomancer)/launch/shape.launch">
+      <arg name="robot_ns" value="$(arg robot_ns)"/>
+      <arg name="target_ns" value="$(arg target_ns)"/>
+      <arg name="mapping_mode" value="$(arg mapping_mode)"/>
+      <arg name="shape_config" value="$(arg shape_config)"/>
+      <arg name="enabled" value="$(arg enabled)"/>
+      <arg name="use_contact_wrench" value="$(arg use_contact_wrench)"/>
+      <arg name="hardware" value="$(eval arg('selected') == 'hardware')"/>
+    </include>
+
     <include file="$(find dracomancer)/launch/include/feedback.launch" if="$(arg enable_haptics)">
       <arg name="robot_ns" value="$(arg robot_ns)"/>
       <arg name="target_ns" value="$(arg target_ns)"/>
@@ -122,9 +110,7 @@
 
     <include file="$(find dracomancer)/launch/pose.launch">
       <arg name="device_ns" value="$(arg robot_ns)"/>
-      <arg name="js_scaled_topic" value="$(arg joystick_ns)/joystick/scaled/right"/>
-      <arg name="left_js_scaled_topic" value="$(arg joystick_ns)/joystick/scaled/left"/>
-      <arg name="imu_topic" value="$(arg imu_topic)"/>
+      <arg name="input_ns" value="$(arg spinal_ns)" if="$(eval arg('selected') == 'hardware')"/>
       <arg name="robot_ns" value="$(arg target_ns)"/>
       <arg name="anchor_mode" value="$(arg anchor_mode)"/>
       <arg name="shape_config" value="$(arg shape_config)"/>

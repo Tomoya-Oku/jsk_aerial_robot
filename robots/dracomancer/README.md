@@ -16,7 +16,7 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 | `urdf/` | CAD由来のURDFと標準・アセンブリ共通のXacro。全関節角ゼロで両腕を伸ばして真下に下ろし、手首（ID 6・16）は90°曲げて水平にし、手先（ID 7・17）を地面と平行にする |
 | `meshes/` | CAD基部・左右共用の腕部品・左右別の手首部品のSTL |
 | `config/model/` | 関節定義、CAD情報、関節対応表 |
-| `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）とジョイスティック校正値 |
+| `config/device/` | 実機設定（`hardware.yaml`、サーボIDを含む）、Spinal通信・校正ファイルの指定（`bridge.yaml`）、ジョイスティック校正値 |
 | `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON依存の可行性・安全閾値（`safety.yaml`） |
 | `config/simulation/` | Gazeboのコントローラと接触壁の設定 |
 | `config/visualization/` | RViz・PlotJugglerの表示設定 |
@@ -90,6 +90,39 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
 - 作図スクリプトの既定出力先は`figures/yyyyMMdd_HHmmss_名前_commitID/`。保存する成果物はフォルダごとに`.gitignore`の除外対象から外す。
 
+#### Launch 引数
+
+設定ファイルのパスは Dracomancer パッケージからの相対表記です。実際の既定値にはパッケージの絶対パスが展開されます。
+
+| Launch | 用途 | 引数と既定値 |
+| --- | --- | --- |
+| `bringup.launch` | 構成と名前空間 | `backend=viewer`（`viewer` / `gazebo` / `hardware` / `preview`）、`robot_ns=dracomancer`、`target_ns=dragon` |
+| `bringup.launch` | 表示と記録 | `rviz` は `viewer` と `gazebo` で有効、`centerline` は `rviz` に従う。`panel=true`（`preview` では起動しない）、`gui=true`（Gazebo）、`record_bag=true`、`mount_height=1.0`（m）、`assembly=false`（`viewer` の CAD 外観） |
+| `bringup.launch` | Spinal と実測 | `config=config/device/hardware.yaml`、`dual_spinal=true`、`spinal_ns=/dracomancer`（単腕 `preview` では `/`）、`connect_fc=true`、`fc_serial_port=/dev/ttyUSB0`、`bridge_config=config/device/bridge.yaml`、`arm` は両腕構成で `both`・単腕構成で `right`（`left` も可）、`publish_measured=true`（`preview`） |
+| `bringup.launch` | 統合制御 | `start_control` は `enabled`・`enable_haptics`・`enable_position_control` のいずれかが真なら有効（`preview` は常に読み取り専用）。`enabled=false`、`view_mode=false`、`shape_config=config/control/shape.yaml`、`mapping_mode=dual_shape`、`enable_haptics=false`、`enable_position_control=true`、`anchor_mode` は両腕写像で `mid`、それ以外で `none`（`tail` も可）、`use_contact_wrench=false` |
+| `bridge.launch` | Spinal 接続 | `spinal_ns=/dracomancer`、`dual_spinal=true`、`serial_port=/dev/ttyUSB0`、`bridge_config=config/device/bridge.yaml`（通信速度・左右の校正 YAML） |
+| `view.launch` | 別 PC での表示 | `robot_ns=dracomancer`、`centerline=true` |
+| `pose.launch` | 操作入力と名前空間 | `device_ns=dracomancer`（Dracomancer）、`robot_ns=dragon`（DRAGON）、`input_ns=/<device_ns>`（ジョイスティックと IMU）、`calibrate_joysticks=false`（生入力から校正済み入力を配信） |
+| `pose.launch` | 位置・姿勢操作 | `view_mode=false`、`enable_position_control=true`（位置・姿勢の両方）、`anchor_mode=none`、`shape_config=config/control/shape.yaml` |
+| `shape.launch` | 対象と写像 | `robot_ns=dracomancer`、`target_ns=dragon`、`shape_config=config/control/shape.yaml`、`mapping_mode=dual_shape`（`shape` / `joint` / `dual_joint` も可）、`hardware=true`（実機入力。関節対応モードに校正を要求） |
+| `shape.launch` | 指令と安全監視 | `enabled=false`、`publish_joints_only_when_hovering=true`、`use_contact_wrench=false`、`enable_feasibility_gate=true`、`enable_volume_radius_monitor=true`（フィルタと監視を起動） |
+| `shape_demo.launch` | 地上デモ | `gui=true`、`rviz=true`、`assembly=false`、`motion=false`（手動。`true` / `sine` は正弦波、`natural` は固定シードの軌道）、`geometry_only=false`、`mapping_mode=dual_shape`、`shape_config=config/control/shape.yaml` |
+| `haptics.launch` | 実験構成と表示 | `simulation=false`、`headless=false`（有効にすると GUI を停止）、`config` は実機で `config/device/hardware.yaml`、シミュレーションで `config/simulation/contact.yaml` |
+| `haptics.launch` | Spinal 接続 | `connect_fc=false`、`fc_serial_port=/dev/ttyUSB0`、`spinal_ns=/dracomancer`、`dual_spinal=true`、`bridge_config=config/device/bridge.yaml` |
+| `haptics.launch` | 写像と力覚 | `enabled=false`、`view_mode=false`、`shape_config=config/control/shape.yaml`、`mapping_mode=dual_shape`、`enable_haptics` は実機で有効、`enable_position_control` と `use_contact_wrench` はシミュレーションで有効 |
+| `include/feedback.launch` | 内部の力覚ノード | 親から `robot_ns`、`target_ns`、`mapping_mode`、`anchor_mode`、`shape_config`、`hardware` を必ず渡す |
+
+| 削減した用途 | 現在の指定方法 |
+| --- | --- |
+| ブリッジの `serial_baud` / `fc_serial_baud`、左右の `*_joystick_calibration` | `bridge_config` に YAML を渡す。キーは `rosserial_server/baud` と `joystick/decoder_{right,left}/yaml_path` |
+| `pose.launch` の `js_scaled_topic`、`left_js_scaled_topic`、`js_raw_topic`、`left_js_raw_topic`、`imu_topic` と左右の校正 YAML | 標準トピックは `input_ns` から決まる。別名は ROS の remap を使う。生入力に独自の校正 YAML を使う場合は `joystick` ノードを個別に起動する |
+| `bringup.launch` の `bag_dir`、`bag_name` | 保存先や名前の指定には `record_bag:=false` と `rosrun dracomancer record.sh <保存先> <名前>` を使う |
+| `bringup.launch` の `enable_feasibility_gate`、`enable_volume_radius_monitor`、`publish_joints_only_when_hovering` と `enable_joint_angle_control` | 個別に制御する場合は `start_control:=false` で立ち上げ、必要な `shape.launch` や `pose.launch` を起動する。`shape.launch` は形状制御を起動し、最初の指令は `enabled` で切り替える |
+| `enable_fc_min_lowpass` と `enable_shape_safety` | 標準起動ではフィルタと監視を `enable_volume_radius_monitor` でまとめて切り替える。監視ノード単体には `enable_shape_safety` 私有パラメータを指定できる |
+| `haptics.launch` の `rviz` と `panel` | `headless` で GUI をまとめて切り替える |
+| デモの `motion_pattern`、`motion_seed`、`panel`、`display_gap` とシミュレーションの `torso_point` | `motion` で軌道を選ぶ。シードを指定する場合は `motion:=false rviz:=false` で起動し、`rosrun dracomancer scenario.py motion _pattern:=natural _seed:=<整数>` を使う。パネルは RViz 有効かつ手動のときに起動し、表示間隔は 2 m。独自の胴体基準点は `shape_config` の `shape.torso_point` に記載する |
+| `view.launch` の `backend` | 表示元は `robot_ns` で指定する |
+
 ## English
 
 ### Overview
@@ -106,7 +139,7 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 | `urdf/` | CAD-based URDF and shared Xacro. At zero joint angles, both arms extend straight down in the upright mount, with the wrists (IDs 6 and 16) bent 90 degrees to horizontal and the hands (IDs 7 and 17) parallel to the ground |
 | `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
 | `config/model/` | Joint definitions, CAD data, and joint mapping table |
-| `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs) and joystick calibration |
+| `config/device/` | Hardware configuration (`hardware.yaml`, including servo IDs), Spinal link and calibration file settings (`bridge.yaml`), and joystick calibration |
 | `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |
 | `config/simulation/` | Gazebo controllers and contact wall settings |
 | `config/visualization/` | RViz and PlotJuggler layouts |
@@ -179,3 +212,27 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false`, which disables servo actuation. A joint with only `zero_tick` is never actuated, but its measured angle is published on `joint_states` and `measured_joint_states` regardless of `calibrated`. Actuation requires `calibrated: true` and complete calibration and current and torque limits for every configured actuator.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).
 - Plotting scripts write to `figures/yyyyMMdd_HHmmss_name_commitID/` by default. To keep results in Git, exclude each folder from `.gitignore`.
+
+#### Launch arguments
+
+Configuration paths below are relative to the Dracomancer package. The launch defaults resolve them to absolute package paths.
+
+| Launch | Use | Arguments and defaults |
+| --- | --- | --- |
+| `bringup.launch` | Setup and namespaces | `backend=viewer` (`viewer` / `gazebo` / `hardware` / `preview`), `robot_ns=dracomancer`, `target_ns=dragon` |
+| `bringup.launch` | Display and recording | `rviz` defaults on for `viewer` and `gazebo`. `centerline` follows `rviz`. `panel=true` (skipped in `preview`), `gui=true` (Gazebo), `record_bag=true`, `mount_height=1.0` m, `assembly=false` (CAD appearance in `viewer`) |
+| `bringup.launch` | Spinal and measurements | `config=config/device/hardware.yaml`, `dual_spinal=true`, `spinal_ns=/dracomancer` (`/` for single-arm preview), `connect_fc=true`, `fc_serial_port=/dev/ttyUSB0`, `bridge_config=config/device/bridge.yaml`, `arm` defaults to `both` for dual-arm and `right` for single-arm preview (`left` is also supported), `publish_measured=true` for preview |
+| `bringup.launch` | Integrated control | `start_control` follows whether any of `enabled`, `enable_haptics`, and `enable_position_control` is true (`preview` always runs read-only). `enabled=false`, `view_mode=false`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape`, `enable_haptics=false`, `enable_position_control=true`, `anchor_mode` defaults to `mid` for dual mapping and `none` otherwise (`tail` is also supported), `use_contact_wrench=false` |
+| `bridge.launch` | Spinal link | `spinal_ns=/dracomancer`, `dual_spinal=true`, `serial_port=/dev/ttyUSB0`, `bridge_config=config/device/bridge.yaml` (baud and calibration paths) |
+| `view.launch` | Remote display | `robot_ns=dracomancer`, `centerline=true` |
+| `pose.launch` | Input and namespaces | `device_ns=dracomancer`, `robot_ns=dragon`, `input_ns=/<device_ns>` (joysticks and IMU), `calibrate_joysticks=false` (publish calibrated input from raw input) |
+| `pose.launch` | Position and attitude control | `view_mode=false`, `enable_position_control=true` (both position and attitude), `anchor_mode=none`, `shape_config=config/control/shape.yaml` |
+| `shape.launch` | Target and mapping | `robot_ns=dracomancer`, `target_ns=dragon`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape` (`shape` / `joint` / `dual_joint` are also supported), `hardware=true` (hardware input, requires calibration for joint mapping) |
+| `shape.launch` | Commands and safety monitor | `enabled=false`, `publish_joints_only_when_hovering=true`, `use_contact_wrench=false`, `enable_feasibility_gate=true`, `enable_volume_radius_monitor=true` (filter and monitor) |
+| `shape_demo.launch` | Ground demo | `gui=true`, `rviz=true`, `assembly=false`, `motion=false` (manual. `true` / `sine` select a sine wave, `natural` selects a seeded trajectory), `geometry_only=false`, `mapping_mode=dual_shape`, `shape_config=config/control/shape.yaml` |
+| `haptics.launch` | Experiment and display | `simulation=false`, `headless=false` (set true to turn off GUIs), `config` defaults to `config/device/hardware.yaml` for hardware and `config/simulation/contact.yaml` for simulation |
+| `haptics.launch` | Spinal link | `connect_fc=false`, `fc_serial_port=/dev/ttyUSB0`, `spinal_ns=/dracomancer`, `dual_spinal=true`, `bridge_config=config/device/bridge.yaml` |
+| `haptics.launch` | Mapping and feedback | `enabled=false`, `view_mode=false`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape`, `enable_haptics` defaults on for hardware, `enable_position_control` and `use_contact_wrench` default on for simulation |
+| `include/feedback.launch` | Internal feedback node | The parent supplies `robot_ns`, `target_ns`, `mapping_mode`, `anchor_mode`, `shape_config`, and `hardware` |
+
+For custom baud and calibration paths, set `bridge_config` to a YAML with `rosserial_server/baud` and `joystick/decoder_{right,left}/yaml_path`. Set `input_ns` for standard pose inputs in another namespace and use ROS remaps for individual topic names. To start the shape or pose controllers independently, use `bringup.launch start_control:=false` and start the corresponding launch. Use `enable_volume_radius_monitor` to switch the margin filter and monitor together. For a custom torso point, set `shape.torso_point` in `shape_config`.

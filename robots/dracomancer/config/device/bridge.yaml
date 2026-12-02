@@ -1,0 +1,8 @@
+# Serial link and joystick calibration on the computer connected to Spinal.
+rosserial_server:
+  baud: 921600
+joystick:
+  decoder_right:
+    yaml_path: "$(find dracomancer)/config/device/joystick_calibration.yaml"
+  decoder_left:
+    yaml_path: "$(env HOME)/.ros/dracomancer-joystick-left.yaml"
