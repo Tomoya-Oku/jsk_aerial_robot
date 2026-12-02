@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integrate left joystick input into a DRAGON CoG attitude target."""
+"""Integrate left-stick tilt and both stick buttons into a DRAGON CoG target."""
 
 import time
 from threading import Lock
@@ -50,7 +50,9 @@ class ControlAttitude:
         self.low, self.high = limits.T
         self.hovering = False
         self.ready_at = None
-        self.joy = self.odom = self.view_frame = None
+        self.odom = self.view_frame = None
+        self.left_input = None, None
+        self.right_press = None
         self.last_step = self.target = None
         self.state_lock = Lock()
 
@@ -58,7 +60,9 @@ class ControlAttitude:
         rospy.Subscriber(robot + '/flight_state', UInt8, self.flight_state, queue_size=1)
         rospy.Subscriber(robot + '/uav/cog/odom', Odometry, self.cog_odom, queue_size=1)
         joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
+        right_joy_topic = rospy.get_param('~right_joy_topic', device + '/joystick/scaled/right')
         rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
+        rospy.Subscriber(right_joy_topic, Joy, self.right_joystick, queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
         if self.view_mode:
             rospy.Subscriber(device + '/view_frame', QuaternionStamped, self.view_axes, queue_size=1)
@@ -78,13 +82,22 @@ class ControlAttitude:
                 self.ready_at = None
 
     def joystick(self, msg):
+        received = time.monotonic()
+        pressed = received if msg.buttons and msg.buttons[0] == 1 else None
         try:
             axes = np.clip(vector(msg.axes, 2), -1., 1.)
         except ValueError:
-            self.joy = None
-            return
-        axes[np.abs(axes) < self.deadzone] = 0.
-        self.joy = axes, time.monotonic()
+            joy = None
+        else:
+            axes[np.abs(axes) < self.deadzone] = 0.
+            joy = axes, received
+        self.left_input = joy, pressed
+
+    def right_joystick(self, msg):
+        self.right_press = time.monotonic() if msg.buttons and msg.buttons[0] == 1 else None
+
+    def pressed(self, sample, received):
+        return int(sample is not None and 0. <= received - sample <= self.joy_timeout)
 
     def cog_odom(self, msg):
         self.odom = msg, time.monotonic()
@@ -105,6 +118,20 @@ class ControlAttitude:
     def orientation(q):
         return quaternion_matrix([q.x, q.y, q.z, q.w])
 
+    def tilt_rate(self, joy, view_frame, now, received):
+        if joy is None or not 0. <= received - joy[1] <= self.joy_timeout:
+            return np.zeros(3)
+        x, y = self.scale * joy[0]
+        if not (x or y):
+            return np.zeros(3)
+        if self.gripper_tf is not None:
+            return self.gripper_tf.orientation(now) @ self.rotation_axes @ [x, y]
+        if not self.view_mode:
+            return np.array([-y, x, 0.])
+        if self.fresh(view_frame, now, received, self.joy_timeout):
+            return self.orientation(view_frame[0].quaternion) @ [-y, x, 0.]
+        return np.zeros(3)
+
     def command(self, now, received):
         if not self.enabled or not self.hovering:
             self.ready_at = self.last_step = self.target = None
@@ -115,27 +142,30 @@ class ControlAttitude:
         if received < self.ready_at:
             return None
 
-        odom, joy, view_frame = self.odom, self.joy, self.view_frame
-        if (not self.fresh(odom, now, received, .25) or joy is None
-                or received - joy[1] > self.joy_timeout
-                or (self.view_mode and not self.fresh(view_frame, now, received, self.joy_timeout))):
+        odom, view_frame = self.odom, self.view_frame
+        joy, left_press = self.left_input
+        if not self.fresh(odom, now, received, .25):
             self.last_step = None
             return None
 
         dt = 0. if self.last_step is None else max(0., min((now - self.last_step).to_sec(), 1. / self.rate_hz))
         self.last_step = now
-        x, y = self.scale * joy[0]
-        if not dt or (x == 0. and y == 0.):
+        if not dt:
             return None
-        if self.gripper_tf is not None:
-            # Convert the calibrated gripper axes to world before integrating the attitude.
-            omega = self.gripper_tf.orientation(now) @ self.rotation_axes @ [x, y]
-        else:
-            # Apply the tilt about axes perpendicular to stick motion in the selected plane.
-            omega = np.array([-y, x, 0.])
-            if self.view_mode:
-                omega = self.orientation(view_frame[0].quaternion) @ omega
-        angle = min(np.linalg.norm(omega), self.maximum) * dt
+        # Presses rotate about world Z. Opposite simultaneous inputs cancel.
+        yaw = self.maximum * (self.pressed(left_press, received)
+                              - self.pressed(self.right_press, received))
+        try:
+            omega = self.tilt_rate(joy, view_frame, now, received)
+        except ValueError as error:
+            # An unavailable gripper TF only prevents the tilt input.
+            rospy.logwarn_throttle(3., 'attitude tilt held: %s', error)
+            omega = np.zeros(3)
+        omega[2] += yaw
+        speed = np.linalg.norm(omega)
+        if speed < 1e-12:
+            return None
+        angle = min(speed, self.maximum) * dt
         if self.target is None:
             self.target = self.orientation(odom[0].pose.pose.orientation)
         previous = matrix_rpy(self.target)

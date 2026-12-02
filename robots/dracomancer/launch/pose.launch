@@ -44,6 +44,7 @@
     <rosparam command="load" file="$(arg shape_config)" />
     <param name="device_ns" value="/$(arg device_ns)" />
     <param name="joy_topic" value="$(arg input_prefix)/joystick/scaled/left"/>
+    <param name="right_joy_topic" value="$(arg input_prefix)/joystick/scaled/right"/>
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
     <param name="view_mode" type="bool" value="$(arg view_mode)" />
