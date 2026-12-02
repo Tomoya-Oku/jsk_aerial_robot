@@ -161,15 +161,22 @@ class ControlAttitude:
             # An unavailable gripper TF only prevents the tilt input.
             rospy.logwarn_throttle(3., 'attitude tilt held: %s', error)
             omega = np.zeros(3)
-        omega[2] += yaw
-        speed = np.linalg.norm(omega)
+        # A tilted gripper can introduce a vertical component of the tilt direction.
+        omega[2] = 0.
+        tilt_speed = np.linalg.norm(omega)
+        speed = np.hypot(tilt_speed, yaw)
         if speed < 1e-12:
             return None
-        angle = min(speed, self.maximum) * dt
+        step = min(1., self.maximum / speed) * dt
         if self.target is None:
             self.target = self.orientation(odom[0].pose.pose.orientation)
         previous = matrix_rpy(self.target)
-        angles = matrix_rpy(rotation(omega, angle) @ self.target)
+        angles = previous.copy()
+        if tilt_speed >= 1e-12:
+            angles[:2] = matrix_rpy(rotation(omega, tilt_speed * step) @ self.target)[:2]
+        # Only the buttons change heading, independently of the tilt decomposition.
+        if yaw:
+            angles[2] = (previous[2] + yaw * step + np.pi) % (2. * np.pi) - np.pi
         # A measured attitude outside the limits may move toward them without a jump.
         angles = np.clip(angles, np.minimum(self.low, previous), np.maximum(self.high, previous))
         self.target = rpy_matrix(angles)

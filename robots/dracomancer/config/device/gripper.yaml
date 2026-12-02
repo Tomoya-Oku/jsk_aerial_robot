@@ -1,15 +1,16 @@
 # Command directions for positive calibrated stick axes, in the right gripper frame.
-# Rightward is negative axis 0. Forward is positive axis 1.
-# At the CAD all-zero pose, positive axis 0 is world +X and positive axis 1 is -Z.
+# At the CAD all-zero pose, right deflection (negative axis 0) commands world +X.
+# Forward deflection (positive axis 1) commands world -Z.
 frame: right_link7_wrist_lower
 axes:
-  - [0.0, 0.999140188920797, 0.041459412481533]
+  - [0.0, -0.999140188920797, -0.041459412481533]
   - [-1.0, 0.0, 0.0]
 
 left:
   frame: left_link7_wrist_lower
   # Rotation axes for positive calibrated inputs, in the left gripper frame.
-  # At the CAD all-zero pose, negative axis 0 commands -Z and positive axis 1 commands -Y.
+  # At the CAD all-zero pose, right (negative axis 0) pitches about world +Y.
+  # Forward (positive axis 1) rolls about world -X.
   rotation_axes:
-    - [-1.0, 0.0, 0.0]
     - [0.0, 0.012519016089256, -0.999921634047467]
+    - [0.0, 0.999921634047467, 0.012519016089256]
