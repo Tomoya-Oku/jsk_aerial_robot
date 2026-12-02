@@ -346,10 +346,18 @@ class ControlJoints:
         if self.shape_mapper is not None:
             return True
         try:
+            human_param = rospy.get_param("~human_description", "/dracomancer/robot_description")
+            dragon_param = "/" + self.robot_name + "/robot_description"
+            try:
+                human_xml = rospy.get_param(human_param)
+                dragon_xml = rospy.get_param(dragon_param)
+            except KeyError as error:
+                # Either robot can publish its model after the shape node starts.
+                self.shape_result = dict(ok=False, status="waiting for " + str(error.args[0]))
+                return False
             config = rospy.get_param("~shape")
-            human = UrdfModel(rospy.get_param(rospy.get_param(
-                "~human_description", "/dracomancer/robot_description")))
-            dragon = UrdfModel(rospy.get_param("/" + self.robot_name + "/robot_description"))
+            human = UrdfModel(human_xml)
+            dragon = UrdfModel(dragon_xml)
             if self.joint_names != DRAGON_JOINTS:
                 raise ValueError("shape mode requires URDF DRAGON joint order")
             chain = DragonChain(dragon, config["dragon_tail"])
@@ -367,6 +375,7 @@ class ControlJoints:
                 self.shape_mapper = None
                 raise ValueError("shape update_rate must be positive")
             self.joint_velocity_limits = np.minimum(self.joint_velocity_limits, chain.velocity)
+            self.shape_result = dict(ok=False, status="waiting")
             return True
         except (KeyError, ValueError, TypeError, ET.ParseError, AttributeError) as error:
             self.shape_result = dict(ok=False, status="configuration: " + str(error))

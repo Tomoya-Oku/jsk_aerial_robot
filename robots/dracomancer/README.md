@@ -84,6 +84,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 - `bringup.launch`の`backend:=preview`・`hardware`は既定でRVizと中心線を起動しない（同じPCで表示する場合は`rviz:=true`）。`view.launch`は別PCで起動中のbringupをRVizと中心線だけで表示する。bringupはどのbackendでも名前空間`/dracomancer`を使うため、bringupは1つだけ起動する。
 - 形状写像（`mapping_mode`）の既定は両腕の形状ベース`dual_shape`（右腕のみは`shape`、関節対応は`joint`・`dual_joint`）。DRAGONへの指令は`/dracomancer/enabled`（`std_msgs/Bool`、起動時の既定は`enabled:=false`）で有効化し、`/dracomancer/shape/diagnostics`の`enabled`で状態を確認する。
 - 実機 Dracomancer と Gazebo の DRAGON を併用する場合、Dracomancer の起動が先でも形状制御に実測角を渡せる。`/dracomancer/shape/diagnostics` の `input_clock` は実測のタイムスタンプを `ros`（制御と同じ時計）または `wall`（実時刻）で確認したことを示す。
+- モデルの起動待ちは `/dracomancer/shape/diagnostics` の `status` に表示される。力・トルク余裕の監視は、受信できていた余裕値が途絶えたときに一度 `missing_inradius` を警告する。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
 - 既定の[実機設定](config/device/hardware.yaml)は `calibrated: false` で、サーボ駆動を無効にしている。`zero_tick` だけを書いた軸は駆動せず、計測角を `joint_states`・`measured_joint_states` に配信する（`calibrated` の値によらない）。実機駆動には、`calibrated: true` にして使用する軸の校正値と電流・トルク上限を一式設定する。
 - `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
@@ -173,6 +174,7 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 - With `backend:=preview` or `hardware`, `bringup.launch` does not start RViz or the centerline by default (add `rviz:=true` to show them on the same PC). `view.launch` shows a bringup running on another machine with only RViz and the centerline. Every bringup backend uses the `/dracomancer` namespace, so run only one bringup.
 - The default shape mapping (`mapping_mode`) is the dual-arm shape mapping `dual_shape` (`shape` for the right arm only; `joint` and `dual_joint` for joint mapping). Enable DRAGON commands with `/dracomancer/enabled` (`std_msgs/Bool`; the startup default is `enabled:=false`), and check the state in the `enabled` field of `/dracomancer/shape/diagnostics`.
 - When a physical Dracomancer controls a DRAGON in Gazebo, the shape controller can use the measured angles even if Dracomancer starts first. The `input_clock` field on `/dracomancer/shape/diagnostics` shows which clock was used to validate the measurement timestamp: `ros` for the controller's clock or `wall` for system time.
+- The `status` field on `/dracomancer/shape/diagnostics` shows which robot model the controller is waiting for at startup. The force and torque margin monitor warns with `missing_inradius` once each time an available pair of margins is lost.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false`, which disables servo actuation. A joint with only `zero_tick` is never actuated, but its measured angle is published on `joint_states` and `measured_joint_states` regardless of `calibrated`. Actuation requires `calibrated: true` and complete calibration and current and torque limits for every configured actuator.
 - `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).

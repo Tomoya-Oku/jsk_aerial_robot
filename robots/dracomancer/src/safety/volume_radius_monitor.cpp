@@ -138,12 +138,14 @@ private:
   void update(const ros::TimerEvent&)
   {
     const auto now = ros::Time::now();
+    const bool missing_inradius = enabled_ && (!force_.value || !torque_.value ||
+                                               (now - last_input_).toSec() > timeout_);
     Scalar scale;
     scale.data = 1.;
     const char* state = "disabled";
     if (enabled_)
     {
-      if (!force_.value || !torque_.value || (now - last_input_).toSec() > timeout_)
+      if (missing_inradius)
       {
         state = "missing_inradius";
         scale.data = std::clamp(missing_scale_, 0., 1.);
@@ -162,10 +164,13 @@ private:
     scale_pub_.publish(scale);
     force_.publish();
     torque_.publish();
-    if (log_period_ > 0. && (now - last_log_).toSec() < log_period_)
+    // Waiting for the first pair is normal. Warn once when an available pair is lost.
+    const bool lost_inradius = missing_inradius && had_inradius_;
+    had_inradius_ = enabled_ && !missing_inradius;
+    if (!lost_inradius && (missing_inradius || (log_period_ > 0. && (now - last_log_).toSec() < log_period_)))
       return;
     last_log_ = now;
-    ROS_LOG((std::string(state) == "danger" || std::string(state) == "missing_inradius") ?
+    ROS_LOG((std::string(state) == "danger" || lost_inradius) ?
             ros::console::levels::Warn : ros::console::levels::Info, ROSCONSOLE_DEFAULT_NAME,
             "shape_safety state=%s force_volume_radius=%.4f torque_volume_radius=%.4f safety_scale=%.3f "
             "thresholds force(hard/min)=%.4f/%.4f torque(hard/min)=%.4f/%.4f",
@@ -175,6 +180,7 @@ private:
 
   double timeout_;
   bool enabled_;
+  bool had_inradius_{false};
   double missing_scale_, min_scale_, log_period_;
   Margin force_, torque_;
   ros::Time last_input_, last_log_;
