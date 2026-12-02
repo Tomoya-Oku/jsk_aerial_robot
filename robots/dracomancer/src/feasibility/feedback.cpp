@@ -10,8 +10,8 @@ bool ShapeFeasibilityServer::latestGimbalState(
   std::vector<double>& rolls)
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  if (!have_gimbal_feedback_ ||
-      (ros::Time::now() - latest_gimbal_stamp_).toSec() > feedback_timeout_)
+  const double age = (ros::Time::now() - latest_gimbal_stamp_).toSec();
+  if (!have_gimbal_feedback_ || age < 0. || age > feedback_timeout_)
     {
       return false;
     }
@@ -43,15 +43,16 @@ bool ShapeFeasibilityServer::latestGimbalState(
 std::pair<bool, Eigen::Matrix3d> ShapeFeasibilityServer::latestBaselinkRotation()
 {
   std::lock_guard<std::mutex> lock(feedback_mutex_);
-  if (have_baselink_rpy_feedback_ &&
-      (ros::Time::now() - latest_baselink_rpy_stamp_).toSec() <= feedback_timeout_)
+  const auto now = ros::Time::now();
+  const double rpy_age = (now - latest_baselink_rpy_stamp_).toSec();
+  if (have_baselink_rpy_feedback_ && rpy_age >= 0. && rpy_age <= feedback_timeout_)
     {
       return std::make_pair(true, rpyToMatrix(latest_baselink_rpy_[0],
                                               latest_baselink_rpy_[1],
                                               latest_baselink_rpy_[2]));
     }
-  if (have_baselink_odom_feedback_ &&
-      (ros::Time::now() - latest_baselink_odom_stamp_).toSec() <= feedback_timeout_)
+  const double odom_age = (now - latest_baselink_odom_stamp_).toSec();
+  if (have_baselink_odom_feedback_ && odom_age >= 0. && odom_age <= feedback_timeout_)
     {
       return std::make_pair(true, latest_baselink_rot_);
     }

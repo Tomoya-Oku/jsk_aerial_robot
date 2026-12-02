@@ -15,12 +15,33 @@
  */
 
 #include "server.h"
+#include <rosgraph_msgs/Clock.h>
 
 int main(int argc, char** argv)
 {
   ros::init(argc, argv, "shape_feasibility_node");
   ros::NodeHandle nh;
   ros::NodeHandle nhp("~");
+  ros::Subscriber clock;
+  // roscpp subscribes to /clock at startup only. A later Gazebo launch can
+  // supply the clock needed to check the DRAGON feedback timestamps.
+  if (ros::Time::isSystemTime())
+    clock = nh.subscribe<rosgraph_msgs::Clock>("/clock", 1, [&nh](const rosgraph_msgs::Clock::ConstPtr& msg)
+    {
+      bool use_sim_time = false;
+      if (!ros::Time::isSystemTime() || (nh.getParamCached("/use_sim_time", use_sim_time) && use_sim_time))
+        ros::Time::setNow(msg->clock);
+    });
+
+  // The model plugin reads its URDF during construction.
+  while (ros::ok() && !nh.hasParam("robot_description"))
+  {
+    ROS_INFO_THROTTLE(5., "Waiting for %s", nh.resolveName("robot_description").c_str());
+    ros::spinOnce();
+    ros::WallDuration(0.1).sleep();
+  }
+  if (!ros::ok())
+    return 0;
   try
     {
       dracomancer::ShapeFeasibilityServer server(nh, nhp);

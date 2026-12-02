@@ -207,10 +207,12 @@ class Feedback:
     def torque(self):
         data = self.data
         now = rospy.Time.now().to_sec()
-        if (not data or not data.get('active') or not data.get('ok')
+        input_clock = data.get('input_clock', 'ros') if data else 'ros'
+        input_now = time.time() if input_clock == 'wall' else now
+        if (not data or not data.get('active') or not data.get('ok') or input_clock not in ('ros', 'wall')
                 or time.monotonic()-self.received>.25
                 or not 0 <= now-data['stamp'] <= .25
-                or not 0 <= now-data['input_stamp'] <= .5):
+                or not 0 <= input_now-data['input_stamp'] <= .5):
             raise ValueError('haptic nominal packet unavailable')
         human = data['human']
         q = np.asarray(data['q_ref'])
@@ -218,10 +220,11 @@ class Feedback:
         velocity = np.zeros(len(self.names))
         current = self.mapper.human.values(human) if isinstance(self.mapper,JointMapper) else np.array([human[n] for n in self.names])
         if self.input_previous is not None:
-            stamp, previous = self.input_previous
+            clock, stamp, previous = self.input_previous
             dt = data['input_stamp']-stamp
-            if dt>0: velocity = (current-previous)/dt
-        self.input_previous = (data['input_stamp'],current)
+            if clock == input_clock and dt > 0:
+                velocity = (current-previous)/dt
+        self.input_previous = (input_clock, data['input_stamp'], current)
         positions = dict(data['robot'],**dict(zip(DRAGON_JOINTS,q)))
         for i,angle in enumerate(data.get('evaluation_gimbals',[])):
             positions[f'gimbal{i//2+1}_{"roll" if i%2==0 else "pitch"}']=angle

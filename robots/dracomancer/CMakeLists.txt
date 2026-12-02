@@ -3,7 +3,7 @@ project(dracomancer)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(catkin REQUIRED COMPONENTS
-  roscpp roslib rospy std_msgs sensor_msgs visualization_msgs geometry_msgs nav_msgs spinal
+  roscpp roslib rospy rosgraph_msgs std_msgs sensor_msgs visualization_msgs geometry_msgs nav_msgs spinal
   std_srvs controller_manager_msgs aerial_robot_model aerial_robot_msgs
   dragon message_generation pluginlib
 )
@@ -29,7 +29,7 @@ endif()
 find_package(yaml-cpp REQUIRED)
 add_service_files(FILES ShapeFeasibility.srv)
 generate_messages(DEPENDENCIES std_msgs)
-catkin_package(CATKIN_DEPENDS roscpp roslib rospy std_msgs sensor_msgs visualization_msgs spinal
+catkin_package(CATKIN_DEPENDS roscpp roslib rospy rosgraph_msgs std_msgs sensor_msgs visualization_msgs spinal
   geometry_msgs nav_msgs std_srvs controller_manager_msgs aerial_robot_model
   aerial_robot_msgs dragon message_runtime pluginlib)
 include_directories(${catkin_INCLUDE_DIRS} ${EIGEN3_INCLUDE_DIRS} ${GAZEBO_INCLUDE_DIRS})
