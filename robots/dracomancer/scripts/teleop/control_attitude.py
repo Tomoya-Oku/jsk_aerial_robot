@@ -37,8 +37,15 @@ class ControlAttitude:
             left = cfg['gripper']['left']
             self.rotation_axes = joystick_axes(left['rotation_axes'])
             self.gripper_tf = GripperTF(left['frame'], rospy.get_param('~gripper_tf_timeout', .25))
-        self.scale = vector(cfg.get('angular_scale', [.3, .3]), 2)
-        self.maximum = float(cfg.get('max_angular_speed', self.scale.max()))
+        angular_speed = rospy.get_param('~angular_speed', '')
+        if angular_speed == '':
+            self.scale = vector(cfg.get('angular_scale', [.3, .3]), 2)
+            self.maximum = float(cfg.get('max_angular_speed', self.scale.max()))
+        else:
+            self.maximum = float(angular_speed)
+            if not np.isfinite(self.maximum) or self.maximum <= 0.:
+                raise ValueError('angular_speed must be positive and finite')
+            self.scale = np.full(2, self.maximum)
         limits = np.asarray(cfg.get('attitude_limits', [[-.5, .5], [-.5, .5], [-np.pi, np.pi]]),
                             dtype=float)
         if (limits.shape != (3, 2) or not np.all(np.isfinite(limits))

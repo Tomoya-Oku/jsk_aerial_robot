@@ -23,6 +23,8 @@
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enable_haptics" default="false"/>
   <arg name="enable_position_control" default="true"/>
+  <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds."/>
+  <arg name="angular_speed" default="" doc="Maximum joystick rotation speed in rad/s. Empty uses the configured speeds."/>
   <arg name="anchor_mode" default="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
 
   <arg name="assembly" default="false"/>
@@ -117,6 +119,8 @@
       <arg name="shape_config" value="$(arg shape_config)"/>
       <arg name="view_mode" value="$(arg view_mode)"/>
       <arg name="enable_position_control" value="$(arg enable_position_control)"/>
+      <arg name="linear_speed" value="$(arg linear_speed)"/>
+      <arg name="angular_speed" value="$(arg angular_speed)"/>
     </include>
   </group>
 </launch>

@@ -201,6 +201,13 @@ class ControlPose:
         self.axis_z = rospy.get_param("~axis_z", 2)
         self.xy_vel = rospy.get_param("~xy_vel", 0.3)
         self.z_vel = rospy.get_param("~z_vel", 0.2)
+        linear_speed = rospy.get_param('~linear_speed', '')
+        self.linear_speed = None
+        if linear_speed != '':
+            self.linear_speed = float(linear_speed)
+            if not math.isfinite(self.linear_speed) or self.linear_speed <= 0.:
+                raise ValueError('linear_speed must be positive and finite')
+            self.xy_vel = self.z_vel = self.linear_speed
         ## Deadzone for Joystick
         self.deadzone = rospy.get_param("~deadzone", 0.05)
         ## Buffer for latest joystick axes
@@ -237,6 +244,12 @@ class ControlPose:
         if self.navigation_mode not in ('gripper', 'view', 'legacy'):
             raise ValueError('navigation_mode must be gripper, view or legacy')
         self.navigation_config = rospy.get_param('~navigation', {})
+        if self.linear_speed is None:
+            self.linear_scale = self.navigation_config.get('linear_scale', [.3, .3])
+            self.max_linear_speed = self.navigation_config.get('max_linear_speed')
+        else:
+            self.linear_scale = [self.linear_speed, self.linear_speed]
+            self.max_linear_speed = self.linear_speed
         if self.navigation_mode == 'view':
             operator = self.navigation_config.get('operator_position', [])
             self.view = self.make_view(operator) if operator else None
@@ -250,8 +263,7 @@ class ControlPose:
                              self.operator_position, queue_size=1)
         elif self.navigation_mode == 'gripper':
             gripper = self.navigation_config['gripper']
-            self.gripper = GripperControl(gripper['axes'], self.navigation_config.get('linear_scale', [.3, .3]),
-                                          self.navigation_config.get('max_linear_speed'), self.z_vel)
+            self.gripper = GripperControl(gripper['axes'], self.linear_scale, self.max_linear_speed, self.z_vel)
             self.gripper_tf = GripperTF(gripper['frame'], rospy.get_param('~gripper_tf_timeout', .25))
 
         # Logger
@@ -325,8 +337,7 @@ class ControlPose:
         return 0 <= (rospy.Time.now() - self.last_imu_stamp).to_sec() <= self.imu_timeout
 
     def make_view(self, operator):
-        return ViewControl(operator, self.navigation_config.get('linear_scale', [.3, .3]),
-                           self.navigation_config.get('max_linear_speed'))
+        return ViewControl(operator, self.linear_scale, self.max_linear_speed)
 
     def operator_position(self, msg):
         if msg.header.frame_id.lstrip('/') != 'world' or msg.header.stamp == rospy.Time(0):
@@ -501,6 +512,11 @@ class ControlPose:
             body_vec = np.array([self.get_axis(axes, self.axis_x) * self.xy_vel,
                                  self.get_axis(axes, self.axis_y) * self.xy_vel,
                                  self.get_axis(axes, self.axis_z) * self.z_vel])
+            # Use the same total speed limit for diagonal commands in every mode.
+            if self.linear_speed is not None:
+                speed = np.linalg.norm(body_vec)
+                if speed > self.linear_speed:
+                    body_vec *= self.linear_speed / speed
             world_vec = self.limit_velocity_by_position(self.rotate_command(body_vec))
 
         self.flight_nav.target_vel_x = float(world_vec[0])
