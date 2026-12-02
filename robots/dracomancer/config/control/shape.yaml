@@ -9,7 +9,8 @@ shape:
     - {link: right_link6_wrist_upper, xyz: [0, 0, 0]}
     # CAD hand-link mass center: avoids discarding the last wrist rotation.
     - {link: right_link7_wrist_lower, xyz: [-0.0606174417, -0.0146671814, 0.0442306802]}
-  # Bimanual centerline order is left hand -> left shoulder -> right hand.
+  # Bimanual centerline order is right hand -> right shoulder -> left hand,
+  # mirrored across the sagittal plane (right arm: DRAGON +x, link3/link4 side).
   left_human_points:
     - {link: left_link1_shoulder, xyz: [0, 0, 0]}
     - {link: left_link4_lower_arm_upper, xyz: [0, 0, 0]}
@@ -38,6 +39,9 @@ shape:
   # Static calibration in the fixed mounting / link4-tail frames [rad].
   # Identity is a simulation starting point, not a measured axis alignment.
   human_alignment: [0, 0, 0]
+  # dual_shape only (overrides human_alignment there): the operator's left-to-right
+  # line meets DRAGON's FC +x axis and arms hanging down meet +y.
+  dual_human_alignment: [0, 0, -1.5707963267948966]
   dragon_alignment: [0, 0, 0]
   # v1.5 link4 tail, from dragon_common.xacro. Explicit model-dependent endpoint.
   dragon_tail: [0.474, 0, 0]

@@ -127,11 +127,12 @@ Points HumanShape::points(const VectorX& q) const
     points.insert(points.end(), arm_points.begin(), arm_points.end());
     return points;
   }
-  // eq:bimanual-centerline: left hand -> left shoulder, then right shoulder -> right hand.
+  // Bimanual centerline: first hand -> first shoulder, then second shoulder -> second hand
+  // (Python passes the right arm first: right hand -> shoulders -> left hand).
   auto points = arm(arms_[0], q);
   std::reverse(points.begin(), points.end());
-  const auto right = arm(arms_[1], q);
-  points.insert(points.end(), right.begin(), right.end());
+  const auto second = arm(arms_[1], q);
+  points.insert(points.end(), second.begin(), second.end());
   return points;
 }
 

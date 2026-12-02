@@ -72,7 +72,7 @@ Eigen::MatrixXd finiteJacobian(Function function, const VectorX& position, doubl
 }
 
 // Operator arm(s): torso + shoulder/elbow/wrist/hand (single) or
-// left hand -> shoulders -> right hand (bimanual).
+// first hand -> shoulders -> second hand (bimanual; Python passes right, left).
 class HumanShape
 {
 public:
@@ -82,7 +82,7 @@ public:
     Vector3 offset;
   };
 
-  // `arms` holds one node list (single) or two (left, right).
+  // `arms` holds one node list (single) or two (first arm is traversed hand -> shoulder).
   HumanShape(std::vector<std::vector<Node>> arms, const Vector3& torso, const VectorX& lower,
              const VectorX& upper, const Matrix3& alignment, int samples);
   Points points(const VectorX& q) const;

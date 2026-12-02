@@ -259,7 +259,10 @@ class ShapeMapper:
             raise ValueError("invalid shape weights")
         self.sqrt_w = np.sqrt(np.repeat(self.weights / self.weights.sum(), 3))
         self.rest = vector(config.get("rest", rest), 6)
-        self.human_alignment = rpy_matrix(config.get("human_alignment", [0, 0, 0]))
+        # Bimanual shapes read their own alignment so that one YAML serves both
+        # single- and dual-arm modes; configs without it keep human_alignment.
+        key = "dual_human_alignment" if self.centered and "dual_human_alignment" in config else "human_alignment"
+        self.human_alignment = rpy_matrix(config.get(key, [0, 0, 0]))
         self.dragon_alignment = rpy_matrix(config.get("dragon_alignment", [0, 0, 0]))
         self.lam, self.rho = float(config.get("continuity", 0.002)), float(config.get("rest_weight", 0.0002))
         self.iterations = int(config.get("max_iterations", 4))
@@ -300,7 +303,18 @@ class ShapeMapper:
 
 
 class BimanualHumanChain:
-    """eq:bimanual-centerline: left hand -> shoulders -> right hand."""
+    """Bimanual centerline: right hand -> shoulders -> left hand.
+
+    The right hand meets the link4 tail, i.e. DRAGON's +x (link3/link4) side
+    in FC axes. The centered points are mirrored across the sagittal plane
+    (base_link y) before the alignment rotation, so this equals the former
+    left-hand-first map (eq:bimanual-centerline) applied to the operator's
+    left-right mirrored posture: symmetric postures give the same DRAGON
+    shape, and each arm now drives the opposite DRAGON half.
+    """
+    # Sagittal mirror in base_link (y: operator's left).
+    MIRROR = np.diag([1., -1., 1.])
+
     def __init__(self, model, config):
         right_config = dict(config, torso_point=[0, 0, 0])
         left_config = dict(right_config, human_points=config['left_human_points'])
@@ -315,8 +329,9 @@ class BimanualHumanChain:
 
     def native_shape(self, alignment, samples):
         lower, upper = joint_bounds(self.model, self.names)
-        arms = [self.left.arm_nodes(self.names), self.right.arm_nodes(self.names)]
-        return _kernel.HumanShape(arms, np.zeros(3), lower, upper, alignment, samples)
+        # The kernel reverses the first arm: right hand -> right shoulder, then left shoulder -> left hand.
+        arms = [self.right.arm_nodes(self.names), self.left.arm_nodes(self.names)]
+        return _kernel.HumanShape(arms, np.zeros(3), lower, upper, np.asarray(alignment).dot(self.MIRROR), samples)
 
     def q(self, values):
         return vector([values[name] for name in self.names], len(self.names))
@@ -394,10 +409,13 @@ class JointMapper:
             left, right = q[:7], q[7:]
             dl, dr = left-self.human.neutral[:7], right-self.human.neutral[7:]
             candidate = self.rest.copy()
-            candidate[:2] += self.gains['right']['elbow_gain'] * self.elbow(dr[3], right[2])
-            candidate[4:] += self.gains['left']['elbow_gain'] * self.elbow(dl[3], left[2])
-            candidate[2:4] += (self.gains['right']['shoulder_gain'] * dr[[1, 0]]
-                               - self.gains['left']['shoulder_gain'] * dl[[1, 0]])
+            # Same sides as dual_shape: the right arm drives the link3/link4
+            # (+x) half and the left arm the link1/link2 half. This is the
+            # former map with the arms swapped, so symmetric postures agree.
+            candidate[:2] += self.gains['left']['elbow_gain'] * self.elbow(dl[3], left[2])
+            candidate[4:] += self.gains['right']['elbow_gain'] * self.elbow(dr[3], right[2])
+            candidate[2:4] += (self.gains['left']['shoulder_gain'] * dl[[1, 0]]
+                               - self.gains['right']['shoulder_gain'] * dr[[1, 0]])
         return np.clip(candidate, self.dragon.lower, self.dragon.upper)
 
     def human_shape(self, values):
