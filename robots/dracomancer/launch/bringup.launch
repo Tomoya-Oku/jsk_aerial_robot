@@ -17,7 +17,8 @@
   <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
   <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="view_mode" default="false" doc="Use the operator's viewpoint for translation and rotation."/>
+  <arg name="viewmode" default="default" doc="default: gripper-relative sticks; tps: camera-relative sticks with the Gazebo third-person camera."/>
+  <arg name="view" value="$(eval {'default': 'default', 'tps': 'tps'}[arg('viewmode')])"/>
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enable_haptics" default="false"/>
@@ -113,7 +114,7 @@
       <arg name="robot_ns" value="$(arg target_ns)"/>
       <arg name="anchor_mode" value="$(arg anchor_mode)"/>
       <arg name="shape_config" value="$(arg shape_config)"/>
-      <arg name="view_mode" value="$(arg view_mode)"/>
+      <arg name="viewmode" value="$(arg view)"/>
       <arg name="enable_position_control" value="$(arg enable_position_control)"/>
       <arg name="linear_speed" value="$(arg linear_speed)"/>
       <arg name="angular_speed" value="$(arg angular_speed)"/>

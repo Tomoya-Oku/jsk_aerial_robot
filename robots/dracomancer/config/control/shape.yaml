@@ -69,10 +69,6 @@ haptics:
   max_torque_rate: 0.5
 
 navigation:
-  # World-frame operator reference: must be measured/set before view input.
-  operator_position: []
-  require_imu: true
-  tilt_alignment: [0, 0, 0]
   linear_scale: [0.3, 0.3]
   angular_scale: [0.3, 0.3]
   max_linear_speed: 0.3
