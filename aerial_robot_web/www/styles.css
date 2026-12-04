@@ -295,7 +295,6 @@ input[type="range"]:disabled { cursor: default; }
 .drac-axes { display: grid; gap: 12px; }
 .drac-axis-row { display: grid; gap: 4px; }
 .drac-axis-head { display: flex; justify-content: space-between; align-items: center; }
-.drac-action-card { display: grid; gap: 10px; }
 .drac-joints { display: grid; gap: 10px; }
 .drac-joint-row { display: grid; gap: 4px; }
 .drac-joint-head { display: flex; justify-content: space-between; align-items: center; }
