@@ -11,7 +11,9 @@ find_package(catkin REQUIRED COMPONENTS
   gazebo_ros_control
   kdl_parser
   mujoco_ros_control
+  nav_msgs
   roscpp
+  sensor_msgs
   spinal
   tf
   )
@@ -60,12 +62,21 @@ target_link_libraries(aerial_robot_hw_sim spinal_interface ${catkin_LIBRARIES} $
 add_library(mujoco_aerial_robot_hw_sim src/mujoco/mujoco_aerial_robot_hw_sim.cpp )
 target_link_libraries(mujoco_aerial_robot_hw_sim ${catkin_LIBRARIES} mujoco_spinal_interface)
 
+# Third-person GUI camera; talks to gzclient over Gazebo transport.
+add_executable(tps_camera src/tps_camera.cpp)
+# Gazebo transport uses TBB, which GAZEBO_LIBRARIES does not list on Noetic.
+target_link_libraries(tps_camera ${catkin_LIBRARIES} ${GAZEBO_LIBRARIES} tbb)
+
 
 install(DIRECTORY include/${PROJECT_NAME}/
   DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
 
 install(TARGETS aerial_robot_hw_sim spinal_interface flight_controllers mujoco_spinal_interface mujoco_aerial_robot_hw_sim
   DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+)
+
+install(TARGETS tps_camera
+  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
 install(DIRECTORY scripts
