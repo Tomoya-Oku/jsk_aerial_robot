@@ -18,6 +18,8 @@
 
    - **simulation**: ``` $ roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false ```
 
+     **third-person view**: add `viewmode:=tps` to keep the Gazebo camera on DRAGON. The joystick on `view_joy` (default `/dracomancer/joystick/scaled/left`) orbits the camera, and its button resets the view behind DRAGON. The camera pose is published as TF frame `tps_camera`.
+
 ## 2. tele-operation
    **note**: after the robot completely transforms to normal form
 
