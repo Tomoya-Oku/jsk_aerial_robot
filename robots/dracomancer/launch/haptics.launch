@@ -16,6 +16,8 @@
   <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
   <arg name="spinal_ns" default="/dracomancer"/>
   <arg name="dual_spinal" default="true"/>
+  <arg name="world" default="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"
+       doc="Gazebo world for simulation: a name in aerial_robot_simulation/gazebo_model/world (e.g. hula_hoop) or a .world path."/>
 
   <group if="$(arg simulation)">
     <rosparam file="$(arg config)" command="load" ns="dracomancer/contact"/>
@@ -24,8 +26,13 @@
       <arg name="simulation" value="true"/>
       <arg name="mujoco" value="false"/>
       <arg name="headless" value="$(arg headless)"/>
+      <arg name="worldtype" value="$(arg world)"/>
     </include>
     <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
+    <!-- Hoop markers for RViz and contact logs; exits quietly when the world has no hoops. -->
+    <node pkg="dracomancer" type="scenario.py" args="hoops" name="hula_hoop" output="screen">
+      <param name="world" value="$(arg world)"/>
+    </node>
   </group>
 
   <!-- Reuse the integrated device, shape, pose, and force-feedback configuration. -->

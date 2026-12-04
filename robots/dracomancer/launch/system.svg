@@ -319,12 +319,12 @@
 <!-- haptics.launch&#45;&gt;scripts/simulation/scenario.py -->
 <g id="edge16" class="edge">
 <title>haptics.launch&#45;&gt;scripts/simulation/scenario.py</title>
-<g id="a_edge16"><a xlink:title="contact_wall wall if=$(arg simulation)">
+<g id="a_edge16"><a xlink:title="contact_wall wall if=$(arg simulation) | hula_hoop hoops if=$(arg simulation)">
 <path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M131.81,-584.3C173.44,-577.86 231.47,-568.89 282.21,-561.05"/>
 <polygon fill="#718396" stroke="#718396" points="282.64,-563.39 289,-560 281.92,-558.69 282.64,-563.39"/>
 </a>
 </g>
-<text text-anchor="middle" x="219" y="-577" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">wall</text>
+<text text-anchor="middle" x="219" y="-577" font-family="Noto Sans CJK JP" font-size="10.00" fill="#40576c">wall / hoops</text>
 </g>
 <!-- scripts/haptics/feedback.py -->
 <g id="node21" class="node">

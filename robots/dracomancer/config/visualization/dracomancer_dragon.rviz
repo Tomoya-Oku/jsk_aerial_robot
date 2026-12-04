@@ -43,6 +43,10 @@ Visualization Manager:
       Namespaces:
         shape_2: false
         shape_3: false
+    - Class: rviz/MarkerArray
+      Name: Hula hoops
+      Enabled: true
+      Marker Topic: /hula_hoop/markers
   Views:
     Current:
       Class: rviz/Orbit

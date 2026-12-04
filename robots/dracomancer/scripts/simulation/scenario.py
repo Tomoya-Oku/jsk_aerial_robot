@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optional demo trajectories, RViz display, and Gazebo wall setup."""
+"""Optional demo trajectories, RViz display, Gazebo wall setup, and hula-hoop display."""
 import argparse
 import math
 import os
@@ -126,6 +126,122 @@ def spawn_wall():
         raise RuntimeError(response.status_message)
 
 
+def world_path(world):
+    """Resolve a bare world name like gazebo.launch's worldtype does."""
+    if "/" in world or world.endswith(".world"):
+        return world
+    import rospkg
+    return os.path.join(rospkg.RosPack().get_path("aerial_robot_simulation"),
+                        "gazebo_model", "world", world + ".world")
+
+
+def load_hoops(path):
+    """Read hoop models (name prefix 'hoop') from a world file, the single source of truth."""
+    hoops = []
+    for model in ET.parse(path).getroot().iter("model"):
+        name = model.get("name", "")
+        collision = model.find("./link/collision")
+        if not name.startswith("hoop") or collision is None:
+            continue
+        segment = [float(v) for v in collision.findtext("pose").split()]
+        topic = model.findtext(".//plugin/bumperTopicName")
+        hoops.append({
+            "name": name,
+            "pose": [float(v) for v in model.findtext("pose").split()],
+            "ring": math.hypot(segment[0], segment[1]),  # tube centerline radius
+            "tube": float(collision.findtext(".//cylinder/radius")),
+            "topic": "/" + topic.lstrip("/") if topic else None,
+        })
+    return hoops
+
+
+def quaternion(roll, pitch, yaw):
+    """SDF rpy (R = Rz Ry Rx) to quaternion (x, y, z, w)."""
+    cr, sr = math.cos(roll / 2), math.sin(roll / 2)
+    cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
+    cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+    return (sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
+            cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy)
+
+
+def hoop_markers(hoops, frame="world"):
+    from geometry_msgs.msg import Point
+    from visualization_msgs.msg import Marker, MarkerArray
+
+    markers = MarkerArray()
+    for index, hoop in enumerate(hoops):
+        x, y, z, roll, pitch, yaw = hoop["pose"]
+        q = quaternion(roll, pitch, yaw)
+        for kind in (Marker.LINE_STRIP, Marker.TEXT_VIEW_FACING):
+            marker = Marker()
+            marker.header.frame_id = frame
+            marker.ns = "ring" if kind == Marker.LINE_STRIP else "label"
+            marker.id, marker.type, marker.action = index, kind, Marker.ADD
+            marker.pose.position.x, marker.pose.position.y, marker.pose.position.z = x, y, z
+            if kind == Marker.LINE_STRIP:
+                # Ring in the hoop's local xy plane; line width equals the tube diameter.
+                marker.pose.orientation.x, marker.pose.orientation.y, \
+                    marker.pose.orientation.z, marker.pose.orientation.w = q
+                marker.scale.x = 2 * hoop["tube"]
+                marker.points = [Point(hoop["ring"] * math.cos(2 * math.pi * k / 72),
+                                       hoop["ring"] * math.sin(2 * math.pi * k / 72), 0.0)
+                                 for k in range(73)]
+                marker.color.b = marker.color.a = 1.0  # Always blue, as in Gazebo.
+            else:
+                marker.pose.position.z = z + hoop["ring"] + 0.2
+                marker.pose.orientation.w = 1.0
+                marker.scale.z = 0.2
+                marker.text = hoop["name"]
+                marker.color.r = marker.color.g = marker.color.b = marker.color.a = 1.0
+            markers.markers.append(marker)
+    return markers
+
+
+def show_hoops():
+    """Publish hoop markers for RViz and log contacts reported by the hoops' bumpers."""
+    from gazebo_msgs.msg import ContactsState
+    from visualization_msgs.msg import MarkerArray
+
+    rospy.init_node("hula_hoop")
+    path = world_path(rospy.get_param("~world", "hula_hoop"))
+    hoops = load_hoops(path)
+    if not hoops:
+        rospy.loginfo("no hoop models in %s", path)
+        return 0
+    publisher = rospy.Publisher("/hula_hoop/markers", MarkerArray, queue_size=1, latch=True)
+    publisher.publish(hoop_markers(hoops))
+
+    # Contact episodes: start/end with the touching collision and peak force.
+    # The raw ContactsState topics are the record for analysis (rosbag).
+    episodes = {}
+
+    def on_contacts(msg, name):
+        if msg.states:
+            force = max(math.sqrt(s.total_wrench.force.x ** 2 + s.total_wrench.force.y ** 2 +
+                                  s.total_wrench.force.z ** 2) for s in msg.states)
+            others = sorted({s.collision2_name if s.collision1_name.startswith(name + "::")
+                             else s.collision1_name for s in msg.states})
+            episode = episodes.get(name)
+            if episode is None:
+                episodes[name] = {"start": msg.header.stamp, "peak": force, "with": set(others)}
+                rospy.logwarn("%s contact start: %s", name, ", ".join(others))
+            else:
+                episode["peak"] = max(episode["peak"], force)
+                episode["with"].update(others)
+        elif name in episodes:
+            episode = episodes.pop(name)
+            rospy.logwarn("%s contact end: %.3f s, peak %.1f N, %s", name,
+                          (msg.header.stamp - episode["start"]).to_sec(), episode["peak"],
+                          ", ".join(sorted(episode["with"])))
+
+    for hoop in hoops:
+        if hoop["topic"]:
+            rospy.Subscriber(hoop["topic"], ContactsState, on_contacts, hoop["name"])
+    rospy.loginfo("%d hoops from %s", len(hoops), path)
+    rospy.spin()
+    return 0
+
+
 def show_demo_rviz():
     import yaml
 
@@ -154,6 +270,7 @@ def show_demo_rviz():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("motion", "wall", "rviz"))
+    parser.add_argument("mode", choices=("motion", "wall", "rviz", "hoops"))
     args = parser.parse_args(rospy.myargv()[1:])
-    raise SystemExit({"motion": publish_demo_motion, "wall": spawn_wall, "rviz": show_demo_rviz}[args.mode]())
+    raise SystemExit({"motion": publish_demo_motion, "wall": spawn_wall, "rviz": show_demo_rviz,
+                     "hoops": show_hoops}[args.mode]())
