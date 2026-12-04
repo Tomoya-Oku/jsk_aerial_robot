@@ -1,0 +1,4158 @@
+<?xml version="1.0" ?>
+<!--
+  Hula-hoop world for DRAGON (robots/dracomancer/figures/diagrams/hula-hoop_world.png).
+  Origin = point O in the figure, +z points out of the figure (up).
+
+  Hoop: outer diameter 0.9 m, tube diameter 0.025 m (common adult HDPE hoop).
+  Each hoop is a static rigid body; the torus is approximated by 36 cylinders
+  (centerline radius 0.4375 m, segment length 0.07874 m) for both collision and visual.
+  Surface: restitution 0.6 (threshold 0.1 m/s), friction mu 0.3 (HDPE/PP on plastic/metal).
+  Color: blue with emission so it stays blue regardless of lighting.
+
+  Course (pass in order):
+  hoop1 : center (0, 2, 1), axis y, no tilt (pass along +y)
+  hoop2 : center (2, 4, 1), axis x, pitched 45 deg about world y (pass along +x)
+  hoop3 : center (4, 4, 2), horizontal, no tilt (pass vertically, 1 m higher)
+  hoop4 : center (2, 7, 1), axis y, yawed 45 deg about world z (pass along +y)
+
+  Contacts: each hoop publishes gazebo_msgs/ContactsState on
+  /hula_hoop/<hoop>/contacts (gazebo_ros_bumper, 100 Hz, world frame).
+-->
+<sdf version='1.6'>
+  <world name='default'>
+
+    <!-- Same physics as empty.world -->
+    <physics type='ode'>
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+    <magnetic_field>34 0 -36</magnetic_field>
+    <gravity>0 0 -9.8</gravity>
+
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>0</latitude_deg>
+      <longitude_deg>0</longitude_deg>
+      <elevation>0</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
+
+    <scene>
+      <sky>
+        <clouds>
+          <speed>12</speed>
+        </clouds>
+      </sky>
+    </scene>
+
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+
+    <model name='hoop1'>
+      <static>true</static>
+      <pose>0 2 1 -1.570796 0 0</pose>
+      <link name='link'>
+        <collision name='c00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <sensor name='contacts' type='contact'>
+          <always_on>true</always_on>
+          <update_rate>100</update_rate>
+          <contact>
+            <collision>c00</collision>
+            <collision>c01</collision>
+            <collision>c02</collision>
+            <collision>c03</collision>
+            <collision>c04</collision>
+            <collision>c05</collision>
+            <collision>c06</collision>
+            <collision>c07</collision>
+            <collision>c08</collision>
+            <collision>c09</collision>
+            <collision>c10</collision>
+            <collision>c11</collision>
+            <collision>c12</collision>
+            <collision>c13</collision>
+            <collision>c14</collision>
+            <collision>c15</collision>
+            <collision>c16</collision>
+            <collision>c17</collision>
+            <collision>c18</collision>
+            <collision>c19</collision>
+            <collision>c20</collision>
+            <collision>c21</collision>
+            <collision>c22</collision>
+            <collision>c23</collision>
+            <collision>c24</collision>
+            <collision>c25</collision>
+            <collision>c26</collision>
+            <collision>c27</collision>
+            <collision>c28</collision>
+            <collision>c29</collision>
+            <collision>c30</collision>
+            <collision>c31</collision>
+            <collision>c32</collision>
+            <collision>c33</collision>
+            <collision>c34</collision>
+            <collision>c35</collision>
+          </contact>
+          <plugin name='bumper' filename='libgazebo_ros_bumper.so'>
+            <bumperTopicName>hula_hoop/hoop1/contacts</bumperTopicName>
+            <frameName>world</frameName>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+    <model name='hoop2'>
+      <static>true</static>
+      <pose>2 4 1 0 2.356194 0</pose>
+      <link name='link'>
+        <collision name='c00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <sensor name='contacts' type='contact'>
+          <always_on>true</always_on>
+          <update_rate>100</update_rate>
+          <contact>
+            <collision>c00</collision>
+            <collision>c01</collision>
+            <collision>c02</collision>
+            <collision>c03</collision>
+            <collision>c04</collision>
+            <collision>c05</collision>
+            <collision>c06</collision>
+            <collision>c07</collision>
+            <collision>c08</collision>
+            <collision>c09</collision>
+            <collision>c10</collision>
+            <collision>c11</collision>
+            <collision>c12</collision>
+            <collision>c13</collision>
+            <collision>c14</collision>
+            <collision>c15</collision>
+            <collision>c16</collision>
+            <collision>c17</collision>
+            <collision>c18</collision>
+            <collision>c19</collision>
+            <collision>c20</collision>
+            <collision>c21</collision>
+            <collision>c22</collision>
+            <collision>c23</collision>
+            <collision>c24</collision>
+            <collision>c25</collision>
+            <collision>c26</collision>
+            <collision>c27</collision>
+            <collision>c28</collision>
+            <collision>c29</collision>
+            <collision>c30</collision>
+            <collision>c31</collision>
+            <collision>c32</collision>
+            <collision>c33</collision>
+            <collision>c34</collision>
+            <collision>c35</collision>
+          </contact>
+          <plugin name='bumper' filename='libgazebo_ros_bumper.so'>
+            <bumperTopicName>hula_hoop/hoop2/contacts</bumperTopicName>
+            <frameName>world</frameName>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+    <model name='hoop3'>
+      <static>true</static>
+      <pose>4 4 2 0 0 0</pose>
+      <link name='link'>
+        <collision name='c00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <sensor name='contacts' type='contact'>
+          <always_on>true</always_on>
+          <update_rate>100</update_rate>
+          <contact>
+            <collision>c00</collision>
+            <collision>c01</collision>
+            <collision>c02</collision>
+            <collision>c03</collision>
+            <collision>c04</collision>
+            <collision>c05</collision>
+            <collision>c06</collision>
+            <collision>c07</collision>
+            <collision>c08</collision>
+            <collision>c09</collision>
+            <collision>c10</collision>
+            <collision>c11</collision>
+            <collision>c12</collision>
+            <collision>c13</collision>
+            <collision>c14</collision>
+            <collision>c15</collision>
+            <collision>c16</collision>
+            <collision>c17</collision>
+            <collision>c18</collision>
+            <collision>c19</collision>
+            <collision>c20</collision>
+            <collision>c21</collision>
+            <collision>c22</collision>
+            <collision>c23</collision>
+            <collision>c24</collision>
+            <collision>c25</collision>
+            <collision>c26</collision>
+            <collision>c27</collision>
+            <collision>c28</collision>
+            <collision>c29</collision>
+            <collision>c30</collision>
+            <collision>c31</collision>
+            <collision>c32</collision>
+            <collision>c33</collision>
+            <collision>c34</collision>
+            <collision>c35</collision>
+          </contact>
+          <plugin name='bumper' filename='libgazebo_ros_bumper.so'>
+            <bumperTopicName>hula_hoop/hoop3/contacts</bumperTopicName>
+            <frameName>world</frameName>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+    <model name='hoop4'>
+      <static>true</static>
+      <pose>2 7 1 -1.570796 0 0.785398</pose>
+      <link name='link'>
+        <collision name='c00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v00'>
+          <pose>0.4375 0 0 -1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v01'>
+          <pose>0.430853 0.075971 0 -1.570796 0 0.174533</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v02'>
+          <pose>0.411116 0.149634 0 -1.570796 0 0.349066</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v03'>
+          <pose>0.378886 0.21875 0 -1.570796 0 0.523599</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v04'>
+          <pose>0.335144 0.28122 0 -1.570796 0 0.698132</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v05'>
+          <pose>0.28122 0.335144 0 -1.570796 0 0.872665</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v06'>
+          <pose>0.21875 0.378886 0 -1.570796 0 1.047198</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v07'>
+          <pose>0.149634 0.411116 0 -1.570796 0 1.22173</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v08'>
+          <pose>0.075971 0.430853 0 -1.570796 0 1.396263</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v09'>
+          <pose>0 0.4375 0 -1.570796 0 1.570796</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v10'>
+          <pose>-0.075971 0.430853 0 -1.570796 0 1.745329</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v11'>
+          <pose>-0.149634 0.411116 0 -1.570796 0 1.919862</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v12'>
+          <pose>-0.21875 0.378886 0 -1.570796 0 2.094395</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v13'>
+          <pose>-0.28122 0.335144 0 -1.570796 0 2.268928</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v14'>
+          <pose>-0.335144 0.28122 0 -1.570796 0 2.443461</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v15'>
+          <pose>-0.378886 0.21875 0 -1.570796 0 2.617994</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v16'>
+          <pose>-0.411116 0.149634 0 -1.570796 0 2.792527</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v17'>
+          <pose>-0.430853 0.075971 0 -1.570796 0 2.96706</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v18'>
+          <pose>-0.4375 0 0 -1.570796 0 3.141593</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v19'>
+          <pose>-0.430853 -0.075971 0 -1.570796 0 3.316126</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v20'>
+          <pose>-0.411116 -0.149634 0 -1.570796 0 3.490659</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v21'>
+          <pose>-0.378886 -0.21875 0 -1.570796 0 3.665191</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v22'>
+          <pose>-0.335144 -0.28122 0 -1.570796 0 3.839724</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v23'>
+          <pose>-0.28122 -0.335144 0 -1.570796 0 4.014257</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v24'>
+          <pose>-0.21875 -0.378886 0 -1.570796 0 4.18879</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v25'>
+          <pose>-0.149634 -0.411116 0 -1.570796 0 4.363323</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v26'>
+          <pose>-0.075971 -0.430853 0 -1.570796 0 4.537856</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v27'>
+          <pose>0 -0.4375 0 -1.570796 0 4.712389</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v28'>
+          <pose>0.075971 -0.430853 0 -1.570796 0 4.886922</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v29'>
+          <pose>0.149634 -0.411116 0 -1.570796 0 5.061455</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v30'>
+          <pose>0.21875 -0.378886 0 -1.570796 0 5.235988</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v31'>
+          <pose>0.28122 -0.335144 0 -1.570796 0 5.410521</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v32'>
+          <pose>0.335144 -0.28122 0 -1.570796 0 5.585054</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v33'>
+          <pose>0.378886 -0.21875 0 -1.570796 0 5.759587</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v34'>
+          <pose>0.411116 -0.149634 0 -1.570796 0 5.934119</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <collision name='c35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <surface>
+            <bounce>
+              <restitution_coefficient>0.6</restitution_coefficient>
+              <threshold>0.1</threshold>
+            </bounce>
+            <friction>
+              <ode>
+                <mu>0.3</mu>
+                <mu2>0.3</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name='v35'>
+          <pose>0.430853 -0.075971 0 -1.570796 0 6.108652</pose>
+          <geometry><cylinder><radius>0.0125</radius><length>0.07874</length></cylinder></geometry>
+          <cast_shadows>false</cast_shadows>
+          <material>
+            <ambient>0 0 1 1</ambient>
+            <diffuse>0 0 1 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0 0 0.6 1</emissive>
+          </material>
+        </visual>
+        <sensor name='contacts' type='contact'>
+          <always_on>true</always_on>
+          <update_rate>100</update_rate>
+          <contact>
+            <collision>c00</collision>
+            <collision>c01</collision>
+            <collision>c02</collision>
+            <collision>c03</collision>
+            <collision>c04</collision>
+            <collision>c05</collision>
+            <collision>c06</collision>
+            <collision>c07</collision>
+            <collision>c08</collision>
+            <collision>c09</collision>
+            <collision>c10</collision>
+            <collision>c11</collision>
+            <collision>c12</collision>
+            <collision>c13</collision>
+            <collision>c14</collision>
+            <collision>c15</collision>
+            <collision>c16</collision>
+            <collision>c17</collision>
+            <collision>c18</collision>
+            <collision>c19</collision>
+            <collision>c20</collision>
+            <collision>c21</collision>
+            <collision>c22</collision>
+            <collision>c23</collision>
+            <collision>c24</collision>
+            <collision>c25</collision>
+            <collision>c26</collision>
+            <collision>c27</collision>
+            <collision>c28</collision>
+            <collision>c29</collision>
+            <collision>c30</collision>
+            <collision>c31</collision>
+            <collision>c32</collision>
+            <collision>c33</collision>
+            <collision>c34</collision>
+            <collision>c35</collision>
+          </contact>
+          <plugin name='bumper' filename='libgazebo_ros_bumper.so'>
+            <bumperTopicName>hula_hoop/hoop4/contacts</bumperTopicName>
+            <frameName>world</frameName>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+  </world>
+</sdf>
