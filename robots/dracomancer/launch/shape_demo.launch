@@ -49,7 +49,6 @@
     <remap from="centerline" to="/dracomancer/centerline"/>
   </node>
   <include file="$(find dracomancer)/launch/bringup.launch">
-    <arg name="record_bag" value="false"/>
     <arg name="rviz" value="false"/>
     <arg name="centerline" value="$(arg rviz)"/>
     <arg name="panel" value="$(eval arg('rviz') and arg('pattern') == 'manual')"/>

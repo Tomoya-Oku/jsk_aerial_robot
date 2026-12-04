@@ -32,7 +32,6 @@ RVizプレビューとGazeboシミュレーションに対応し、標準名前�
 | `scripts/haptics/` | 力覚フィードバック |
 | `scripts/simulation/` | 地上デモの軌道、接触壁の設置、フラフープのRViz表示と接触ログ |
 | `scripts/retarget/` | 写像の共通Pythonモジュール（URDF読み込み・設定検証・関節写像・接触入力・出力排他・回転変換） |
-| `scripts/record.sh` | bringup起動中のROS bag記録 |
 | `srv/` | 形状可行性サービスの定義 |
 | `figures/scripts/` | オフラインの作図スクリプト（`launch/system.svg`の生成を含む） |
 | `figures/yyyyMMdd_HHmmss_名前_commitID/` | 保存対象の図・CSV・集計・録画 |
@@ -95,9 +94,8 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 - 実機 Dracomancer と Gazebo の DRAGON を併用する場合、Dracomancer の起動が先でも形状制御に実測角を渡せる。`/dracomancer/shape/diagnostics` の `input_clock` は実測のタイムスタンプを `ros`（制御と同じ時計）または `wall`（実時刻）で確認したことを示す。
 - モデルの起動待ちは `/dracomancer/shape/diagnostics` の `status` に表示される。力・トルク余裕の監視は、受信できていた余裕値が途絶えたときに一度 `missing_inradius` を警告する。
 - `haptics.launch`はSpinalブリッジを起動しない。同時に起動する場合は`connect_fc:=true`を付ける。
-- フラフープのコース（`world:=hula_hoop`、`aerial_robot_simulation/gazebo_model/world/hula_hoop.world`）は①〜④を順に通る。①は傾きなし、②はpitch 45°、③は傾きのない水平（他より1m高い z=2m）、④はyaw 45°で、傾けたフープ1つで1軸の姿勢を評価する。`haptics.launch` のシミュレーションは `scenario.py hoops` を起動し、ワールドファイルから読んだフープを `/hula_hoop/markers` に配信して `dracomancer_dragon.rviz`（`view.launch`）に表示する。各フープの接触は `/hula_hoop/<hoop>/contacts`（`gazebo_msgs/ContactsState`）に配信され、接触の開始・終了（相手のコリジョン名、継続時間、最大力）をログに出す。記録は `rosrun dracomancer record.sh <保存先> <名前>` で行う。DRAGONのbringupだけで使う場合は `roslaunch dragon bringup.launch real_machine:=false simulation:=true worldtype:=hula_hoop` と `rosrun dracomancer scenario.py hoops _world:=hula_hoop` を起動する。`view.launch` の初期視点ではフープがカメラの背後にあるため、RVizで視点を回して表示する。
+- フラフープのコース（`world:=hula_hoop`、`aerial_robot_simulation/gazebo_model/world/hula_hoop.world`）は①〜④を順に通る。①は傾きなし、②はpitch 45°、③は傾きのない水平（他より1m高い z=2m）、④はyaw 45°で、傾けたフープ1つで1軸の姿勢を評価する。`haptics.launch` のシミュレーションは `scenario.py hoops` を起動し、ワールドファイルから読んだフープを `/hula_hoop/markers` に配信して `dracomancer_dragon.rviz`（`view.launch`）に表示する。各フープの接触は `/hula_hoop/<hoop>/contacts`（`gazebo_msgs/ContactsState`）に配信され、接触の開始・終了（相手のコリジョン名、継続時間、最大力）をログに出す。記録は `rosbag record` で行う。DRAGONのbringupだけで使う場合は `roslaunch dragon bringup.launch real_machine:=false simulation:=true worldtype:=hula_hoop` と `rosrun dracomancer scenario.py hoops _world:=hula_hoop` を起動する。`view.launch` の初期視点ではフープがカメラの背後にあるため、RVizで視点を回して表示する。
 - 既定の[実機設定](config/device/hardware.yaml)は `calibrated: false` で、サーボ駆動を無効にしている。`zero_tick` だけを書いた軸は駆動せず、計測角を `joint_states`・`measured_joint_states` に配信する（`calibrated` の値によらない）。実機駆動には、`calibrated: true` にして使用する軸の校正値と電流・トルク上限を一式設定する。
-- `bringup.launch`は既定で全トピックを`rosbags/`へ記録する（`record_bag:=false`で無効）。
 - 作図スクリプトの既定出力先は`figures/yyyyMMdd_HHmmss_名前_commitID/`。保存する成果物はフォルダごとに`.gitignore`の除外対象から外す。
 
 #### Launch 引数
@@ -107,7 +105,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 | Launch | 用途 | 引数と既定値 |
 | --- | --- | --- |
 | `bringup.launch` | 構成と名前空間 | `backend=viewer`（`viewer` / `gazebo` / `hardware` / `preview`）、`robot_ns=dracomancer`、`target_ns=dragon` |
-| `bringup.launch` | 表示と記録 | `rviz` は `viewer` と `gazebo` で有効、`centerline` は `rviz` に従う。`panel=true`（`preview` では起動しない）、`gui=true`（Gazebo）、`record_bag=true`、`mount_height` は背中の中心の高さ（Gazebo では 1.0 m、ほかは 0.0 m）、`assembly=false`（`viewer` の CAD 外観） |
+| `bringup.launch` | 表示 | `rviz` は `viewer` と `gazebo` で有効、`centerline` は `rviz` に従う。`panel=true`（`preview` では起動しない）、`gui=true`（Gazebo）、`mount_height` は背中の中心の高さ（Gazebo では 1.0 m、ほかは 0.0 m）、`assembly=false`（`viewer` の CAD 外観） |
 | `bringup.launch` | Spinal と実測 | `config=config/device/hardware.yaml`、`dual_spinal=true`、`spinal_ns=/dracomancer`（単腕 `preview` では `/`）、`connect_fc=true`、`fc_serial_port=/dev/ttyUSB0`、`bridge_config=config/device/bridge.yaml`、`arm` は両腕構成で `both`・単腕構成で `right`（`left` も可）、`publish_measured=true`（`preview`） |
 | `bringup.launch` | 統合制御 | `start_control` は `enabled`・`enable_haptics`・`enable_position_control` のいずれかが真なら有効（`preview` は常に読み取り専用）。`enabled=false`、`view_mode=false`、`shape_config=config/control/shape.yaml`、`mapping_mode=dual_shape`、`enable_haptics=false`、`enable_position_control=true`、`anchor_mode` は両腕写像で `mid`、それ以外で `none`（`tail` も可）、`use_contact_wrench=false` |
 | `bringup.launch`、`pose.launch` | ジョイスティックの指令速度 | `linear_speed`（m/s）、`angular_speed`（rad/s）。既定は両方とも空欄で、設定済みの速度を使用 |
@@ -127,7 +125,7 @@ roslaunch dracomancer haptics.launch config:=<校正済みYAML>
 | --- | --- |
 | ブリッジの `serial_baud` / `fc_serial_baud`、左右の `*_joystick_calibration` | `bridge_config` に YAML を渡す。キーは `rosserial_server/baud` と `joystick/decoder_{right,left}/yaml_path` |
 | `pose.launch` の `js_scaled_topic`、`left_js_scaled_topic`、`js_raw_topic`、`left_js_raw_topic`、`imu_topic` と左右の校正 YAML | 標準トピックは `input_ns` から決まる。別名は ROS の remap を使う。生入力に独自の校正 YAML を使う場合は `joystick` ノードを個別に起動する |
-| `bringup.launch` の `bag_dir`、`bag_name` | 保存先や名前の指定には `record_bag:=false` と `rosrun dracomancer record.sh <保存先> <名前>` を使う |
+| `bringup.launch` の `record_bag`、`bag_dir`、`bag_name` | 自動記録は廃止した。記録する場合は `rosbag record` を別に起動する |
 | `bringup.launch` の `enable_feasibility_gate`、`enable_volume_radius_monitor`、`publish_joints_only_when_hovering` と `enable_joint_angle_control` | 個別に制御する場合は `start_control:=false` で立ち上げ、必要な `shape.launch` や `pose.launch` を起動する。`shape.launch` は形状制御を起動し、最初の指令は `enabled` で切り替える |
 | `enable_fc_min_lowpass` と `enable_shape_safety` | 標準起動ではフィルタと監視を `enable_volume_radius_monitor` でまとめて切り替える。監視ノード単体には `enable_shape_safety` 私有パラメータを指定できる |
 | `haptics.launch` の `rviz` と `panel` | `headless` で GUI をまとめて切り替える |
@@ -166,7 +164,6 @@ It supports an RViz preview and Gazebo simulation. The default namespace is `/dr
 | `scripts/haptics/` | Haptic feedback |
 | `scripts/simulation/` | Ground demo trajectories, contact wall setup, and hula-hoop RViz display and contact logs |
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, output ownership, rotations) |
-| `scripts/record.sh` | ROS bag recording while bringup is running |
 | `srv/` | Shape feasibility service definition |
 | `figures/scripts/` | Offline plotting scripts (including the `launch/system.svg` generator) |
 | `figures/yyyyMMdd_HHmmss_name_commitID/` | Saved figures, CSVs, summaries, and recordings |
@@ -229,9 +226,8 @@ roslaunch dracomancer haptics.launch config:=<calibrated YAML>
 - When a physical Dracomancer controls a DRAGON in Gazebo, the shape controller can use the measured angles even if Dracomancer starts first. The `input_clock` field on `/dracomancer/shape/diagnostics` shows which clock was used to validate the measurement timestamp: `ros` for the controller's clock or `wall` for system time.
 - The `status` field on `/dracomancer/shape/diagnostics` shows which robot model the controller is waiting for at startup. The force and torque margin monitor warns with `missing_inradius` once each time an available pair of margins is lost.
 - `haptics.launch` does not start the Spinal bridge. Add `connect_fc:=true` to start it together.
-- The hula-hoop course (`world:=hula_hoop`, `aerial_robot_simulation/gazebo_model/world/hula_hoop.world`) is flown through hoops 1 to 4 in order. Hoop 1 is not tilted, hoop 2 is pitched by 45 degrees, hoop 3 is horizontal without tilt (1 m higher, at z = 2 m), and hoop 4 is yawed by 45 degrees, so each tilted hoop evaluates one attitude axis. In simulation, `haptics.launch` starts `scenario.py hoops`, which reads the hoops from the world file, publishes them on `/hula_hoop/markers`, and shows them in `dracomancer_dragon.rviz` (`view.launch`). Each hoop publishes its contacts on `/hula_hoop/<hoop>/contacts` (`gazebo_msgs/ContactsState`), and the node logs the start and end of each contact (colliding collision names, duration, peak force). Record them with `rosrun dracomancer record.sh <directory> <name>`. To use the course with DRAGON's bringup alone, run `roslaunch dragon bringup.launch real_machine:=false simulation:=true worldtype:=hula_hoop` and `rosrun dracomancer scenario.py hoops _world:=hula_hoop`. The hoops are behind the initial camera of `view.launch`; rotate the RViz view to see them.
+- The hula-hoop course (`world:=hula_hoop`, `aerial_robot_simulation/gazebo_model/world/hula_hoop.world`) is flown through hoops 1 to 4 in order. Hoop 1 is not tilted, hoop 2 is pitched by 45 degrees, hoop 3 is horizontal without tilt (1 m higher, at z = 2 m), and hoop 4 is yawed by 45 degrees, so each tilted hoop evaluates one attitude axis. In simulation, `haptics.launch` starts `scenario.py hoops`, which reads the hoops from the world file, publishes them on `/hula_hoop/markers`, and shows them in `dracomancer_dragon.rviz` (`view.launch`). Each hoop publishes its contacts on `/hula_hoop/<hoop>/contacts` (`gazebo_msgs/ContactsState`), and the node logs the start and end of each contact (colliding collision names, duration, peak force). Record them with `rosbag record`. To use the course with DRAGON's bringup alone, run `roslaunch dragon bringup.launch real_machine:=false simulation:=true worldtype:=hula_hoop` and `rosrun dracomancer scenario.py hoops _world:=hula_hoop`. The hoops are behind the initial camera of `view.launch`; rotate the RViz view to see them.
 - The default [hardware configuration](config/device/hardware.yaml) has `calibrated: false`, which disables servo actuation. A joint with only `zero_tick` is never actuated, but its measured angle is published on `joint_states` and `measured_joint_states` regardless of `calibrated`. Actuation requires `calibrated: true` and complete calibration and current and torque limits for every configured actuator.
-- `bringup.launch` records all topics to `rosbags/` by default (disable with `record_bag:=false`).
 - Plotting scripts write to `figures/yyyyMMdd_HHmmss_name_commitID/` by default. To keep results in Git, exclude each folder from `.gitignore`.
 
 #### Launch arguments
@@ -241,7 +237,7 @@ Configuration paths below are relative to the Dracomancer package. The launch de
 | Launch | Use | Arguments and defaults |
 | --- | --- | --- |
 | `bringup.launch` | Setup and namespaces | `backend=viewer` (`viewer` / `gazebo` / `hardware` / `preview`), `robot_ns=dracomancer`, `target_ns=dragon` |
-| `bringup.launch` | Display and recording | `rviz` defaults on for `viewer` and `gazebo`. `centerline` follows `rviz`. `panel=true` (skipped in `preview`), `gui=true` (Gazebo), `record_bag=true`, `mount_height` sets the back center height (1.0 m in Gazebo, 0.0 m elsewhere), `assembly=false` (CAD appearance in `viewer`) |
+| `bringup.launch` | Display | `rviz` defaults on for `viewer` and `gazebo`. `centerline` follows `rviz`. `panel=true` (skipped in `preview`), `gui=true` (Gazebo), `mount_height` sets the back center height (1.0 m in Gazebo, 0.0 m elsewhere), `assembly=false` (CAD appearance in `viewer`) |
 | `bringup.launch` | Spinal and measurements | `config=config/device/hardware.yaml`, `dual_spinal=true`, `spinal_ns=/dracomancer` (`/` for single-arm preview), `connect_fc=true`, `fc_serial_port=/dev/ttyUSB0`, `bridge_config=config/device/bridge.yaml`, `arm` defaults to `both` for dual-arm and `right` for single-arm preview (`left` is also supported), `publish_measured=true` for preview |
 | `bringup.launch` | Integrated control | `start_control` follows whether any of `enabled`, `enable_haptics`, and `enable_position_control` is true (`preview` always runs read-only). `enabled=false`, `view_mode=false`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape`, `enable_haptics=false`, `enable_position_control=true`, `anchor_mode` defaults to `mid` for dual mapping and `none` otherwise (`tail` is also supported), `use_contact_wrench=false` |
 | `bringup.launch`, `pose.launch` | Joystick command speeds | `linear_speed` (m/s), `angular_speed` (rad/s). Both default to empty and use the configured speeds |
@@ -257,4 +253,4 @@ Configuration paths below are relative to the Dracomancer package. The launch de
 | `haptics.launch` | Mapping and feedback | `enabled=false`, `view_mode=false`, `shape_config=config/control/shape.yaml`, `mapping_mode=dual_shape`, `enable_haptics` defaults on for hardware, `enable_position_control` and `use_contact_wrench` default on for simulation |
 | `include/feedback.launch` | Internal feedback node | The parent supplies `robot_ns`, `target_ns`, `mapping_mode`, `anchor_mode`, `shape_config`, and `hardware` |
 
-For custom baud and calibration paths, set `bridge_config` to a YAML with `rosserial_server/baud` and `joystick/decoder_{right,left}/yaml_path`. Set `input_ns` for standard pose inputs in another namespace and use ROS remaps for individual topic names. To start the shape or pose controllers independently, use `bringup.launch start_control:=false` and start the corresponding launch. Use `enable_volume_radius_monitor` to switch the margin filter and monitor together. For a custom torso point, set `shape.torso_point` in `shape_config`.
+For custom baud and calibration paths, set `bridge_config` to a YAML with `rosserial_server/baud` and `joystick/decoder_{right,left}/yaml_path`. Set `input_ns` for standard pose inputs in another namespace and use ROS remaps for individual topic names. To start the shape or pose controllers independently, use `bringup.launch start_control:=false` and start the corresponding launch. Use `enable_volume_radius_monitor` to switch the margin filter and monitor together. For a custom torso point, set `shape.torso_point` in `shape_config`. `bringup.launch` no longer records rosbags (`record_bag`, `bag_dir`, and `bag_name` were removed); run `rosbag record` separately when needed.

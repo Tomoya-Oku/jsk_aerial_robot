@@ -78,7 +78,6 @@ catkin_install_python(PROGRAMS
   scripts/simulation/scenario.py
   scripts/teleop/control_shape.py scripts/teleop/control_position.py scripts/teleop/control_attitude.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
-install(PROGRAMS scripts/record.sh DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 install(TARGETS wall_contact LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION})
 install(TARGETS retarget_kernel LIBRARY DESTINATION ${RETARGET_KERNEL_DESTINATION})
 install(TARGETS shape_feasibility_node direct joystick observe monitor backend volume_radius_monitor

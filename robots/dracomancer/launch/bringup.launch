@@ -8,7 +8,6 @@
   <arg name="centerline" default="$(arg rviz)"/>
   <arg name="panel" default="true"/>
   <arg name="gui" default="true"/>
-  <arg name="record_bag" default="true" doc="Record all ROS topics until bringup exits."/>
   <arg name="mount_height" default="$(eval 1.0 if arg('selected') == 'gazebo' else 0.0)"
        doc="Height of the back center in world coordinates, in metres."/>
   <arg name="config" default="$(find dracomancer)/config/device/hardware.yaml"/>
@@ -35,9 +34,6 @@
   <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
        doc="Start the controllers even when operation is initially disabled."/>
   <arg name="use_contact_wrench" default="false" />
-
-  <node if="$(arg record_bag)" pkg="dracomancer" type="record.sh" ns="$(arg robot_ns)"
-        name="bag_record" args="&quot;$(find dracomancer)/rosbags&quot; bringup" output="screen"/>
 
   <include file="$(find dracomancer)/launch/bridge.launch"
            if="$(eval arg('selected') in ['hardware', 'preview'] and arg('connect_fc'))">
