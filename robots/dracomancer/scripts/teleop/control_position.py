@@ -7,99 +7,15 @@ import time
 import numpy as np
 import rospy
 from aerial_robot_msgs.msg import FlightNav
-from geometry_msgs.msg import PoseStamped, QuaternionStamped
+from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
-from spinal.msg import Imu as SpinalImu
 from sensor_msgs.msg import Joy
-from std_msgs.msg import Bool, Empty, String, UInt8
+from std_msgs.msg import Bool, String, UInt8
 
 from retarget.contacts import ContactModel, anchor_position
 from retarget.gripper import GripperTF, joystick_axes
-from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
-from retarget.shape import DRAGON_JOINTS, rpy_matrix, vector
-
-
-# --------------------------------------------------------------------------
-#  Quaternion / rotation helpers (numpy, [x, y, z, w] convention)
-# --------------------------------------------------------------------------
-def quat_normalize(q):
-    n = math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
-    if n < 1e-9:
-        return np.array([0.0, 0.0, 0.0, 1.0])
-    return np.array(q) / n
-
-
-def quat_mult(a, b):
-    ax, ay, az, aw = a
-    bx, by, bz, bw = b
-    return np.array([
-        aw * bx + ax * bw + ay * bz - az * by,
-        aw * by - ax * bz + ay * bw + az * bx,
-        aw * bz + ax * by - ay * bx + az * bw,
-        aw * bw - ax * bx - ay * by - az * bz,
-    ])
-
-
-def quat_inverse(q):
-    # unit quaternion -> conjugate
-    return np.array([-q[0], -q[1], -q[2], q[3]])
-
-
-def quat_rotate_vec(q, v):
-    # rotate vector v by quaternion q
-    qv = np.array([v[0], v[1], v[2], 0.0])
-    return quat_mult(quat_mult(q, qv), quat_inverse(q))[:3]
-
-
-def rot_z(a, v):
-    c, s = math.cos(a), math.sin(a)
-    return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]])
-
-
-def rot_y(a, v):
-    c, s = math.cos(a), math.sin(a)
-    return np.array([c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]])
-
-
-def wrap_pi(a):
-    return (a + math.pi) % (2.0 * math.pi) - math.pi
-
-
-class ViewControl:
-    def __init__(self, operator_position, linear, maximum):
-        self.operator = vector(operator_position, 3)
-        self.linear = vector(linear, 2)
-        self.maximum = self.linear.max() if maximum is None else float(maximum)
-        if np.any(self.linear <= 0) or not np.isfinite(self.maximum) or self.maximum <= 0:
-            raise ValueError('positive translation scales and speed limit required')
-        self.previous_right = None
-
-    def basis(self,position,tilt):
-        z=self.operator-vector(position,3)
-        if np.linalg.norm(z)<1e-6:raise ValueError('operator and robot positions coincide')
-        z/=np.linalg.norm(z)
-        right=np.cross([0.,0.,1.],z)
-        if np.linalg.norm(right)<1e-3:
-            seed=self.previous_right if self.previous_right is not None else np.array([1.,0.,0.])
-            right=seed-z*np.dot(z,seed)
-        if np.linalg.norm(right)<1e-9:raise ValueError('view basis unavailable')
-        right/=np.linalg.norm(right)
-        if self.previous_right is not None and np.dot(right,self.previous_right)<0:
-            right=-right
-        self.previous_right=right.copy()
-        axes=np.column_stack([right,np.cross(z,right),z])
-        tilt=np.asarray(tilt,dtype=float)
-        if (tilt.shape!=(3,3) or not np.all(np.isfinite(tilt))
-                or not np.allclose(tilt.T@tilt,np.eye(3),atol=1e-7) or np.linalg.det(tilt)<0):
-            raise ValueError('invalid tilt rotation')
-        return axes @ tilt
-
-    def velocity(self, basis, axes):
-        velocity = basis[:, :2] @ (self.linear * np.clip(axes, -1., 1.))
-        speed = np.linalg.norm(velocity)
-        if speed > self.maximum:
-            velocity *= self.maximum / speed
-        return velocity
+from retarget.pose import quaternion_matrix
+from retarget.shape import DRAGON_JOINTS, vector
 
 
 class GripperControl:
@@ -121,18 +37,14 @@ class GripperControl:
 
 
 class ControlPose:
-    """Convert Dracomancer joystick (+ optional operator IMU heading) into a
-    DRAGON FlightNav velocity command.
+    """Convert the right Dracomancer joystick into a DRAGON FlightNav velocity command.
 
-    direction_mode:
-        none      : joystick axes are used directly as world-frame velocity
-                    (legacy behaviour).
-        yaw       : rotate the horizontal command by the operator heading
-                    (rotation about world vertical) relative to a captured
-                    neutral pose.
-        yaw_pitch : additionally apply the operator pitch (lean) so that
-                    leaning tilts the motion direction.  Roll is ignored.
-        full      : apply the full relative 3D rotation of the operator body.
+    navigation_mode:
+        gripper : stick directions follow the right gripper frame (TF).
+        tps     : stick directions follow the third-person camera (TF frame tps_camera);
+                  forward moves along the view. The stick press toggles the stick
+                  between position and attitude control.
+        legacy  : joystick axes are used directly as world-frame velocity.
     """
 
     def __init__(self):
@@ -141,7 +53,6 @@ class ControlPose:
         self.robot_name = rospy.get_param("~robot_name", "dragon")
         self.device_ns = rospy.get_param("~device_ns", "/dracomancer").rstrip("/")
         self.joy_topic = rospy.get_param("~joy_topic", self.device_ns + "/joystick/scaled/right")
-        self.imu_topic = rospy.get_param("~imu_topic", "/dracomancer/imu")
         self.rate_hz = rospy.get_param("~rate", 40.0)
         self.wait_after_hover = rospy.get_param("~wait_after_hover", 3.0)
         # Stop on stale joystick input by default, matching control_attitude.py.
@@ -154,19 +65,6 @@ class ControlPose:
         # ----- navigation target: COG or BASELINK -----
         nav_target = str(rospy.get_param("~nav_target", "cog")).lower()
         self.nav_target = FlightNav.BASELINK if nav_target == "baselink" else FlightNav.COG
-
-        # ----- IMU based relative direction control -----
-        # one of: none / yaw / yaw_pitch / full
-        self.direction_mode = str(rospy.get_param("~direction_mode", "none")).lower()
-        if self.direction_mode not in ("none", "yaw", "yaw_pitch", "full"):
-            rospy.logwarn("unknown direction_mode '%s', fall back to 'none'", self.direction_mode)
-            self.direction_mode = "none"
-        # IMU mounting correction (operator-body <- IMU board), [rad]
-        mount_rpy = rospy.get_param("~imu_mount_rpy", [0.0, -math.pi / 2.0, 0.0])
-        self.q_mount = quat_from_euler(float(mount_rpy[0]), float(mount_rpy[1]), float(mount_rpy[2]))
-        # recapture neutral heading when the robot starts hovering
-        self.recapture_on_hover = rospy.get_param("~recapture_on_hover", True)
-        self.imu_timeout = rospy.get_param("~imu_timeout", 0.5)
 
         # Msgs
         self.flight_nav = FlightNav()
@@ -219,30 +117,18 @@ class ControlPose:
         self.wait_flag = False
         self.pose_active_prev = False
 
-        # IMU state
-        self.q_wo = None                # operator-body orientation in world
-        self.last_imu_stamp = rospy.Time(0)
-        self.neutral_q = None           # captured neutral operator orientation
-        self.neutral_yaw = 0.0
-        self.neutral_pitch = 0.0
-        self.want_recapture = True      # capture neutral on first IMU msg
-        self.prev_hovering = False
-
         # Publishers
         self.nav_pub = rospy.Publisher('/'+self.robot_name + "/uav/nav", FlightNav, queue_size=1)
 
         # Subscribers
         self.robot_flight_state_sub = rospy.Subscriber('/'+self.robot_name+'/flight_state', UInt8, self.robot_flight_state_cb)
         self.robot_pos_sub = rospy.Subscriber('/'+self.robot_name+'/mocap/pose', PoseStamped, self.robot_pos_cb)
-        self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Joy, self.joystick_calib_cb, queue_size=1)
-        self.imu_sub = rospy.Subscriber(self.imu_topic, SpinalImu, self.imu_cb, queue_size=1)
-        self.recapture_sub = rospy.Subscriber("~recapture_neutral", Empty, self.recapture_cb, queue_size=1)
         self.mode_sub = rospy.Subscriber(self.mode_topic, Bool, self.enabled_cb, queue_size=1)
         self.init_anchor()
         default_mode = rospy.get_param('~default_navigation_mode', 'legacy')
         self.navigation_mode = rospy.get_param('~navigation_mode', default_mode)
-        if self.navigation_mode not in ('gripper', 'view', 'legacy'):
-            raise ValueError('navigation_mode must be gripper, view or legacy')
+        if self.navigation_mode not in ('gripper', 'tps', 'legacy'):
+            raise ValueError('navigation_mode must be gripper, tps or legacy')
         self.navigation_config = rospy.get_param('~navigation', {})
         if self.linear_speed is None:
             self.linear_scale = self.navigation_config.get('linear_scale', [.3, .3])
@@ -250,31 +136,33 @@ class ControlPose:
         else:
             self.linear_scale = [self.linear_speed, self.linear_speed]
             self.max_linear_speed = self.linear_speed
-        if self.navigation_mode == 'view':
-            operator = self.navigation_config.get('operator_position', [])
-            self.view = self.make_view(operator) if operator else None
-            self.operator_received = None
-            self.view_tilt_alignment = rpy_matrix(
-                self.navigation_config.get('tilt_alignment', [0., 0., 0.]))
-            self.view_require_imu = self.navigation_config.get('require_imu', True)
-            self.view_pub = rospy.Publisher(self.device_ns + '/view_frame',
-                                            QuaternionStamped, queue_size=1)
-            rospy.Subscriber(self.device_ns + '/operator_position', PoseStamped,
-                             self.operator_position, queue_size=1)
-        elif self.navigation_mode == 'gripper':
+        # The right stick press switches it to attitude control (tps only); control_attitude.py follows.
+        self.stick_attitude = False
+        self.stick_pressed = False
+        # Tilting the stick can trigger its button, so count presses only near the center.
+        self.press_tilt = rospy.get_param('~press_tilt', .25)
+        self.stick_mode_pub = rospy.Publisher(self.device_ns + '/right_stick_attitude', Bool,
+                                              queue_size=1, latch=True)
+        if self.navigation_mode == 'gripper':
             gripper = self.navigation_config['gripper']
             self.gripper = GripperControl(gripper['axes'], self.linear_scale, self.max_linear_speed, self.z_vel)
             self.gripper_tf = GripperTF(gripper['frame'], rospy.get_param('~gripper_tf_timeout', .25))
+        elif self.navigation_mode == 'tps':
+            # Camera frame: +X along the view, +Y to the left. Left deflection (positive
+            # axis 0) moves left; forward deflection (positive axis 1) moves along the view.
+            self.gripper = GripperControl([[0., 1., 0.], [1., 0., 0.]], self.linear_scale,
+                                          self.max_linear_speed, self.z_vel)
+            self.gripper_tf = GripperTF(rospy.get_param('~tps_frame', 'tps_camera'),
+                                        rospy.get_param('~gripper_tf_timeout', .25))
+            self.stick_mode_pub.publish(Bool(False))
+        self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Joy, self.joystick_calib_cb, queue_size=1)
 
         # Logger
         rospy.loginfo("robot_name: %s", self.robot_name)
         rospy.loginfo("enabled: %s, mode_topic: %s", self.enabled, self.mode_topic)
         rospy.loginfo("navigation_mode: %s", self.navigation_mode)
         rospy.loginfo("joy_topic: %s", self.joy_topic)
-        rospy.loginfo("imu_topic: %s", self.imu_topic)
-        rospy.loginfo("direction_mode: %s, nav_target: %s",
-                      self.direction_mode, "baselink" if self.nav_target == FlightNav.BASELINK else "cog")
-        rospy.loginfo("imu_mount_rpy: %s, recapture_on_hover: %s", mount_rpy, self.recapture_on_hover)
+        rospy.loginfo("nav_target: %s", "baselink" if self.nav_target == FlightNav.BASELINK else "cog")
 
     @staticmethod
     def parse_bool_param(value, default=False):
@@ -295,9 +183,7 @@ class ControlPose:
         if enabled != self.enabled:
             rospy.loginfo("enabled: %s -> %s", self.enabled, enabled)
             self.enabled = enabled
-            if enabled:
-                self.want_recapture = True
-            else:
+            if not enabled:
                 self.publish_zero_nav()
             self.latest_axes = None
 
@@ -308,118 +194,9 @@ class ControlPose:
         if not self.robot_hovering:
             self.wait_flag = False
             self.anchor_reference = self.anchor_last = None
-        # recapture the neutral heading at the moment hovering starts
-        if self.recapture_on_hover and self.robot_hovering and not self.prev_hovering:
-            self.want_recapture = True
-        self.prev_hovering = self.robot_hovering
 
     def robot_pos_cb(self, msg):
         self.robot_pose = msg
-
-    def recapture_cb(self, msg):
-        self.want_recapture = True
-        rospy.loginfo("neutral heading recapture requested")
-
-    def imu_cb(self, msg):
-        if len(msg.quaternion)!=4 or not np.all(np.isfinite(msg.quaternion)):return
-        q = quat_normalize([msg.quaternion[0], msg.quaternion[1],
-                            msg.quaternion[2], msg.quaternion[3]])
-        # operator-body orientation in world = q_spinal (board->world) * q_mount
-        self.q_wo = quat_mult(q, self.q_mount)
-        self.last_imu_stamp = rospy.Time.now()
-        if self.want_recapture:
-            self.capture_neutral()
-            self.want_recapture = False
-
-    def imu_ready(self):
-        if self.q_wo is None or self.neutral_q is None:
-            return False
-        return 0 <= (rospy.Time.now() - self.last_imu_stamp).to_sec() <= self.imu_timeout
-
-    def make_view(self, operator):
-        return ViewControl(operator, self.linear_scale, self.max_linear_speed)
-
-    def operator_position(self, msg):
-        if msg.header.frame_id.lstrip('/') != 'world' or msg.header.stamp == rospy.Time(0):
-            return
-        if not 0 <= (rospy.Time.now() - msg.header.stamp).to_sec() <= .5:
-            return
-        p = msg.pose.position
-        value = np.array([p.x, p.y, p.z])
-        if np.all(np.isfinite(value)):
-            if self.view is None:
-                self.view = self.make_view(value)
-            else:
-                self.view.operator = value
-            self.operator_received = time.monotonic()
-
-    def view_nav(self):
-        nav = self.flight_nav
-        nav.target_vel_x = nav.target_vel_y = nav.target_vel_z = 0.
-        if not self.allow_joystick:
-            return nav
-
-        odom = self.anchor_odom
-        now = rospy.Time.now()
-        received = time.monotonic()
-        if self.view is None:
-            rospy.logwarn_throttle(3., 'view input held: set operator_position or provide a world-frame measurement')
-            return nav
-        if (odom is None or received - self.odom_received > .25
-                or not 0 <= (now - odom.header.stamp).to_sec() <= .25
-                or (self.operator_received is not None and received - self.operator_received > .5)):
-            return nav
-
-        tilt = np.eye(3)
-        if self.imu_ready():
-            relative = quaternion_matrix(quat_mult(quat_inverse(self.neutral_q), self.q_wo))
-            tilt = self.view_tilt_alignment @ relative @ self.view_tilt_alignment.T
-        elif self.view_require_imu:
-            rospy.logwarn_throttle(3., 'view input held: fresh calibrated body IMU required')
-            return nav
-
-        p = odom.pose.pose.position
-        try:
-            basis = self.view.basis([p.x, p.y, p.z], tilt)
-        except ValueError as error:
-            rospy.logwarn_throttle(3., 'view input held: %s', str(error))
-            return nav
-
-        # Share the same world-frame axes with attitude, even without right-stick input.
-        frame = QuaternionStamped()
-        frame.header.stamp, frame.header.frame_id = now, 'world'
-        q = quat_from_euler(*matrix_rpy(basis))
-        frame.quaternion.x, frame.quaternion.y, frame.quaternion.z, frame.quaternion.w = q
-        self.view_pub.publish(frame)
-
-        if (self.latest_axes is not None and self.last_joy_time is not None
-                and received - self.last_joy_time <= self.joy_timeout):
-            axes = [self.get_axis(self.latest_axes, self.axis_x),
-                    self.get_axis(self.latest_axes, self.axis_y)]
-            velocity = self.view.velocity(basis, axes)
-            if self.pos_limit:
-                velocity = [self.limit_velocity_axis(value, speed, bounds)
-                            for value, speed, bounds in
-                            zip([p.x, p.y, p.z], velocity, [self.LIMIT_X, self.LIMIT_Y, self.LIMIT_Z])]
-            nav.target_vel_x, nav.target_vel_y, nav.target_vel_z = velocity
-        if self.anchor_mode == 'none':
-            nav.pos_xy_nav_mode = nav.pos_z_nav_mode = FlightNav.VEL_MODE
-        return nav
-
-    def operator_yaw_pitch(self, q_wo):
-        # operator forward axis (body x) expressed in world
-        fwd = quat_rotate_vec(q_wo, [1.0, 0.0, 0.0])
-        yaw = math.atan2(fwd[1], fwd[0])
-        pitch = math.atan2(-fwd[2], math.hypot(fwd[0], fwd[1]))
-        return yaw, pitch
-
-    def capture_neutral(self):
-        if self.q_wo is None:
-            return
-        self.neutral_q = np.array(self.q_wo)
-        self.neutral_yaw, self.neutral_pitch = self.operator_yaw_pitch(self.q_wo)
-        rospy.loginfo("captured neutral heading: yaw=%.3f pitch=%.3f",
-                      self.neutral_yaw, self.neutral_pitch)
 
     def get_axis(self, data, idx):
         if idx < 0 or idx >= len(data):
@@ -441,27 +218,15 @@ class ControlPose:
     def joystick_calib_cb(self, msg):
         self.latest_axes = list(msg.axes)
         self.last_joy_time = time.monotonic()
-
-    def rotate_command(self, body_vec):
-        """Rotate the joystick body command into the world frame using the
-        operator orientation, according to direction_mode."""
-        if self.direction_mode == "none":
-            return body_vec
-        if not self.imu_ready():
-            return np.zeros(3)
-
-        if self.direction_mode == "yaw":
-            yaw, _ = self.operator_yaw_pitch(self.q_wo)
-            return rot_z(wrap_pi(yaw - self.neutral_yaw), body_vec)
-
-        if self.direction_mode == "yaw_pitch":
-            yaw, pitch = self.operator_yaw_pitch(self.q_wo)
-            v = rot_y(pitch - self.neutral_pitch, body_vec)
-            return rot_z(wrap_pi(yaw - self.neutral_yaw), v)
-
-        # full: relative orientation in world since neutral
-        q_rel = quat_mult(self.q_wo, quat_inverse(self.neutral_q))
-        return quat_rotate_vec(q_rel, body_vec)
+        if self.navigation_mode == 'tps':
+            # Toggle on the rising edge so that holding the press switches only once.
+            pressed = bool(msg.buttons) and msg.buttons[0] == 1
+            centered = all(math.isfinite(v) and abs(v) < self.press_tilt for v in msg.axes[:2])
+            if pressed and not self.stick_pressed and centered:
+                self.stick_attitude = not self.stick_attitude
+                self.stick_mode_pub.publish(Bool(self.stick_attitude))
+                rospy.loginfo("right stick: %s control", "attitude" if self.stick_attitude else "position")
+            self.stick_pressed = pressed
 
     def gripper_velocity(self, axes):
         zero = np.zeros(3)
@@ -476,7 +241,7 @@ class ControlPose:
         try:
             velocity = self.gripper.velocity(self.gripper_tf.orientation(now), command)
         except ValueError as error:
-            rospy.logwarn_throttle(3., 'gripper input held: %s', str(error))
+            rospy.logwarn_throttle(3., '%s input held: %s', self.navigation_mode, str(error))
             return zero
 
         if self.pos_limit:
@@ -497,16 +262,16 @@ class ControlPose:
         return velocity
 
     def make_nav_msg(self):
-        if self.navigation_mode=='view':return self.view_nav()
         axes, received = self.latest_axes, self.last_joy_time
-        if (not self.allow_joystick or axes is None or
+        # In attitude mode the right stick belongs to control_attitude.py.
+        if (not self.allow_joystick or axes is None or self.stick_attitude or
                 (self.joy_timeout > 0 and (received is None or time.monotonic() - received > self.joy_timeout))):
             self.flight_nav.target_vel_x = 0.0
             self.flight_nav.target_vel_y = 0.0
             self.flight_nav.target_vel_z = 0.0
             return self.flight_nav
 
-        if self.navigation_mode == 'gripper':
+        if self.navigation_mode in ('gripper', 'tps'):
             world_vec = self.gripper_velocity(axes)
         else:
             body_vec = np.array([self.get_axis(axes, self.axis_x) * self.xy_vel,
@@ -517,7 +282,7 @@ class ControlPose:
                 speed = np.linalg.norm(body_vec)
                 if speed > self.linear_speed:
                     body_vec *= self.linear_speed / speed
-            world_vec = self.limit_velocity_by_position(self.rotate_command(body_vec))
+            world_vec = self.limit_velocity_by_position(body_vec)
 
         self.flight_nav.target_vel_x = float(world_vec[0])
         self.flight_nav.target_vel_y = float(world_vec[1])

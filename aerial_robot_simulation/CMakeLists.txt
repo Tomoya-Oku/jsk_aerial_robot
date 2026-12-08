@@ -9,9 +9,12 @@ find_package(catkin REQUIRED COMPONENTS
   aerial_robot_msgs
   aerial_robot_model
   gazebo_ros_control
+  geometry_msgs
   kdl_parser
   mujoco_ros_control
+  nav_msgs
   roscpp
+  sensor_msgs
   spinal
   tf
   )
@@ -60,12 +63,23 @@ target_link_libraries(aerial_robot_hw_sim spinal_interface ${catkin_LIBRARIES} $
 add_library(mujoco_aerial_robot_hw_sim src/mujoco/mujoco_aerial_robot_hw_sim.cpp )
 target_link_libraries(mujoco_aerial_robot_hw_sim ${catkin_LIBRARIES} mujoco_spinal_interface)
 
+# Third-person GUI camera: tps_camera computes the pose and TF, and the gzclient plugin
+# tps_view applies it in the rendering thread.
+add_executable(tps_camera src/tps_camera.cpp)
+target_link_libraries(tps_camera ${catkin_LIBRARIES})
+add_library(tps_view src/tps_view.cpp)
+target_link_libraries(tps_view ${catkin_LIBRARIES} ${GAZEBO_LIBRARIES})
+
 
 install(DIRECTORY include/${PROJECT_NAME}/
   DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
 
-install(TARGETS aerial_robot_hw_sim spinal_interface flight_controllers mujoco_spinal_interface mujoco_aerial_robot_hw_sim
+install(TARGETS aerial_robot_hw_sim spinal_interface flight_controllers mujoco_spinal_interface mujoco_aerial_robot_hw_sim tps_view
   DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+)
+
+install(TARGETS tps_camera
+  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
 install(DIRECTORY scripts

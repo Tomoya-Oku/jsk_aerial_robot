@@ -843,7 +843,6 @@
     const [joyAxes, setJoyAxes] = React.useState(null);
     const [deviceJoints, setDeviceJoints] = React.useState(null);
     const [dragonJoints, setDragonJoints] = React.useState(null);
-    const [recaptureStatus, setRecaptureStatus] = React.useState('');
     const [jointPositions, setJointPositions] = React.useState(() => new Array(DRACOMANCER_JOINT_NAMES.length).fill(0));
     const jointPubRef = React.useRef(null);
 
@@ -968,17 +967,6 @@
       publishJointCmd(zeros);
     };
 
-    const recaptureNeutral = () => {
-      if (!ros || !connected || !window.ROSLIB) return;
-      const ns = deviceNs.replace(/^\//, '');
-      try {
-        publishOnce(ros, `/${ns}_control_pose/recapture_neutral`, 'std_msgs/Empty', {});
-        setRecaptureStatus(`sent at ${new Date().toLocaleTimeString()}`);
-      } catch (err) {
-        setRecaptureStatus(describeError(err, 'publish failed'));
-      }
-    };
-
     const isHovering = flightState != null && flightState >= 4;
     const isLanding = flightState === 6;
     const stateText = flightState == null ? '—'
@@ -1075,14 +1063,6 @@
           e(JointControlCard, { connected, deviceNs, names: jointNames, positions: jointPositions, onSetJoint: setJointAt, onResetAll: resetJoints }),
         ),
       }),
-      e('article', { className: 'card drac-action-card' },
-        e('h2', null, 'IMU Heading Recapture'),
-        e('p', { className: 'meta' }, `Resets the neutral heading reference for IMU-relative motion (direction_mode). Publishes to /${deviceNs.replace(/^\//, '')}_control_pose/recapture_neutral.`),
-        e('div', null,
-          e('button', { onClick: recaptureNeutral, disabled: !connected }, 'Recapture Neutral Heading'),
-        ),
-        recaptureStatus && e('p', { className: 'meta fc-status' }, recaptureStatus),
-      ),
       e('article', { className: 'card' },
         e('h2', null, `Device Joints (${deviceNs})`),
         deviceJoints && (deviceJoints.name || []).length > 0

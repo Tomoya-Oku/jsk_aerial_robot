@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Integrate left-stick tilt and both stick buttons into a DRAGON CoG target."""
+"""Integrate stick tilt (and, outside tps, both stick buttons for yaw) into a DRAGON CoG target.
+
+gripper/legacy: the left stick tilts and the stick presses rotate yaw.
+tps: the right stick tilts toward its direction seen from the camera while it is
+switched to attitude control; the left stick and presses belong to the camera.
+"""
 
 import time
 from threading import Lock
 
 import numpy as np
 import rospy
-from geometry_msgs.msg import QuaternionStamped
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, UInt8
@@ -22,7 +26,6 @@ class ControlAttitude:
         robot = '/' + rospy.get_param('~robot_name', 'dragon')
         device = rospy.get_param('~device_ns', '/dracomancer').rstrip('/')
         self.enabled = rospy.get_param('~enabled', False)
-        self.view_mode = rospy.get_param('~view_mode', False)
         self.rate_hz = float(rospy.get_param('~rate', 40.))
         self.joy_timeout = float(rospy.get_param('~joy_timeout', .1))
         self.deadzone = float(rospy.get_param('~deadzone', .05))
@@ -30,10 +33,14 @@ class ControlAttitude:
         cfg = rospy.get_param('~navigation', {})
         default_mode = rospy.get_param('~default_attitude_mode', 'legacy')
         attitude_mode = rospy.get_param('~attitude_mode', default_mode)
-        if attitude_mode not in ('gripper', 'legacy'):
-            raise ValueError('attitude_mode must be gripper or legacy')
-        self.gripper_tf = None
-        if not self.view_mode and attitude_mode == 'gripper':
+        if attitude_mode not in ('gripper', 'tps', 'legacy'):
+            raise ValueError('attitude_mode must be gripper, tps or legacy')
+        self.tps = attitude_mode == 'tps'
+        self.gripper_tf = self.camera_tf = None
+        if self.tps:
+            self.camera_tf = GripperTF(rospy.get_param('~tps_frame', 'tps_camera'),
+                                       rospy.get_param('~gripper_tf_timeout', .25))
+        elif attitude_mode == 'gripper':
             left = cfg['gripper']['left']
             self.rotation_axes = joystick_axes(left['rotation_axes'])
             self.gripper_tf = GripperTF(left['frame'], rospy.get_param('~gripper_tf_timeout', .25))
@@ -57,9 +64,12 @@ class ControlAttitude:
         self.low, self.high = limits.T
         self.hovering = False
         self.ready_at = None
-        self.odom = self.view_frame = None
+        self.odom = None
         self.left_input = None, None
+        self.right_input = None, None
         self.right_press = None
+        # Set by control_position.py when the right stick press switches to attitude control.
+        self.stick_attitude = False
         self.last_step = self.target = None
         self.state_lock = Lock()
 
@@ -71,8 +81,8 @@ class ControlAttitude:
         rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
         rospy.Subscriber(right_joy_topic, Joy, self.right_joystick, queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
-        if self.view_mode:
-            rospy.Subscriber(device + '/view_frame', QuaternionStamped, self.view_axes, queue_size=1)
+        if self.tps:
+            rospy.Subscriber(device + '/right_stick_attitude', Bool, self.set_stick_attitude, queue_size=1)
 
     def set_enabled(self, msg):
         enabled = bool(msg.data)
@@ -81,6 +91,12 @@ class ControlAttitude:
                 self.enabled = enabled
                 self.ready_at = None
 
+    def set_stick_attitude(self, msg):
+        with self.state_lock:
+            self.stick_attitude = bool(msg.data)
+            # Restart from the measured attitude when the stick is handed over.
+            self.target = None
+
     def flight_state(self, msg):
         hovering = msg.data == 5
         with self.state_lock:
@@ -88,30 +104,29 @@ class ControlAttitude:
                 self.hovering = hovering
                 self.ready_at = None
 
-    def joystick(self, msg):
+    def stick(self, msg):
+        """Return ((axes, receipt) or None, press receipt or None) for a Joy message."""
         received = time.monotonic()
         pressed = received if msg.buttons and msg.buttons[0] == 1 else None
         try:
-            axes = np.clip(vector(msg.axes, 2), -1., 1.)
+            axes = np.clip(vector(msg.axes[:2], 2), -1., 1.)
         except ValueError:
-            joy = None
-        else:
-            axes[np.abs(axes) < self.deadzone] = 0.
-            joy = axes, received
-        self.left_input = joy, pressed
+            return None, pressed
+        axes[np.abs(axes) < self.deadzone] = 0.
+        return (axes, received), pressed
+
+    def joystick(self, msg):
+        self.left_input = self.stick(msg)
 
     def right_joystick(self, msg):
-        self.right_press = time.monotonic() if msg.buttons and msg.buttons[0] == 1 else None
+        self.right_input = self.stick(msg)
+        self.right_press = self.right_input[1]
 
     def pressed(self, sample, received):
         return int(sample is not None and 0. <= received - sample <= self.joy_timeout)
 
     def cog_odom(self, msg):
         self.odom = msg, time.monotonic()
-
-    def view_axes(self, msg):
-        if msg.header.frame_id == 'world':
-            self.view_frame = msg, time.monotonic()
 
     @staticmethod
     def fresh(sample, now, received, timeout):
@@ -125,19 +140,22 @@ class ControlAttitude:
     def orientation(q):
         return quaternion_matrix([q.x, q.y, q.z, q.w])
 
-    def tilt_rate(self, joy, view_frame, now, received):
+    def tilt_rate(self, joy, now, received):
         if joy is None or not 0. <= received - joy[1] <= self.joy_timeout:
             return np.zeros(3)
         x, y = self.scale * joy[0]
         if not (x or y):
             return np.zeros(3)
+        if self.camera_tf is not None:
+            # Tilt toward the stick direction seen from the camera: forward (+y) rotates about
+            # the camera's left axis, right (-x) about its forward axis, both kept horizontal.
+            view = self.camera_tf.orientation(now)
+            yaw = np.arctan2(view[1, 0], view[0, 0])
+            c, s = np.cos(yaw), np.sin(yaw)
+            return np.array([[c, -s, 0.], [s, c, 0.], [0., 0., 1.]]) @ [-x, y, 0.]
         if self.gripper_tf is not None:
             return self.gripper_tf.orientation(now) @ self.rotation_axes @ [x, y]
-        if not self.view_mode:
-            return np.array([-y, x, 0.])
-        if self.fresh(view_frame, now, received, self.joy_timeout):
-            return self.orientation(view_frame[0].quaternion) @ [-y, x, 0.]
-        return np.zeros(3)
+        return np.array([-y, x, 0.])
 
     def command(self, now, received):
         if not self.enabled or not self.hovering:
@@ -149,8 +167,12 @@ class ControlAttitude:
         if received < self.ready_at:
             return None
 
-        odom, view_frame = self.odom, self.view_frame
+        odom = self.odom
         joy, left_press = self.left_input
+        if self.tps:
+            # The left stick and both presses steer the camera; only the right stick tilts.
+            joy = self.right_input[0] if self.stick_attitude else None
+            left_press = None
         if not self.fresh(odom, now, received, .25):
             self.last_step = None
             return None
@@ -160,10 +182,10 @@ class ControlAttitude:
         if not dt:
             return None
         # Presses rotate about world Z. Opposite simultaneous inputs cancel.
-        yaw = self.maximum * (self.pressed(left_press, received)
-                              - self.pressed(self.right_press, received))
+        yaw = 0. if self.tps else self.maximum * (self.pressed(left_press, received)
+                                                  - self.pressed(self.right_press, received))
         try:
-            omega = self.tilt_rate(joy, view_frame, now, received)
+            omega = self.tilt_rate(joy, now, received)
         except ValueError as error:
             # An unavailable gripper TF only prevents the tilt input.
             rospy.logwarn_throttle(3., 'attitude tilt held: %s', error)
