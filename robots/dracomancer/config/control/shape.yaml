@@ -37,8 +37,14 @@ shape:
       elbow_gain: [1, 1]
       shoulder_gain: [1, 1]
   # Static calibration in the fixed mounting / link4-tail frames [rad].
-  # Identity is a simulation starting point, not a measured axis alignment.
-  human_alignment: [0, 0, 0]
+  # The DRAGON centerline leaves the link4 tail along -x, while the operator's
+  # torso->shoulder line leaves along base_link +x (CAD +X is up, see the mount
+  # joint in dracomancer.urdf.xacro); yaw pi aligns the two roots. Like
+  # dual_human_alignment, the operator's frontal plane (CAD x/y) maps to the
+  # DRAGON x/y plane. Identity left the roots opposed (median reference RMSE
+  # 54 % vs 7 % of length).
+  # Simulation value, not a measured axis alignment.
+  human_alignment: [0, 0, 3.141592653589793]
   # dual_shape only (overrides human_alignment there): the operator's left-to-right
   # line meets DRAGON's FC +x axis and arms hanging down meet +y.
   dual_human_alignment: [0, 0, -1.5707963267948966]
@@ -46,8 +52,11 @@ shape:
   # v1.5 link4 tail, from dragon_common.xacro. Explicit model-dependent endpoint.
   dragon_tail: [0.474, 0, 0]
   samples: 20
-  # Uniform arc-length position weights; total weight is normalized to one.
-  weights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+  # Trapezoidal-rule arc-length weights (ends 0.5): the weighted sum approximates
+  # the continuous centerline L2 error with O(1/N^2) error, whereas uniform
+  # weights double-count the ends and leave an O(1/N) bias. Length must equal
+  # samples; total weight is normalized to one.
+  weights: [0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.5]
   continuity: 0.002
   rest_weight: 0.0002
   damping: 0.00001
