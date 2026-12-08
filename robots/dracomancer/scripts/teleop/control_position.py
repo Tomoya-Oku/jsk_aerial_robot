@@ -139,6 +139,8 @@ class ControlPose:
         # The right stick press switches it to attitude control (tps only); control_attitude.py follows.
         self.stick_attitude = False
         self.stick_pressed = False
+        # Tilting the stick can trigger its button, so count presses only near the center.
+        self.press_tilt = rospy.get_param('~press_tilt', .25)
         self.stick_mode_pub = rospy.Publisher(self.device_ns + '/right_stick_attitude', Bool,
                                               queue_size=1, latch=True)
         if self.navigation_mode == 'gripper':
@@ -219,7 +221,8 @@ class ControlPose:
         if self.navigation_mode == 'tps':
             # Toggle on the rising edge so that holding the press switches only once.
             pressed = bool(msg.buttons) and msg.buttons[0] == 1
-            if pressed and not self.stick_pressed:
+            centered = all(math.isfinite(v) and abs(v) < self.press_tilt for v in msg.axes[:2])
+            if pressed and not self.stick_pressed and centered:
                 self.stick_attitude = not self.stick_attitude
                 self.stick_mode_pub.publish(Bool(self.stick_attitude))
                 rospy.loginfo("right stick: %s control", "attitude" if self.stick_attitude else "position")

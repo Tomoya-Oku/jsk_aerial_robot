@@ -36,11 +36,14 @@ public:
             ros::package::getPath("dracomancer") + "/config/device/joystick_calibration.yaml")),
       rate_(params.param("rate", 40.)), timeout_(params.param("raw_timeout", 0.1)),
       center_duration_(params.param("center_duration", 2.)), range_duration_(params.param("range_duration", 5.)),
+      // A button level must persist this long [s]; tilting the stick can blip the button for 10-25 ms.
+      debounce_(params.param("button_debounce", 0.05)),
       save_(params.param("save_yaml", true)),
       load_(params.param("use_saved_calibration", true) && !params.param("force_calibration", false))
   {
-    if (!std::isfinite(rate_) || rate_ <= 0. || !std::isfinite(center_duration_) || !std::isfinite(range_duration_))
-      throw std::invalid_argument("invalid calibration rate/duration");
+    if (!std::isfinite(rate_) || rate_ <= 0. || !std::isfinite(center_duration_) || !std::isfinite(range_duration_) ||
+        !std::isfinite(debounce_) || debounce_ < 0.)
+      throw std::invalid_argument("invalid calibration rate/duration/button_debounce");
     data_.axes = params.param("axis_indices", std::vector<int>{0, 1});
     data_.invert = params.param("invert_axes", std::vector<int>{});
     data_.deadzone = params.param("deadzone", 0.05);
@@ -54,6 +57,12 @@ public:
       raw_ = message;
       stamp_ = ros::Time::now();
       received_ = ros::SteadyTime::now();
+      // Track when the raw level last changed for the debounced button.
+      if (*pressed(*message) != level_)
+      {
+        level_ = *pressed(*message);
+        level_since_ = received_;
+      }
     });
   }
 
@@ -244,7 +253,7 @@ private:
     ROS_INFO_STREAM("Saved calibration yaml: " << path_);
   }
 
-  void publish(const ros::Publisher& output) const
+  void publish(const ros::Publisher& output)
   {
     const auto values = axes();
     if (!values)
@@ -260,13 +269,17 @@ private:
         value = -value;
       message.axes.push_back(std::abs(value) < data_.deadzone ? 0. : std::clamp(value, -1., 1.));
     }
-    message.buttons = {static_cast<int>(*pressed(*raw_))};
+    if (level_ != button_ && (ros::SteadyTime::now() - level_since_).toSec() >= debounce_)
+      button_ = level_;
+    message.buttons = {static_cast<int>(button_)};
     output.publish(message);
   }
 
   std::string raw_topic_, scaled_topic_, path_;
-  double rate_, timeout_, center_duration_, range_duration_;
+  double rate_, timeout_, center_duration_, range_duration_, debounce_;
   bool save_, load_;
+  bool level_{false}, button_{false};  // latest raw level and debounced published level
+  ros::SteadyTime level_since_;
   Data data_;
   Raw::ConstPtr raw_;
   ros::Time stamp_;
