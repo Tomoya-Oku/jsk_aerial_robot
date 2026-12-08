@@ -54,7 +54,6 @@
     <arg name="panel" value="$(eval arg('rviz') and arg('pattern') == 'manual')"/>
     <arg name="assembly" value="$(arg assembly)"/>
     <arg name="mount_height" value="$(arg display_height)"/>
-    <arg name="start_control" value="false"/>
   </include>
   <include file="$(find dracomancer)/launch/shape.launch">
     <arg name="mapping_mode" value="$(arg mapping_mode)"/>

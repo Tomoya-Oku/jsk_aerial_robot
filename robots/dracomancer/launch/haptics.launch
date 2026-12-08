@@ -2,8 +2,7 @@
   <arg name="simulation" default="false"/>
   <arg name="headless" default="false"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="viewmode" default="default" doc="default: gripper-relative sticks; tps: camera-relative sticks with the Gazebo third-person camera."/>
-  <arg name="view" value="$(eval {'default': 'default', 'tps': 'tps'}[arg('viewmode')])"/>
+  <arg name="tps_mode" default="false" doc="true: camera-relative sticks with the Gazebo third-person camera (simulation)."/>
   <arg name="config" default="$(eval find('dracomancer') + ('/config/simulation/contact.yaml' if arg('simulation') else '/config/device/hardware.yaml'))"
        doc="Calibrated actuator YAML for hardware, or wall YAML for simulation."/>
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
@@ -16,7 +15,6 @@
   <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
   <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
   <arg name="spinal_ns" default="/dracomancer"/>
-  <arg name="dual_spinal" default="true"/>
   <arg name="world" default="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"
        doc="Gazebo world for simulation: a name in aerial_robot_simulation/gazebo_model/world (e.g. hula_hoop) or a .world path."/>
 
@@ -29,7 +27,7 @@
       <arg name="headless" value="$(arg headless)"/>
       <arg name="worldtype" value="$(arg world)"/>
       <!-- tps: gzclient follows the camera pose from tps_camera in pose.launch. -->
-      <arg name="viewmode" value="$(arg view)"/>
+      <arg name="tps_mode" value="$(arg tps_mode)"/>
     </include>
     <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
     <!-- Hoop markers for RViz and contact logs; exits quietly when the world has no hoops. -->
@@ -38,25 +36,42 @@
     </node>
   </group>
 
-  <!-- Reuse the integrated device, shape, pose, and force-feedback configuration. -->
+  <arg name="hardware" value="$(eval not arg('simulation'))"/>
+  <arg name="anchor_mode" value="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
+
+  <!-- Device side: viewer for simulation, Spinal hardware otherwise. -->
   <include file="$(find dracomancer)/launch/bringup.launch">
-    <arg name="backend" value="$(eval 'viewer' if arg('simulation') else 'hardware')"/>
+    <arg name="backend" value="$(eval 'hardware' if arg('hardware') else 'viewer')"/>
     <arg name="rviz" value="$(eval not arg('headless'))"/>
     <arg name="panel" value="$(eval not arg('headless'))"/>
-    <arg unless="$(arg simulation)" name="config" value="$(arg config)"/>
+    <arg if="$(arg hardware)" name="config" value="$(arg config)"/>
     <arg name="connect_fc" value="$(arg connect_fc)"/>
     <arg name="fc_serial_port" value="$(arg fc_serial_port)"/>
     <arg name="bridge_config" value="$(arg bridge_config)"/>
     <arg name="spinal_ns" value="$(arg spinal_ns)"/>
-    <arg name="dual_spinal" value="$(arg dual_spinal)"/>
-    <arg name="start_control" value="true"/>
-    <arg name="enabled" value="$(arg enabled)"/>
-    <arg name="viewmode" value="$(arg view)"/>
-    <arg name="enable_position_control" value="$(arg enable_position_control)"/>
+    <arg name="enable_haptics" value="$(arg enable_haptics)"/>
+  </include>
+
+  <!-- Control side: shape mapping, stick control, and force feedback. -->
+  <include file="$(find dracomancer)/launch/shape.launch">
     <arg name="mapping_mode" value="$(arg mapping_mode)"/>
     <arg name="shape_config" value="$(arg shape_config)"/>
-    <arg name="enable_haptics" value="$(arg enable_haptics)"/>
+    <arg name="enabled" value="$(arg enabled)"/>
     <arg name="use_contact_wrench" value="$(arg use_contact_wrench)"/>
+    <arg name="hardware" value="$(arg hardware)"/>
+  </include>
+  <include file="$(find dracomancer)/launch/pose.launch">
+    <arg if="$(arg hardware)" name="input_ns" value="$(arg spinal_ns)"/>
+    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="tps_mode" value="$(arg tps_mode)"/>
+    <arg name="enable_position_control" value="$(arg enable_position_control)"/>
+  </include>
+  <include if="$(arg enable_haptics)" file="$(find dracomancer)/launch/feedback.launch">
+    <arg name="mapping_mode" value="$(arg mapping_mode)"/>
+    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="hardware" value="$(arg hardware)"/>
   </include>
 
   <!-- Only the stock simulation configuration uses the model origin as a torso proxy. -->
