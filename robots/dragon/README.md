@@ -18,7 +18,7 @@
 
    - **simulation**: ``` $ roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false ```
 
-     **third-person view**: add `viewmode:=tps` to load the `tps_view` plugin into gzclient. The Gazebo camera then follows `/dragon/tps_camera/pose`, which the `tps_camera` node of `aerial_robot_simulation` publishes (e.g. `roslaunch dracomancer pose.launch viewmode:=tps`, also from another machine). That node keeps the camera on DRAGON, orbits it with a joystick, and publishes TF frame `tps_camera`.
+     **third-person view**: add `tps_mode:=true` to load the `tps_view` plugin into gzclient. The Gazebo camera then follows `/dragon/tps_camera/pose`, which the `tps_camera` node of `aerial_robot_simulation` publishes (e.g. `roslaunch dracomancer pose.launch tps_mode:=true`, also from another machine). That node keeps the camera on DRAGON, orbits it with a joystick, and publishes TF frame `tps_camera`.
 
 ## 2. tele-operation
    **note**: after the robot completely transforms to normal form
