@@ -12,7 +12,9 @@ Every replay segment (input motion + wait until DRAGON settles) is compressed
 to two seconds of video (one posture per 2 s; the speed-up against the
 simulated time is shown on screen). The sample points of the selected N are
 drawn on the centerlines and over both robots. Dracomancer is seen from the
-world +z (top), using the mount joint of dracomancer.urdf.xacro. The clip holds
+world +z (top), using the mount joint of dracomancer.urdf.xacro, and rotated
+by 180 deg about z. Each element is zoomed to fill its third of the frame
+(the zoom is printed in its caption). The clip holds
 --segments consecutive segments of one random motion and contains the segment
 with the largest settled free-end gap between the two N.
 
@@ -37,10 +39,13 @@ WIDTH, HEIGHT, FPS = 1600, 900, 20
 BACKGROUND, BAR = (0.20, 0.20, 0.23), (0.13, 0.13, 0.16)
 DRAGON_RED = (0.86, 0.10, 0.08)
 CYAN, ORANGE, GREEN = (0.20, 0.80, 0.95), (0.98, 0.55, 0.15), (0.45, 0.85, 0.35)
-SCALE = 1.3  # display length [m] of a length-normalized centerline
-HUMAN_SCALE = 1.3  # Dracomancer is drawn enlarged (stated in its caption)
-OFFSETS = {"dragon": -1.95, "lines": 0.0, "human": 2.0}  # group centers along screen x [m]
 VIEW_SCALE, VIEW_Y = 1.65, 0.2  # half height [m] and vertical centre of the view
+# Each element gets one third of the width; its zoom is the largest that keeps every frame of the
+# clip inside its slot (between the bottom captions and the centerline legend).
+SLOT_FILL = 0.96  # fraction of the slot used by an element
+BANDS = {"dragon": (0.11, 0.86), "lines": (0.11, 0.73), "human": (0.11, 0.86)}  # usable screen heights
+EXTENT_PERCENTILE = 99  # zoom from the 99th percentile of the per-frame extents (rare frames may clip)
+MESH_MARGIN = {"dragon": 0.22, "human": 0.12}  # mesh extent beyond the centerline [m] (rotors, links)
 SEGMENT_SECONDS = 2.0  # video seconds per replay segment
 LIFT = 2.0  # overlays are drawn above the meshes (top-down, parallel projection)
 
@@ -350,6 +355,59 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
         first = int(np.clip(k - 2 * segments // 3, 0, max(0, count - segments)))
         inputs_n, cmd_n, seg_n = selected[r]
         _, cmd_b, seg_b = base[r]
+        per_segment = int(round(FPS * SEGMENT_SECONDS))
+        plan = []  # (segment, selected-N index, reference index, simulated seconds of the segment)
+        for segment in range(first, min(first + segments, count)):
+            frames_n, frames_b = np.nonzero(seg_n == segment)[0], np.nonzero(seg_b == segment)[0]
+            for f in range(per_segment):  # each run at its own pace within the segment
+                plan.append((segment, frames_n[int(f * len(frames_n) / per_segment)],
+                             frames_b[int(f * len(frames_b) / per_segment)], len(frames_n) / 10.0))
+        # Dracomancer from the world +z, turned 180 deg about z, centred between the shoulders.
+        human_rotation = S.rpy_matrix([0, 0, np.pi]).dot(A.MOUNT)
+        shoulder_mid = np.array([0.606, 0.0, 0.118])
+        human_local = lambda values: (mapper.human.points(values) - shoulder_mid).dot(human_rotation.T)
+        # DRAGON and the centerlines are re-centred every frame on their bounding-box centre
+        # (2-D, normalized units); Dracomancer keeps one centre for the whole clip.
+        box_center = lambda pts: 0.5 * (pts.min(0) + pts.max(0))
+        frame_center = lambda d_n, d_b: np.r_[box_center(np.vstack([d_n, d_b])[:, :2]), 0.0]
+        sizes = {"dragon": [], "lines": [], "human": []}
+        human_points = []
+        for _, i, j, _ in plan:
+            d_n, d_b = shape(cmd_n[i])[0], shape(cmd_b[j])[0]
+            c = frame_center(d_n, d_b)
+            pts = np.vstack([d_n, d_b]) - c
+            sizes["dragon"].append(np.abs(pts[:, :2]).max(0) * length / 1000.0)
+            pts = np.vstack([pts, mapper.human_shape(inputs_n[i]) - c])
+            sizes["lines"].append(np.abs(pts[:, :2]).max(0))
+            # Both shoulders (and the base between them) are always drawn, also in the single-arm mode.
+            shoulders = (np.array([[0.606, 0.165, 0.118], [0.606, -0.165, 0.118]]) - shoulder_mid).dot(human_rotation.T)
+            human_points.append(np.vstack([human_local(inputs_n[i]), shoulders])[:, :2])
+        if mode == "shape":  # the unused left arm is drawn at its zero pose
+            ghost = link_poses(human, {})
+            ghost = np.array([pose[:3, 3] for name, pose in ghost.items() if name.startswith("left_")])
+            human_points.append(((ghost - shoulder_mid).dot(human_rotation.T))[:, :2])
+        human_center = box_center(np.vstack(human_points))
+        sizes["human"] = [np.abs(np.vstack([p, human_points[-1]]) - human_center).max(0) if mode == "shape"
+                          else np.abs(p - human_center).max(0) for p in human_points]
+        extent = {key: np.percentile(np.asarray(v), EXTENT_PERCENTILE, axis=0) + MESH_MARGIN.get(key, 0.0)
+                  for key, v in sizes.items()}
+        half_width = VIEW_SCALE * WIDTH / HEIGHT
+        world_y = lambda v: VIEW_Y - VIEW_SCALE + 2 * VIEW_SCALE * v
+        order = ("dragon", "lines", "human")
+        band_half = {key: 0.5 * (world_y(BANDS[key][1]) - world_y(BANDS[key][0])) for key in order}
+        # Slot widths in proportion to the width each element needs when it fills its band height,
+        # so wide elements (DRAGON) get wider slots and every element is as large as possible.
+        need = {key: extent[key][0] * band_half[key] / max(extent[key][1], 1e-6) for key in order}
+        widths = {key: 2 * half_width * need[key] / sum(need.values()) for key in order}
+        OFFSETS, left = {}, -half_width
+        for key in order:
+            OFFSETS[key] = left + widths[key] / 2
+            left += widths[key]
+        slot_y, zoom = {}, {}
+        for key in order:
+            slot_y[key] = 0.5 * (world_y(BANDS[key][0]) + world_y(BANDS[key][1]))
+            slot = np.array([widths[key] / 2, band_half[key]]) * SLOT_FILL
+            zoom[key] = float(np.min(slot / np.maximum(extent[key], 1e-6)))
 
         window = vtk.vtkRenderWindow()
         window.SetOffScreenRendering(1)
@@ -378,15 +436,14 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
         _text(renderer, "Top-down view", 0.5, 0.965, 26)
         status = _text(renderer, "", 0.5, 0.895, 18, bold=False)
         # Captions under each element (screen x of each group centre).
-        half_width = VIEW_SCALE * WIDTH / HEIGHT
         screen_x = lambda x: (x + half_width) / (2 * half_width)
         for key, label in (("dragon", "DRAGON"), ("lines", "Centerline"), ("human", "Dracomancer")):
             _text(renderer, label, screen_x(OFFSETS[key]), 0.062, 26)
-        _text(renderer, "red: N = %d,  white: N = %d" % (n, reference), screen_x(OFFSETS["dragon"]), 0.022, 15,
-              bold=False)
+        _text(renderer, "red: N = %d,  white: N = %d,  drawn x%.2f" % (n, reference, zoom["dragon"]),
+              screen_x(OFFSETS["dragon"]), 0.022, 15, bold=False)
         _text(renderer, "dots: %d sample points" % n, screen_x(OFFSETS["lines"]), 0.022, 15, bold=False)
-        _text(renderer, "top view (world +z), drawn x%.1f" % HUMAN_SCALE, screen_x(OFFSETS["human"]), 0.022, 15,
-              bold=False)
+        _text(renderer, "top view (world +z, turned 180 deg), drawn x%.2f" % zoom["human"],
+              screen_x(OFFSETS["human"]), 0.022, 15, bold=False)
         # Centerline legend right above the centerline group.
         for row, (label, color) in enumerate((("\u2014 Dracomancer (target)", CYAN),
                                               ("\u2014 DRAGON, N = %d" % n, ORANGE),
@@ -417,12 +474,11 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
                 frame[:3, 3] = poses["inter_joint2"][:3, 3]
             return np.linalg.inv(frame)
 
-        # Dracomancer seen from the world +z: base_link -> world by the mount joint, centred between
-        # the shoulders (world x = operator's right -> screen right, world y = forward -> screen up).
         human_place = np.eye(4)
-        human_place[:3, :3] = HUMAN_SCALE * A.MOUNT
-        human_place[:3, 3] = [OFFSETS["human"], 0, 0] - HUMAN_SCALE * A.MOUNT.dot([0.606, 0.0, 0.118])
-        line_place = lambda d, c: SCALE * (d - c) + np.array([OFFSETS["lines"], 0, 0])
+        human_place[:3, :3] = zoom["human"] * human_rotation
+        human_place[:3, 3] = ([OFFSETS["human"], slot_y["human"], 0] - zoom["human"] * human_rotation.dot(shoulder_mid)
+                              - zoom["human"] * np.r_[human_center, 0.0])
+        line_place = lambda d, c: zoom["lines"] * (d - c) + np.array([OFFSETS["lines"], slot_y["lines"], 0])
         apply = lambda pose, pts: pts.dot(pose[:3, :3].T) + pose[:3, 3]
         sampler = S.make_mapper(human, dragon, dict(config, samples=n, weights=P.trapezoid(n)),
                                 P.STARTUP, mode, simulation=True)
@@ -438,20 +494,15 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
         grab.SetInput(window)
         grab.ReadFrontBufferOff()
         from vtk.util.numpy_support import vtk_to_numpy
-        per_segment = int(round(FPS * SEGMENT_SECONDS))
-        for segment in range(first, min(first + segments, count)):
-            frames_n, frames_b = np.nonzero(seg_n == segment)[0], np.nonzero(seg_b == segment)[0]
-            simulated = len(frames_n) / 10.0  # 10 Hz solve instants of the selected-N run
-            for f in range(per_segment):  # each run at its own pace within the segment
-                i = frames_n[int(f * len(frames_n) / per_segment)]
-                j = frames_b[int(f * len(frames_b) / per_segment)]
+        for segment, i, j, simulated in plan:
+            if True:
                 waiting = i > 0 and inputs_n[i] == inputs_n[i - 1]
                 values = inputs_n[i]
                 d_n, d_b = shape(cmd_n[i])[0], shape(cmd_b[j])[0]
                 # Center both groups on the selected-N DRAGON centerline (the frame origin is at its root).
-                center = d_n.mean(0)
-                shift = _rz(0, OFFSETS["dragon"])
-                shift[:3, 3] -= center * length / 1000.0
+                center = frame_center(d_n, d_b)
+                shift = np.diag([zoom["dragon"]] * 3 + [1.0])
+                shift[:3, 3] = [OFFSETS["dragon"], slot_y["dragon"], 0] - zoom["dragon"] * center * length / 1000.0
                 dragon_main.update(dict(zip(S.DRAGON_JOINTS, cmd_n[i])), shift.dot(fc(cmd_n[i])))
                 dragon_ghost.update(dict(zip(S.DRAGON_JOINTS, cmd_b[j])), shift.dot(fc(cmd_b[j])))
                 dracomancer.update(values, human_place)
