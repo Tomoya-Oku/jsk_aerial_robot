@@ -284,10 +284,6 @@ def plot_shift(shifts, tolerance, length, stem, formats, ylabel="DRAGON centerli
         ax.fill_between(SAMPLES, p5, p95, color=COLORS[mode], alpha=0.2, lw=0, zorder=2)
         ax.plot(SAMPLES, median, "o-", ms=2.5, lw=1.2, color=COLORS[mode], zorder=3)
         ax.plot(SAMPLES, p95, "--", lw=1.0, color=COLORS[mode], zorder=3)
-        # Values above the fixed range (very small N) are marked at the edge.
-        edge = p95 > top
-        ax.plot(np.asarray(SAMPLES)[edge], np.full(edge.sum(), top), "^", ms=5,
-                color=COLORS[mode], clip_on=False, zorder=4)
     n = max(chosen(shifts[mode], tolerance) or SAMPLES[-1] for mode in MODES)
     ax.axvline(n, color="k", lw=0.8, ls=":", zorder=1)
     ax.annotate("$N$ = %d" % n, (n, top), xytext=(4, -4), textcoords="offset points", va="top")
