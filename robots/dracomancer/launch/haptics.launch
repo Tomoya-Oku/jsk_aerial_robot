@@ -1,80 +1,25 @@
 <launch>
-  <arg name="simulation" default="false"/>
-  <arg name="headless" default="false"/>
-  <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="tps_mode" default="false" doc="true: camera-relative sticks with the Gazebo third-person camera (simulation)."/>
-  <arg name="config" default="$(eval find('dracomancer') + ('/config/simulation/contact.yaml' if arg('simulation') else '/config/device/hardware.yaml'))"
-       doc="Calibrated actuator YAML for hardware, or wall YAML for simulation."/>
-  <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
-  <arg name="shape_config" default="$(arg stock_shape_config)"/>
-  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
-  <arg name="enable_haptics" default="$(eval not arg('simulation'))"/>
-  <arg name="enable_position_control" default="$(arg simulation)"/>
-  <arg name="connect_fc" default="false"/>
-  <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
-  <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
-  <arg name="spinal_ns" default="/dracomancer"/>
-  <arg name="world" default="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"
-       doc="Gazebo world for simulation: a name in aerial_robot_simulation/gazebo_model/world (e.g. hula_hoop) or a .world path."/>
+  <!-- Force feedback from DRAGON to Dracomancer. Start bringup.launch (device), shape.launch and
+       pose.launch separately, or use teleop.launch for the whole set. -->
+  <arg name="robot_ns" default="dracomancer" doc="Dracomancer device namespace"/>
+  <arg name="target_ns" default="dragon" doc="DRAGON namespace"/>
+  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint (same as shape.launch)"/>
+  <arg name="anchor_mode" default="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')" doc="none, tail, mid (same as pose.launch)"/>
+  <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
+  <arg name="hardware" default="true" doc="Real Dracomancer: send the torque to the driver's haptic input."/>
+  <arg name="enable_haptics" default="true" doc="Run force feedback. With hardware, the driver outputs it only while the panel HOLD is pressed."/>
 
-  <group if="$(arg simulation)">
-    <rosparam file="$(arg config)" command="load" ns="dracomancer/contact"/>
-    <include file="$(find dragon)/launch/bringup.launch">
-      <arg name="real_machine" value="false"/>
-      <arg name="simulation" value="true"/>
-      <arg name="mujoco" value="false"/>
-      <arg name="headless" value="$(arg headless)"/>
-      <arg name="worldtype" value="$(arg world)"/>
-      <!-- tps: gzclient follows the camera pose from tps_camera in pose.launch. -->
-      <arg name="tps_mode" value="$(arg tps_mode)"/>
-    </include>
-    <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
-    <!-- Hoop markers for RViz and contact logs; exits quietly when the world has no hoops. -->
-    <node pkg="dracomancer" type="scenario.py" args="hoops" name="hula_hoop" output="screen">
-      <param name="world" value="$(arg world)"/>
-    </node>
-  </group>
+  <!-- Device-level torque source, read at runtime by the hardware driver and the panel:
+       true takes the haptic torque (HOLD required), false the manual panel torque. -->
+  <param name="/$(arg robot_ns)/haptic_feedback" value="$(eval arg('hardware') and arg('enable_haptics'))"/>
 
-  <arg name="hardware" value="$(eval not arg('simulation'))"/>
-  <arg name="anchor_mode" value="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
-
-  <!-- Device side: viewer for simulation, Spinal hardware otherwise. -->
-  <include file="$(find dracomancer)/launch/bringup.launch">
-    <arg name="backend" value="$(eval 'hardware' if arg('hardware') else 'viewer')"/>
-    <arg name="rviz" value="$(eval not arg('headless'))"/>
-    <arg name="panel" value="$(eval not arg('headless'))"/>
-    <arg if="$(arg hardware)" name="config" value="$(arg config)"/>
-    <arg name="connect_fc" value="$(arg connect_fc)"/>
-    <arg name="fc_serial_port" value="$(arg fc_serial_port)"/>
-    <arg name="bridge_config" value="$(arg bridge_config)"/>
-    <arg name="spinal_ns" value="$(arg spinal_ns)"/>
-    <arg name="enable_haptics" value="$(arg enable_haptics)"/>
-  </include>
-
-  <!-- Control side: shape mapping, stick control, and force feedback. -->
-  <include file="$(find dracomancer)/launch/shape.launch">
-    <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-    <arg name="shape_config" value="$(arg shape_config)"/>
-    <arg name="enabled" value="$(arg enabled)"/>
-    <arg name="hardware" value="$(arg hardware)"/>
-  </include>
-  <include file="$(find dracomancer)/launch/pose.launch">
-    <arg if="$(arg hardware)" name="input_ns" value="$(arg spinal_ns)"/>
-    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
-    <arg name="shape_config" value="$(arg shape_config)"/>
-    <arg name="tps_mode" value="$(arg tps_mode)"/>
-    <arg name="enable_position_control" value="$(arg enable_position_control)"/>
-  </include>
-  <include if="$(arg enable_haptics)" file="$(find dracomancer)/launch/feedback.launch">
-    <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
-    <arg name="shape_config" value="$(arg shape_config)"/>
-    <arg name="hardware" value="$(arg hardware)"/>
-  </include>
-
-  <!-- Only the stock simulation configuration uses the model origin as a torso proxy. -->
-  <group if="$(eval arg('simulation') and arg('shape_config') == arg('stock_shape_config'))">
-    <rosparam param="/dracomancer_control_joint_angle/shape/torso_point">[0, 0, 0]</rosparam>
-    <rosparam param="/dracomancer_feedback/shape/torso_point" if="$(arg enable_haptics)">[0, 0, 0]</rosparam>
-  </group>
+  <node if="$(arg enable_haptics)" pkg="dracomancer" type="feedback.py" name="$(arg robot_ns)_feedback" output="screen">
+    <param name="device_ns" value="/$(arg robot_ns)" />
+    <param name="robot_name" value="$(arg target_ns)" />
+    <param name="mapping_mode" value="$(arg mapping_mode)" />
+    <param name="anchor_mode" value="$(arg anchor_mode)" />
+    <param name="hardware" value="$(arg hardware)"/>
+    <remap if="$(arg hardware)" from="/$(arg robot_ns)/torque_cmd" to="/$(arg robot_ns)/haptic_torque"/>
+    <rosparam command="load" file="$(arg shape_config)" />
+  </node>
 </launch>

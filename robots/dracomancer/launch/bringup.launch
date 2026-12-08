@@ -16,9 +16,6 @@
   <arg name="connect_fc" default="true" doc="Start the Spinal rosserial bridge for hardware and preview."/>
   <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
   <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
-  <!-- Device-side safety mode: the hardware driver takes haptic torque (from feedback.launch) only
-       while the panel HOLD is pressed, instead of manual panel torque. -->
-  <arg name="enable_haptics" default="false" doc="hardware: haptic torque output with the panel HOLD."/>
 
   <arg name="both_arm" default="true" doc="preview: read both arms (true) or the right arm only (false)."/>
   <arg name="publish_measured" default="true" doc="Publish selected preview arms under spinal_ns/measured_joint_states; set false to view without commanding DRAGON."/>
@@ -80,7 +77,6 @@
       <rosparam command="load" file="$(arg config)"/>
       <param name="dual_spinal" value="true"/>
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
-      <param name="haptic_feedback" value="$(arg enable_haptics)"/>
     </node>
     <node if="$(eval arg('selected') == 'preview')" pkg="dracomancer" type="observe" name="observe" required="true" output="screen">
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
@@ -92,7 +88,6 @@
     </node>
     <node if="$(eval arg('panel') and arg('selected') != 'preview')" pkg="dracomancer" type="panel.py" name="panel" output="screen">
       <remap unless="$(eval arg('selected') == 'hardware')" from="joint_states" to="joint_cmd"/>
-      <param name="haptic_feedback" value="$(eval arg('selected') == 'hardware' and arg('enable_haptics'))"/>
     </node>
     <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg centerline)">
       <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
@@ -101,6 +96,6 @@
           args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
   </group>
 
-  <!-- Control runs separately: shape.launch (shape), pose.launch (sticks), feedback.launch (haptics).
-       haptics.launch starts the whole set. -->
+  <!-- Control runs separately: shape.launch (shape), pose.launch (sticks), haptics.launch (force feedback).
+       teleop.launch starts the three together. The driver and the panel follow /<robot_ns>/haptic_feedback. -->
 </launch>
