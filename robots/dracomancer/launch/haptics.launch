@@ -28,6 +28,8 @@
       <arg name="mujoco" value="false"/>
       <arg name="headless" value="$(arg headless)"/>
       <arg name="worldtype" value="$(arg world)"/>
+      <!-- tps: gzclient follows the camera pose from tps_camera in pose.launch. -->
+      <arg name="viewmode" value="$(arg view)"/>
     </include>
     <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
     <!-- Hoop markers for RViz and contact logs; exits quietly when the world has no hoops. -->

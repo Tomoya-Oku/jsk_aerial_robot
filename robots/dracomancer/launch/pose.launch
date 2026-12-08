@@ -56,7 +56,8 @@
   </node>
 
   <!-- tps: the left stick orbits the Gazebo GUI camera around DRAGON, and its TF frame tps_camera
-       orients the right stick. It talks to gzclient, so run this on the PC that shows Gazebo. -->
+       orients the right stick. The pose reaches gzclient over ROS (/<robot_ns>/tps_camera/pose), so
+       this may run on another machine; Gazebo needs viewmode:=tps (dragon bringup) to follow it. -->
   <node if="$(eval arg('view') == 'tps')" pkg="aerial_robot_simulation" type="tps_camera"
         name="tps_camera" ns="$(arg robot_ns)" output="screen">
     <remap from="joy" to="$(arg input_prefix)/joystick/scaled/left" />
