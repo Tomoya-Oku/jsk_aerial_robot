@@ -28,9 +28,6 @@
       <arg name="mujoco" value="false"/>
       <arg name="headless" value="$(arg headless)"/>
       <arg name="worldtype" value="$(arg world)"/>
-      <!-- The left stick orbits the third-person camera in tps. -->
-      <arg name="viewmode" value="$(arg view)"/>
-      <arg name="view_joy" value="$(arg spinal_ns)/joystick/scaled/left"/>
     </include>
     <node pkg="dracomancer" type="scenario.py" args="wall" name="contact_wall" output="screen"/>
     <!-- Hoop markers for RViz and contact logs; exits quietly when the world has no hoops. -->

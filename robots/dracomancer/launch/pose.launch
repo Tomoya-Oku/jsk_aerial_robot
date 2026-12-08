@@ -54,4 +54,12 @@
     <param name="attitude_mode" value="tps" if="$(eval arg('view') == 'tps')" />
     <param name="angular_speed" type="str" value="$(arg angular_speed)" />
   </node>
+
+  <!-- tps: the left stick orbits the Gazebo GUI camera around DRAGON, and its TF frame tps_camera
+       orients the right stick. It talks to gzclient, so run this on the PC that shows Gazebo. -->
+  <node if="$(eval arg('view') == 'tps')" pkg="aerial_robot_simulation" type="tps_camera"
+        name="tps_camera" ns="$(arg robot_ns)" output="screen">
+    <remap from="joy" to="$(arg input_prefix)/joystick/scaled/left" />
+    <remap from="odom" to="uav/cog/odom" />
+  </node>
 </launch>
