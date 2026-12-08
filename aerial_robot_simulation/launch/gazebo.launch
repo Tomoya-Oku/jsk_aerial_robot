@@ -9,9 +9,10 @@
   <!-- A bare name (no '/' and no .world suffix) refers to gazebo_model/world/<name>.world;
        anything else is passed to Gazebo unchanged for backward compatibility. -->
   <arg name="world_file" value="$(eval arg('worldtype') if ('/' in arg('worldtype') or arg('worldtype').endswith('.world')) else find('aerial_robot_simulation') + '/gazebo_model/world/' + arg('worldtype') + '.world')" />
-  <arg name="viewmode" default="default" doc="GUI camera: default (free) or tps (follows the robot and orbits with view_joy)." />
+  <arg name="viewmode" default="default" doc="GUI camera: default (free) or tps (follows the pose that the tps_camera node publishes)." />
   <arg name="view" value="$(eval {'default': 'default', 'tps': 'tps'}[arg('viewmode')])" />
-  <arg name="view_joy" default="joy" doc="sensor_msgs/Joy topic that orbits the tps camera; button 0 resets the view." />
+  <!-- tps replaces the stock gzclient with one that loads the tps_view plugin. -->
+  <arg name="tps_gui" value="$(eval arg('view') == 'tps' and arg('gui') and arg('launch_gazebo'))" />
   <arg name="spawn_x" default="0.0"/>
   <arg name="spawn_y" default="0.0"/>
   <arg name="spawn_z" default="0.0"/>
@@ -21,7 +22,7 @@
   <include file="$(find gazebo_ros)/launch/empty_world.launch" if="$(arg launch_gazebo)">
     <arg name="world_name" value="$(arg world_file)"/>
     <arg name="debug" value="false" />
-    <arg name="gui" value="$(arg gui)" />
+    <arg name="gui" value="$(eval arg('gui') and not arg('tps_gui'))" />
     <arg name="paused" value="false"/>
     <arg name="use_sim_time" value="true"/>
     <arg name="headless" value="false"/>
@@ -33,11 +34,10 @@
   <node name="$(anon urdf_spawner)" pkg="gazebo_ros" type="spawn_model" respawn="false" output="screen"
         args="-urdf -model $(arg robot_ns) -x $(arg spawn_x) -y $(arg spawn_y) -z $(arg spawn_z) -Y $(arg spawn_yaw) -param $(arg robot_ns)/robot_description"/>
 
-  <!-- Third-person camera: keeps the GUI view on the robot and broadcasts TF frame tps_camera. -->
-  <node if="$(eval arg('view') == 'tps' and arg('gui') and arg('launch_gazebo'))"
-        pkg="aerial_robot_simulation" type="tps_camera" name="tps_camera" ns="$(arg robot_ns)" output="screen">
-    <remap from="joy" to="$(arg view_joy)" />
-    <remap from="odom" to="uav/cog/odom" />
+  <!-- Third-person view: the camera follows /<robot_ns>/tps_camera/pose. The tps_camera node
+       (e.g. from dracomancer pose.launch viewmode:=tps) may run on another machine. -->
+  <node if="$(arg tps_gui)" name="gazebo_gui" pkg="gazebo_ros" type="gzclient" args="-g libtps_view.so" output="screen">
+    <param name="tps_camera_topic" value="/$(arg robot_ns)/tps_camera/pose" />
   </node>
 
   <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false"

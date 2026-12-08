@@ -1,13 +1,13 @@
 // Third-person (TPS) camera for the Gazebo GUI.
-// Keeps the user camera aimed at the robot, orbits it with a joystick, and
-// broadcasts the camera pose as TF so that teleoperation can move along the view.
+// Keeps the camera aimed at the robot, orbits it with a joystick, publishes the pose on
+// ~pose for the gzclient plugin tps_view, and broadcasts it as TF so that teleoperation
+// can move along the view. Only ROS is used, so this node may run on another machine.
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <vector>
 
-#include <gazebo/gazebo_client.hh>
-#include <gazebo/msgs/msgs.hh>
-#include <gazebo/transport/transport.hh>
+#include <geometry_msgs/PoseStamped.h>
 #include <ignition/math/Pose3.hh>
 #include <nav_msgs/Odometry.h>
 #include <ros/ros.h>
@@ -18,8 +18,7 @@
 class TpsCamera
 {
 public:
-  TpsCamera(ros::NodeHandle& nh, ros::NodeHandle& pnh, gazebo::transport::PublisherPtr camera)
-    : camera_(camera)
+  TpsCamera(ros::NodeHandle& nh, ros::NodeHandle& pnh)
   {
     // Defaults are the standard behaviour; launch files only select the joystick and robot.
     distance_ = pnh.param("distance", 4.0);
@@ -38,6 +37,7 @@ public:
 
     joy_sub_ = nh.subscribe("joy", 1, &TpsCamera::joyCallback, this);
     odom_sub_ = nh.subscribe("odom", 1, &TpsCamera::odomCallback, this);
+    pose_pub_ = pnh.advertise<geometry_msgs::PoseStamped>("pose", 1);
     // Wall timer: the view must stay responsive even while simulation time is paused.
     timer_ = nh.createWallTimer(ros::WallDuration(1.0 / pnh.param("rate", 50.0)), &TpsCamera::update, this);
   }
@@ -101,17 +101,31 @@ private:
     eye.Z(std::max(eye.Z(), min_height_));  // never look from below the ground
     const ignition::math::Quaterniond rotation(0.0, pitch_, yaw_);
 
-    gazebo::msgs::Pose pose;
-    gazebo::msgs::Set(&pose, ignition::math::Pose3d(eye, rotation));
-    camera_->Publish(pose);
+    const ros::Time stamp = ros::Time::now();
+    geometry_msgs::PoseStamped pose;
+    pose.header.stamp = stamp;
+    pose.header.frame_id = "world";
+    pose.pose.position.x = eye.X();
+    pose.pose.position.y = eye.Y();
+    pose.pose.position.z = eye.Z();
+    pose.pose.orientation.x = rotation.X();
+    pose.pose.orientation.y = rotation.Y();
+    pose.pose.orientation.z = rotation.Z();
+    pose.pose.orientation.w = rotation.W();
+    pose_pub_.publish(pose);
 
+    // The wall timer outpaces simulation time (and time stands still before /clock),
+    // so send TF only when the stamp advances; tf rejects repeated stamps with warnings.
+    if (stamp <= tf_stamp_)
+      return;
+    tf_stamp_ = stamp;
     tf::Transform transform(tf::Quaternion(rotation.X(), rotation.Y(), rotation.Z(), rotation.W()),
                             tf::Vector3(eye.X(), eye.Y(), eye.Z()));
-    broadcaster_.sendTransform(tf::StampedTransform(transform, ros::Time::now(), "world", frame_));
+    broadcaster_.sendTransform(tf::StampedTransform(transform, stamp, "world", frame_));
   }
 
-  gazebo::transport::PublisherPtr camera_;
   ros::Subscriber joy_sub_, odom_sub_;
+  ros::Publisher pose_pub_;
   ros::WallTimer timer_;
   tf::TransformBroadcaster broadcaster_;
   std::string frame_;
@@ -124,37 +138,22 @@ private:
   bool pressed_{false}, reset_{false}, initialized_{false}, has_target_{false};
   ignition::math::Vector3d target_;
   double robot_yaw_{0.0}, yaw_{0.0}, pitch_{0.0};
+  ros::Time tf_stamp_;
 };
 
 int main(int argc, char** argv)
 {
   ros::init(argc, argv, "tps_camera");
   ros::NodeHandle nh, pnh("~");
-
-  // Gazebo can start after this node; retry until its master accepts the client.
-  while (ros::ok() && !gazebo::client::setup(argc, argv))
-  {
-    ROS_WARN_THROTTLE(5.0, "tps_camera: waiting for the Gazebo master");
-    ros::WallDuration(1.0).sleep();
-  }
-  if (!ros::ok())
-    return 0;
-  gazebo::transport::NodePtr node(new gazebo::transport::Node());
-  node->Init();
-  // gzclient's user camera follows poses on this topic.
-  auto camera = node->Advertise<gazebo::msgs::Pose>("~/user_camera/joy_pose");
-
-  int status = 0;
   try
   {
-    TpsCamera tps(nh, pnh, camera);
+    TpsCamera tps(nh, pnh);
     ros::spin();
   }
   catch (const std::exception& error)
   {
     ROS_FATAL_STREAM(error.what());
-    status = 1;
+    return 1;
   }
-  gazebo::client::shutdown();
-  return status;
+  return 0;
 }
