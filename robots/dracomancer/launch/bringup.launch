@@ -20,10 +20,8 @@
        while the panel HOLD is pressed, instead of manual panel torque. -->
   <arg name="enable_haptics" default="false" doc="hardware: haptic torque output with the panel HOLD."/>
 
-  <arg name="assembly" default="false"/>
   <arg name="both_arm" default="true" doc="preview: read both arms (true) or the right arm only (false)."/>
   <arg name="publish_measured" default="true" doc="Publish selected preview arms under spinal_ns/measured_joint_states; set false to view without commanding DRAGON."/>
-  <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
 
   <!-- Spinal bridge (hardware and preview): rosserial link, servo monitor, and joystick decoders. -->
   <group ns="$(arg spinal_ns)" if="$(eval arg('selected') in ['hardware', 'preview'] and arg('connect_fc'))">
@@ -68,7 +66,7 @@
   </include>
 
   <group ns="$(arg robot_ns)">
-    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height) assembly:=$(arg assembly_view)"/>
+    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height)"/>
     <rosparam command="load" file="$(find dracomancer)/config/model/joints.yaml"/>
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher"/>
     <group if="$(eval arg('selected') == 'gazebo')">

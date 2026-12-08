@@ -2,16 +2,10 @@
 <robot name="dracomancer" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="robot_ns" default="dracomancer" />
   <xacro:arg name="mount_height" default="0.0" />
-  <xacro:arg name="assembly" default="false" />
   <!-- Center of the CAD back structure's bounding box in base_link. -->
   <xacro:property name="back_center_height" value="0.45881399512291" />
   <xacro:property name="back_center_depth" value="0.0744999975431695" />
 
-  <xacro:if value="$(arg assembly)">
-    <xacro:include filename="dracomancer.urdf" />
-  </xacro:if>
-
-<xacro:unless value="$(arg assembly)">
   <!-- Geometry, inertias and joint frames match dracomancer.urdf. Gazebo uses boxes fitted to the STL bounds. -->
   <link name="base_link">
     <inertial>
@@ -666,7 +660,6 @@
       <robotSimType>gazebo_ros_control/DefaultRobotHWSim</robotSimType>
     </plugin>
   </gazebo>
-</xacro:unless>
 
   <link name="world" />
   <joint name="mount" type="fixed">
