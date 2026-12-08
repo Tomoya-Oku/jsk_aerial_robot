@@ -2,7 +2,7 @@
   <arg name="device_ns" default="dracomancer" />
   <arg name="input_ns" default="/$(arg device_ns)" doc="Namespace of the standard joystick topics."/>
   <arg name="input_prefix" value="$(eval arg('input_ns').rstrip('/'))"/>
-  <arg name="calibrate_joysticks" default="false" doc="Start calibrated publishers when using a raw source without bridge.launch."/>
+  <arg name="calibrate_joysticks" default="false" doc="Start calibrated publishers when using a raw source without the bringup.launch Spinal bridge."/>
   <arg name="robot_ns" default="dragon" />
   <arg name="anchor_mode" default="none" />
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml" />
@@ -12,7 +12,7 @@
   <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds." />
   <arg name="angular_speed" default="" doc="Maximum joystick rotation speed in rad/s. Empty uses the configured speeds." />
 
-  <!-- bridge.launch normally owns the scaled topics. Raw-only sources can start publishers here. -->
+  <!-- The bringup.launch Spinal bridge normally owns the scaled topics. Raw-only sources can start publishers here. -->
   <group if="$(arg calibrate_joysticks)">
     <node pkg="dracomancer" type="joystick" name="$(arg device_ns)_calibrate_joystick" output="screen">
       <param name="js_raw_topic" value="$(arg input_prefix)/joystick/raw/right"/>
