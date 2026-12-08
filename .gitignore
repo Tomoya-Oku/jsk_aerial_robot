@@ -121,3 +121,13 @@ logs/
 .history/
 bags/
 *.bag
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.bag
+*.bag.active
+*.log
+*.tmp
+*.bak
+*~
