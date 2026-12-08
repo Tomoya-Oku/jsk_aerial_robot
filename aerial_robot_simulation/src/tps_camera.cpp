@@ -31,6 +31,8 @@ public:
     invert_pitch_ = pnh.param("invert_pitch", false);
     min_height_ = pnh.param("min_height", 0.1);
     joy_timeout_ = pnh.param("joy_timeout", 0.2);
+    // Tilting the stick can trigger its button, so a reset needs the stick near the center.
+    press_tilt_ = pnh.param("press_tilt", 0.25);
     frame_ = pnh.param<std::string>("frame", "tps_camera");
     if (!(distance_ > 0) || !(min_pitch_ < max_pitch_) || default_pitch_ < min_pitch_ || default_pitch_ > max_pitch_)
       throw std::invalid_argument("tps_camera: invalid distance or pitch range");
@@ -49,7 +51,10 @@ private:
     joy_received_ = ros::WallTime::now();
     // The stick press (button 0) resets the view behind the robot on its rising edge.
     const bool pressed = !msg->buttons.empty() && msg->buttons[0] == 1;
-    if (pressed && !pressed_)
+    bool centered = true;
+    for (std::size_t i = 0; i < std::min<std::size_t>(msg->axes.size(), 2); ++i)
+      centered = centered && std::isfinite(msg->axes[i]) && std::abs(msg->axes[i]) < press_tilt_;
+    if (pressed && !pressed_ && centered)
       reset_ = true;
     pressed_ = pressed;
   }
@@ -130,7 +135,7 @@ private:
   tf::TransformBroadcaster broadcaster_;
   std::string frame_;
   double distance_, default_pitch_, min_pitch_, max_pitch_, yaw_rate_, pitch_rate_, deadzone_, min_height_,
-      joy_timeout_;
+      joy_timeout_, press_tilt_;
   bool invert_pitch_;
 
   std::vector<float> axes_;
