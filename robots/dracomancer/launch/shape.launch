@@ -7,7 +7,6 @@
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
   <arg name="enable_feasibility_gate" default="true" />
-  <arg name="use_contact_wrench" default="false" />
   <arg name="enable_volume_radius_monitor" default="true" doc="Start both the inradius filter and monitor."/>
   <arg name="publish_joints_only_when_hovering" default="true" />
   <arg name="hardware" default="true" doc="Real Dracomancer input: require calibrated joint mapping."/>
@@ -38,7 +37,6 @@
     <param name="publish_only_when_hovering" value="$(arg publish_joints_only_when_hovering)" />
     <param name="enable_feasibility_gate" value="$(arg enable_feasibility_gate)" />
     <param name="feasibility_service" value="/$(arg target_ns)/shape_feasibility/check_shape" />
-    <param name="use_contact_wrench" value="$(arg use_contact_wrench)" />
     <param name="hardware" value="$(arg hardware)" />
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />
     <rosparam command="load" file="$(arg shape_config)" />

@@ -1,0 +1,40 @@
+<launch>
+  <!-- Teleoperation set: shape mapping (shape.launch), stick control (pose.launch), and force feedback
+       (haptics.launch). Start the device with bringup.launch and DRAGON with its own bringup. -->
+  <arg name="hardware" default="true" doc="Real Dracomancer input (bringup backend:=hardware); false for viewer/gazebo."/>
+  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
+  <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
+  <arg name="shape_config" default="$(arg stock_shape_config)"/>
+  <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
+  <arg name="enable_position_control" default="true" doc="Joystick position and attitude control."/>
+  <arg name="tps_mode" default="false" doc="Camera-relative sticks with the Gazebo third-person camera (DRAGON bringup tps_mode:=true)."/>
+  <arg name="enable_haptics" default="false" doc="Force feedback (hardware: output while the panel HOLD is pressed)."/>
+  <arg name="anchor_mode" value="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
+
+  <include file="$(find dracomancer)/launch/shape.launch">
+    <arg name="mapping_mode" value="$(arg mapping_mode)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="enabled" value="$(arg enabled)"/>
+    <arg name="hardware" value="$(arg hardware)"/>
+  </include>
+  <include file="$(find dracomancer)/launch/pose.launch">
+    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="tps_mode" value="$(arg tps_mode)"/>
+    <arg name="enable_position_control" value="$(arg enable_position_control)"/>
+  </include>
+  <!-- Always included so that enable_haptics:=false also resets the driver to manual torque. -->
+  <include file="$(find dracomancer)/launch/haptics.launch">
+    <arg name="mapping_mode" value="$(arg mapping_mode)"/>
+    <arg name="anchor_mode" value="$(arg anchor_mode)"/>
+    <arg name="shape_config" value="$(arg shape_config)"/>
+    <arg name="hardware" value="$(arg hardware)"/>
+    <arg name="enable_haptics" value="$(arg enable_haptics)"/>
+  </include>
+
+  <!-- Without the real device, the stock configuration uses the model origin as a torso proxy. -->
+  <group if="$(eval not arg('hardware') and arg('shape_config') == arg('stock_shape_config'))">
+    <rosparam param="/dracomancer_control_joint_angle/shape/torso_point">[0, 0, 0]</rosparam>
+    <rosparam param="/dracomancer_feedback/shape/torso_point" if="$(arg enable_haptics)">[0, 0, 0]</rosparam>
+  </group>
+</launch>

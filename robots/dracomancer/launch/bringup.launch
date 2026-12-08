@@ -11,38 +11,51 @@
   <arg name="mount_height" default="$(eval 1.0 if arg('selected') == 'gazebo' else 0.0)"
        doc="Height of the back center in world coordinates, in metres."/>
   <arg name="config" default="$(find dracomancer)/config/device/hardware.yaml"/>
-  <arg name="dual_spinal" default="true"/>
-  <arg name="spinal_ns" default="$(eval '/' if arg('selected') == 'preview' and not arg('dual_spinal') else '/dracomancer')"/>
+  <!-- One Spinal drives both arms through separate UART ports (right/left). -->
+  <arg name="spinal_ns" default="/dracomancer"/>
   <arg name="connect_fc" default="true" doc="Start the Spinal rosserial bridge for hardware and preview."/>
   <arg name="fc_serial_port" default="/dev/ttyUSB0"/>
   <arg name="bridge_config" default="$(find dracomancer)/config/device/bridge.yaml"/>
-  <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="viewmode" default="default" doc="default: gripper-relative sticks; tps: camera-relative sticks with the Gazebo third-person camera."/>
-  <arg name="view" value="$(eval {'default': 'default', 'tps': 'tps'}[arg('viewmode')])"/>
-  <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
-  <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
-  <arg name="enable_haptics" default="false"/>
-  <arg name="enable_position_control" default="true"/>
-  <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds."/>
-  <arg name="angular_speed" default="" doc="Maximum joystick rotation speed in rad/s. Empty uses the configured speeds."/>
-  <arg name="anchor_mode" default="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
 
-  <arg name="assembly" default="false"/>
-  <arg name="arm" default="$(eval 'both' if arg('dual_spinal') else 'right')" doc="Preview arms: both, right, or left."/>
+  <arg name="both_arm" default="true" doc="preview: read both arms (true) or the right arm only (false)."/>
   <arg name="publish_measured" default="true" doc="Publish selected preview arms under spinal_ns/measured_joint_states; set false to view without commanding DRAGON."/>
-  <arg name="assembly_view" value="$(eval arg('selected') == 'viewer' and arg('assembly'))"/>
-  <arg name="target_ns" default="dragon"/>
-  <arg name="start_control" default="$(eval arg('enabled') or arg('enable_haptics') or arg('enable_position_control'))"
-       doc="Start the controllers even when operation is initially disabled."/>
-  <arg name="use_contact_wrench" default="false" />
 
-  <include file="$(find dracomancer)/launch/bridge.launch"
-           if="$(eval arg('selected') in ['hardware', 'preview'] and arg('connect_fc'))">
-    <arg name="spinal_ns" value="$(arg spinal_ns)"/>
-    <arg name="dual_spinal" value="$(arg dual_spinal)"/>
-    <arg name="serial_port" value="$(arg fc_serial_port)"/>
-    <arg name="bridge_config" value="$(arg bridge_config)"/>
-  </include>
+  <!-- Spinal bridge (hardware and preview): rosserial link, servo monitor, and joystick decoders. -->
+  <group ns="$(arg spinal_ns)" if="$(eval arg('selected') in ['hardware', 'preview'] and arg('connect_fc'))">
+    <group>
+      <!-- Translate the two RS485 buses. CAN and single-UART use the original unprefixed names. -->
+      <remap from="right/servo/states" to="servo/states/right"/>
+      <remap from="left/servo/states" to="servo/states/left"/>
+      <remap from="right/servo/torque_states" to="servo/torque_states/right"/>
+      <remap from="left/servo/torque_states" to="servo/torque_states/left"/>
+      <remap from="right/servo/direct_current" to="servo/direct_current/right"/>
+      <remap from="left/servo/direct_current" to="servo/direct_current/left"/>
+      <remap from="right/direct_servo_mode" to="direct_servo_mode/right"/>
+      <remap from="left/direct_servo_mode" to="direct_servo_mode/left"/>
+      <remap from="right/get_board_info" to="get_board_info/right"/>
+      <remap from="left/get_board_info" to="get_board_info/left"/>
+      <remap from="right/calibrate_servo" to="calibrate_servo/right"/>
+      <remap from="left/calibrate_servo" to="calibrate_servo/left"/>
+      <remap from="joystick/raw" to="joystick/raw/right"/>
+      <remap from="joystick/left/raw" to="joystick/raw/left"/>
+      <include file="$(find spinal)/launch/bridge.launch">
+        <arg name="serial_port" value="$(arg fc_serial_port)"/>
+      </include>
+    </group>
+    <node pkg="dracomancer" type="monitor" name="servo_monitor" output="screen"/>
+    <group ns="joystick">
+      <node pkg="dracomancer" type="joystick" name="decoder_right" output="screen">
+        <param name="js_raw_topic" value="raw/right"/>
+        <param name="js_calibrated_topic" value="scaled/right"/>
+      </node>
+      <node pkg="dracomancer" type="joystick" name="decoder_left" output="screen">
+        <param name="js_raw_topic" value="raw/left"/>
+        <param name="js_calibrated_topic" value="scaled/left"/>
+      </node>
+    </group>
+    <!-- The site configuration can override the serial driver's default baud. -->
+    <rosparam command="load" file="$(arg bridge_config)" subst_value="true"/>
+  </group>
   <include file="$(find gazebo_ros)/launch/empty_world.launch" if="$(eval arg('selected') == 'gazebo')">
     <arg name="gui" value="$(arg gui)"/>
     <arg name="paused" value="false"/>
@@ -50,7 +63,7 @@
   </include>
 
   <group ns="$(arg robot_ns)">
-    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height) assembly:=$(arg assembly_view)"/>
+    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro' robot_ns:=$(arg robot_ns) mount_height:=$(arg mount_height)"/>
     <rosparam command="load" file="$(find dracomancer)/config/model/joints.yaml"/>
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher"/>
     <group if="$(eval arg('selected') == 'gazebo')">
@@ -62,24 +75,19 @@
     </node>
     <node if="$(eval arg('selected') == 'hardware')" pkg="dracomancer" type="direct" name="spinal_control" output="screen" required="true">
       <rosparam command="load" file="$(arg config)"/>
-      <param name="dual_spinal" value="$(arg dual_spinal)"/>
+      <param name="dual_spinal" value="true"/>
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
-      <param unless="$(arg dual_spinal)" name="mode_service" value="$(eval arg('spinal_ns').rstrip('/')+'/direct_servo_mode')"/>
-      <param unless="$(arg dual_spinal)" name="state_topic" value="$(eval arg('spinal_ns').rstrip('/')+'/servo/states')"/>
-      <param unless="$(arg dual_spinal)" name="current_topic" value="$(eval arg('spinal_ns').rstrip('/')+'/servo/direct_current')"/>
-      <param name="haptic_feedback" value="$(arg enable_haptics)"/>
     </node>
     <node if="$(eval arg('selected') == 'preview')" pkg="dracomancer" type="observe" name="observe" required="true" output="screen">
       <param name="spinal_ns" value="$(arg spinal_ns)"/>
-      <param name="dual_spinal" value="$(arg dual_spinal)"/>
-      <param name="arm" value="$(arg arm)"/>
+      <param name="dual_spinal" value="true"/>
+      <param name="arm" value="$(eval 'both' if arg('both_arm') else 'right')"/>
       <param name="publish_measured" value="$(arg publish_measured)"/>
       <!-- Physical servo IDs come from the same hardware YAML as the direct driver. -->
       <rosparam command="load" file="$(arg config)"/>
     </node>
     <node if="$(eval arg('panel') and arg('selected') != 'preview')" pkg="dracomancer" type="panel.py" name="panel" output="screen">
       <remap unless="$(eval arg('selected') == 'hardware')" from="joint_states" to="joint_cmd"/>
-      <param name="haptic_feedback" value="$(eval arg('selected') == 'hardware' and arg('enable_haptics'))"/>
     </node>
     <node pkg="dracomancer" type="centerline.py" name="centerline" if="$(arg centerline)">
       <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
@@ -88,36 +96,6 @@
           args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
   </group>
 
-  <group if="$(eval arg('start_control') and arg('selected') != 'preview')">
-    <include file="$(find dracomancer)/launch/shape.launch">
-      <arg name="robot_ns" value="$(arg robot_ns)"/>
-      <arg name="target_ns" value="$(arg target_ns)"/>
-      <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-      <arg name="shape_config" value="$(arg shape_config)"/>
-      <arg name="enabled" value="$(arg enabled)"/>
-      <arg name="use_contact_wrench" value="$(arg use_contact_wrench)"/>
-      <arg name="hardware" value="$(eval arg('selected') == 'hardware')"/>
-    </include>
-
-    <include file="$(find dracomancer)/launch/include/feedback.launch" if="$(arg enable_haptics)">
-      <arg name="robot_ns" value="$(arg robot_ns)"/>
-      <arg name="target_ns" value="$(arg target_ns)"/>
-      <arg name="mapping_mode" value="$(arg mapping_mode)"/>
-      <arg name="anchor_mode" value="$(arg anchor_mode)"/>
-      <arg name="shape_config" value="$(arg shape_config)"/>
-      <arg name="hardware" value="$(eval arg('selected') == 'hardware')"/>
-    </include>
-
-    <include file="$(find dracomancer)/launch/pose.launch">
-      <arg name="device_ns" value="$(arg robot_ns)"/>
-      <arg name="input_ns" value="$(arg spinal_ns)" if="$(eval arg('selected') == 'hardware')"/>
-      <arg name="robot_ns" value="$(arg target_ns)"/>
-      <arg name="anchor_mode" value="$(arg anchor_mode)"/>
-      <arg name="shape_config" value="$(arg shape_config)"/>
-      <arg name="viewmode" value="$(arg view)"/>
-      <arg name="enable_position_control" value="$(arg enable_position_control)"/>
-      <arg name="linear_speed" value="$(arg linear_speed)"/>
-      <arg name="angular_speed" value="$(arg angular_speed)"/>
-    </include>
-  </group>
+  <!-- Control runs separately: shape.launch (shape), pose.launch (sticks), haptics.launch (force feedback).
+       teleop.launch starts the three together. The driver and the panel follow /<robot_ns>/haptic_feedback. -->
 </launch>

@@ -6,14 +6,10 @@
   <arg name="rviz" default="true"/>
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="shape_config" default="$(arg stock_shape_config)"/>
-  <arg name="assembly" default="false"/>
   <arg name="geometry_only" default="false" doc="Preview geometric mapping in the ground simulator without flight feasibility gating."/>
-  <arg name="display_height" value="$(eval 0.35 if arg('assembly') else 1.0)"/>
+  <arg name="display_height" value="1.0"/>
   <arg name="display_tf_prefix" value="dragon_view"/>
   <arg name="mapping_mode" default="dual_shape"/>
-  <!-- dual_shape reads dual_human_alignment from shape.yaml; only the single-arm assembly view needs an override. -->
-  <arg name="assembly_defaults" value="$(eval arg('assembly') and arg('shape_config') == arg('stock_shape_config'))"/>
-  <arg name="assembly_alignment" value="$(eval [0.0, 0.0, pi])"/>
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
     <arg name="world_name" value="$(find aerial_robot_simulation)/gazebo_model/world/empty.world"/>
     <arg name="gui" value="$(arg gui)"/>
@@ -52,9 +48,7 @@
     <arg name="rviz" value="false"/>
     <arg name="centerline" value="$(arg rviz)"/>
     <arg name="panel" value="$(eval arg('rviz') and arg('pattern') == 'manual')"/>
-    <arg name="assembly" value="$(arg assembly)"/>
     <arg name="mount_height" value="$(arg display_height)"/>
-    <arg name="start_control" value="false"/>
   </include>
   <include file="$(find dracomancer)/launch/shape.launch">
     <arg name="mapping_mode" value="$(arg mapping_mode)"/>
@@ -65,11 +59,6 @@
     <arg name="enable_feasibility_gate" value="$(eval not arg('geometry_only'))"/>
     <arg name="enable_volume_radius_monitor" value="$(eval not arg('geometry_only'))"/>
   </include>
-  <!-- Align the torso-to-shoulder (+X) direction with DRAGON's -X. -->
-  <rosparam param="/dracomancer_control_joint_angle/shape/human_alignment" subst_value="true"
-            if="$(eval arg('assembly_defaults') and arg('mapping_mode') == 'shape')">
-    $(arg assembly_alignment)
-  </rosparam>
   <!-- Stock simulation uses the model origin. Custom shape YAML supplies its own torso point. -->
   <rosparam param="/dracomancer_control_joint_angle/shape/torso_point"
             if="$(eval arg('shape_config') == arg('stock_shape_config'))">[0, 0, 0]</rosparam>

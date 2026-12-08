@@ -250,7 +250,8 @@ class Direct
 public:
   Direct(ros::NodeHandle& nh, ros::NodeHandle& params, ros::NodeHandle& timers)
     : calibrated_(params.param("calibrated", false)), dual_(params.param("dual_spinal", false)),
-      haptics_(params.param("haptic_feedback", false))
+      // Device-level haptic mode (set by haptics.launch); the private value remains as a fallback.
+      haptics_(nh.param("haptic_feedback", params.param("haptic_feedback", false))), nh_(nh)
   {
     // Simulated time is allowed: the real device may run beside a Gazebo DRAGON.
     // Output timing uses wall timers and freshness compares stamps on the same clock.
@@ -263,13 +264,21 @@ public:
     state_pub_ = nh.advertise<JointState>("joint_states", 1);
     measured_pub_ = nh.advertise<JointState>("measured_joint_states", 1);
     status_pub_ = nh.advertise<std_msgs::String>("control/status", 1, true);
-    torque_sub_ = nh.subscribe(haptics_ ? "haptic_torque" : "torque_cmd", 1, &Direct::torques, this);
-    if (haptics_)
-      hold_sub_ = nh.subscribe<std_msgs::Bool>("control/haptics_hold", 1, [this](const std_msgs::Bool::ConstPtr& message)
-      {
-        std::lock_guard<std::mutex> lock(mutex_);
-        held_ = message->data ? Clock::now() : Clock::time_point{};
-      });
+    // Both sources stay subscribed; torques() accepts only the one that matches the current mode,
+    // which follows haptic_feedback at runtime (manual panel torque or haptic torque with HOLD).
+    torque_sub_ = nh.subscribe<JointState>("torque_cmd", 1, [this](const JointState::ConstPtr& message)
+    {
+      torques(message, false);
+    });
+    haptic_sub_ = nh.subscribe<JointState>("haptic_torque", 1, [this](const JointState::ConstPtr& message)
+    {
+      torques(message, true);
+    });
+    hold_sub_ = nh.subscribe<std_msgs::Bool>("control/haptics_hold", 1, [this](const std_msgs::Bool::ConstPtr& message)
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      held_ = message->data ? Clock::now() : Clock::time_point{};
+    });
     for (const auto& name : names_)
     {
       mode_services_.push_back(nh.advertiseService<std_srvs::SetBool::Request, std_srvs::SetBool::Response>(
@@ -652,10 +661,10 @@ private:
     return token ? token : 1;
   }
 
-  void torques(const JointState::ConstPtr& message)
+  void torques(const JointState::ConstPtr& message, bool haptic)
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (shutting_down_ || !allowed())
+    if (shutting_down_ || haptic != haptics_ || !allowed())
       return;
     const double sample_age = (ros::Time::now() - message->header.stamp).toSec();
     if (message->header.stamp.isZero() || sample_age < -0.05 || sample_age >= kTimeout ||
@@ -778,10 +787,25 @@ private:
     std::lock_guard<std::mutex> lock(mutex_);
     if (shutting_down_ || !ros::ok())
       return;
+    // A mode change stops every torque output; the operator prepares torque mode again.
+    bool haptics = haptics_;
+    nh_.getParamCached("haptic_feedback", haptics);
+    const bool switched = haptics != haptics_;
+    if (switched)
+    {
+      haptics_ = haptics;
+      held_ = {};
+      ROS_WARN_STREAM("Torque source: " << (haptics_ ? "haptic feedback (HOLD required)" : "manual panel torque"));
+    }
     std::vector<std::string> expired, armed;
     for (const auto& name : mapped_)
     {
       auto& joint = joints_.at(name);
+      if (switched && (joint.prepared || joint.arm_request || joint.armed))
+      {
+        expired.push_back(name);
+        continue;
+      }
       if (joint.arm_request && (joint.arm_request->result.wait_for(std::chrono::seconds(0)) ==
               std::future_status::ready || Clock::now() - joint.arm_request->started >= kRpcTimeout))
       {
@@ -806,6 +830,7 @@ private:
     state.header.stamp = ros::Time::now();
     Json::Value status;
     status["backend"] = "spinal_direct";
+    status["haptic_feedback"] = haptics_;
     status["max_torque_by_joint"] = Json::objectValue;
     status["measured_joints"] = Json::arrayValue;
     std::set<std::string> fresh_buses;
@@ -891,6 +916,7 @@ private:
   }
 
   bool calibrated_, dual_, haptics_;
+  ros::NodeHandle nh_;
   bool shutting_down_{false};
   Clock::time_point held_{};
   std::mutex mutex_;
@@ -906,7 +932,7 @@ private:
   uint64_t monitor_generation_{};
   bool monitor_armed_{};
   ros::Publisher state_pub_, measured_pub_, status_pub_;
-  ros::Subscriber torque_sub_, hold_sub_;
+  ros::Subscriber torque_sub_, haptic_sub_, hold_sub_;
   std::vector<ros::ServiceServer> mode_services_, restore_services_;
   ros::ServiceServer stop_;
   ros::WallTimer watchdog_, monitor_;

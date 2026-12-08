@@ -2,17 +2,16 @@
   <arg name="device_ns" default="dracomancer" />
   <arg name="input_ns" default="/$(arg device_ns)" doc="Namespace of the standard joystick topics."/>
   <arg name="input_prefix" value="$(eval arg('input_ns').rstrip('/'))"/>
-  <arg name="calibrate_joysticks" default="false" doc="Start calibrated publishers when using a raw source without bridge.launch."/>
+  <arg name="calibrate_joysticks" default="false" doc="Start calibrated publishers when using a raw source without the bringup.launch Spinal bridge."/>
   <arg name="robot_ns" default="dragon" />
-  <arg name="anchor_mode" default="none" />
+  <arg name="anchor_mode" default="mid" doc="Point of DRAGON kept in place while its shape changes: mid, tail, or none (use none for the single-arm shape/joint mappings)." />
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml" />
-  <arg name="viewmode" default="default" doc="default: gripper-relative sticks; tps: camera-relative sticks with the Gazebo third-person camera." />
-  <arg name="view" value="$(eval {'default': 'default', 'tps': 'tps'}[arg('viewmode')])" />
+  <arg name="tps_mode" default="false" doc="true: camera-relative sticks with the Gazebo third-person camera; false: gripper-relative sticks." />
   <arg name="enable_position_control" default="true" doc="Enable joystick position and attitude control." />
   <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds." />
   <arg name="angular_speed" default="" doc="Maximum joystick rotation speed in rad/s. Empty uses the configured speeds." />
 
-  <!-- bridge.launch normally owns the scaled topics. Raw-only sources can start publishers here. -->
+  <!-- The bringup.launch Spinal bridge normally owns the scaled topics. Raw-only sources can start publishers here. -->
   <group if="$(arg calibrate_joysticks)">
     <node pkg="dracomancer" type="joystick" name="$(arg device_ns)_calibrate_joystick" output="screen">
       <param name="js_raw_topic" value="$(arg input_prefix)/joystick/raw/right"/>
@@ -37,7 +36,7 @@
     <rosparam command="load" file="$(arg shape_config)" />
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
-    <param name="navigation_mode" value="tps" if="$(eval arg('view') == 'tps')" />
+    <param name="navigation_mode" value="tps" if="$(arg tps_mode)" />
     <param name="linear_speed" type="str" value="$(arg linear_speed)" />
   </node>
 
@@ -51,14 +50,14 @@
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
     <param name="default_attitude_mode" value="gripper" />
-    <param name="attitude_mode" value="tps" if="$(eval arg('view') == 'tps')" />
+    <param name="attitude_mode" value="tps" if="$(arg tps_mode)" />
     <param name="angular_speed" type="str" value="$(arg angular_speed)" />
   </node>
 
   <!-- tps: the left stick orbits the Gazebo GUI camera around DRAGON, and its TF frame tps_camera
        orients the right stick. The pose reaches gzclient over ROS (/<robot_ns>/tps_camera/pose), so
-       this may run on another machine; Gazebo needs viewmode:=tps (dragon bringup) to follow it. -->
-  <node if="$(eval arg('view') == 'tps')" pkg="aerial_robot_simulation" type="tps_camera"
+       this may run on another machine; Gazebo needs tps_mode:=true (dragon bringup) to follow it. -->
+  <node if="$(arg tps_mode)" pkg="aerial_robot_simulation" type="tps_camera"
         name="tps_camera" ns="$(arg robot_ns)" output="screen">
     <remap from="joy" to="$(arg input_prefix)/joystick/scaled/left" />
     <remap from="odom" to="uav/cog/odom" />
