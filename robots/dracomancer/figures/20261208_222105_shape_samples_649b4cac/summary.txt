@@ -1,0 +1,67 @@
+postures per mode and set: 500, reference N: 1000, weights: trapezoid
+start/previous/rest pose: [0, pi/2]*3, DRAGON centerline length: 2050 mm
+[Single arm] ROM postures: IK direction error median 0.00 / p95 17.53 / max 33.49 deg, > 5 deg in 14 % (outside the device workspace)
+[Both arms] ROM postures: IK direction error median 0.00 / p95 18.26 / max 33.49 deg, > 5 deg in 14 % (outside the device workspace)
+[left arm calibration] neutral (hanging) humerus reached within 0.0 deg
+[left arm calibration] elbow: zero +56.3 deg, sign -1
+[left arm calibration] pronation: zero +30.7 deg, sign +1
+[left arm calibration] wrist flexion: zero +29.4 deg, sign +1
+[left arm calibration] wrist deviation: zero +13.6 deg, sign +1
+[right arm calibration] neutral (hanging) humerus reached within 0.0 deg
+[right arm calibration] elbow: zero +54.0 deg, sign -1
+[right arm calibration] pronation: zero +35.3 deg, sign +1
+[right arm calibration] wrist flexion: zero +29.4 deg, sign +1
+[right arm calibration] wrist deviation: zero +13.6 deg, sign +1
+criterion: p95 centerline shift AND p95 free-end displacement <= 1 % of length (20.5 mm) for N and all larger scanned N
+
+[Single arm / rom] N >= 15 (shift: 10, free end: 15)
+  N=20: shift p95 0.181 % (3.7 mm), end p95 0.516 % (10.6 mm), dq p95 1.29 deg / max 3.12 deg
+  N=20: ratio p5-p95 99.01-100.08 %, dJ min 3.23e-09
+  reference: polished 1, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1003}
+
+[Single arm / uniform_seed0] N >= 15 (shift: 10, free end: 15)
+  N=20: shift p95 0.173 % (3.6 mm), end p95 0.530 % (10.9 mm), dq p95 1.34 deg / max 3.69 deg
+  N=20: ratio p5-p95 99.32-100.25 %, dJ min 0.00e+00
+  reference: polished 1, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1003}
+
+[Single arm / uniform_seed1] N >= 15 (shift: 10, free end: 15)
+  N=20: shift p95 0.179 % (3.7 mm), end p95 0.533 % (10.9 mm), dq p95 1.34 deg / max 5.16 deg
+  N=20: ratio p5-p95 99.21-100.25 %, dJ min 3.76e-09
+  reference: polished 0, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1000}
+
+[Single arm / uniform_seed2] N >= 15 (shift: 10, free end: 15)
+  N=20: shift p95 0.172 % (3.5 mm), end p95 0.506 % (10.4 mm), dq p95 1.28 deg / max 4.69 deg
+  N=20: ratio p5-p95 99.25-100.19 %, dJ min 6.92e-09
+  reference: polished 1, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1003}
+
+[Both arms / rom] N >= 19 (shift: 11, free end: 19)
+  N=20: shift p95 0.208 % (4.3 mm), end p95 0.618 % (12.7 mm), dq p95 1.45 deg / max 2.69 deg
+  N=20: ratio p5-p95 99.20-100.01 %, dJ min 2.77e-08
+  reference: polished 0, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1000}
+
+[Both arms / uniform_seed0] N >= 16 (shift: 11, free end: 16)
+  N=20: shift p95 0.205 % (4.2 mm), end p95 0.509 % (10.4 mm), dq p95 1.44 deg / max 3.78 deg
+  N=20: ratio p5-p95 99.59-100.06 %, dJ min 7.30e-09
+  reference: polished 2, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1006}
+
+[Both arms / uniform_seed1] N >= 16 (shift: 11, free end: 16)
+  N=20: shift p95 0.199 % (4.1 mm), end p95 0.550 % (11.3 mm), dq p95 1.52 deg / max 4.60 deg
+  N=20: ratio p5-p95 99.59-100.06 %, dJ min 2.65e-08
+  reference: polished 0, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1000}
+
+[Both arms / uniform_seed2] N >= 16 (shift: 11, free end: 16)
+  N=20: shift p95 0.197 % (4.0 mm), end p95 0.574 % (11.8 mm), dq p95 1.36 deg / max 3.03 deg
+  N=20: ratio p5-p95 99.55-100.06 %, dJ min 6.43e-09
+  reference: polished 2, postures with dJ<0 at any N 0, ratio undefined 0, solves {'converged': 1006}
+
+[Single arm] reference grid N=1000 vs 2000: shift median 0.0000 % / max 0.0001 %
+  N=20 uniform weights: free-end error to target median 11.00 % / p95 22.71 % (226 / 466 mm)
+  N=20 trapezoid weights: free-end error to target median 12.84 % / p95 24.07 % (263 / 494 mm)
+
+[Both arms] reference grid N=1000 vs 2000: shift median 0.0000 % / max 0.0001 %
+  N=20 uniform weights: free-end error to target median 26.81 % / p95 39.31 % (550 / 806 mm)
+  N=20 trapezoid weights: free-end error to target median 26.97 % / p95 40.22 % (553 / 825 mm)
+
+[Single arm] DRAGON free-end response (comparison frame, normalized) to the hand moved 2 cm:
+  hand up -> mean d = (-0.0134, 0.0005, -0.0003); dominant axis -x in 98 % of postures
+  hand right -> mean d = (0.0033, 0.0138, -0.0023); dominant axis +y in 99 % of postures

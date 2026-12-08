@@ -1,0 +1,16 @@
+input: random human-arm ROM motion, seeds [0, 1, 2], 120 s each, 10 Hz, segments of 2 s
+settled: centerline change < 0.05 % of length over 1 s (timeout 60 s)
+loop 40 Hz, velocity limit [0.1, 0.1, 0.1, 0.1, 0.1, 0.1] rad/s, max_step 0.015; feasibility gate and haptics: not simulated
+[Single arm] random motion IK direction error median 0.00 / p95 7.22 / max 25.23 deg
+[Single arm] N=1000 run: 180 segments, wait to settle median 11.6 / p95 31.0 / max 45.6 s, timeouts 0
+[Both arms] random motion IK direction error median 0.00 / p95 3.84 / max 21.55 deg
+[Both arms] N=1000 run: 180 segments, wait to settle median 13.2 / p95 31.0 / max 44.1 s, timeouts 0
+[video] replay_single_arm.mp4: random motion 1, segments 1-15 (largest settled free-end gap 18 mm at segment 5, N = 20)
+[video] replay_both_arms.mp4: random motion 1, segments 1-15 (largest settled free-end gap 12 mm at segment 9, N = 20)
+criterion: p95 settled shift AND free-end displacement <= 1 % (20.5 mm) for N and all larger scanned N
+
+[Single arm] N >= 12 (shift: 9, free end: 12)
+  N=20: shift p95 0.137 % (2.8 mm) max 0.372 %, end p95 8.2 mm, dq p95 1.56 deg / max 7.36 deg
+
+[Both arms] N >= 15 (shift: 9, free end: 15)
+  N=20: shift p95 0.131 % (2.7 mm) max 0.200 %, end p95 8.2 mm, dq p95 1.98 deg / max 7.34 deg
