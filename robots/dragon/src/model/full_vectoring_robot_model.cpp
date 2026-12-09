@@ -935,13 +935,9 @@ there is a diffiretial chain about the roll angle. But we here approximate it to
   double max_min_torque = calcFeasibleControlTDists(std::vector<int>(rotor_num, 0), std::vector<double>(), rotor_num, rotor_pos, link_rot, cog_desire_rot).minCoeff();
   ROS_DEBUG_STREAM_NAMED("robot_model", "max_min_torque: " << max_min_torque);
 
-  if (!std::isfinite(max_min_torque) || max_min_torque <= 0.0)
-    {
-      // Keep the initial angles when the torque objective has no usable scale.
-      min_torque_normalized_weight_ = 0.0;
-      return opt_locked_angles;
-    }
-  min_torque_normalized_weight_ = min_torque_weight_ / max_min_torque;
+  // If the torque convex is degenerate even with all 2DoF gimbals, the torque term is always zero with locked gimbals.
+  // Avoid the zero division and optimize only the force term.
+  min_torque_normalized_weight_ = (std::isfinite(max_min_torque) && max_min_torque > 0.0) ? min_torque_weight_ / max_min_torque : 0.0;
 
   double max_min_control_wrench;
   start_t = ros::Time::now().toSec();
