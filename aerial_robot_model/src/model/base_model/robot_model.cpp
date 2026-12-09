@@ -101,8 +101,12 @@ namespace aerial_robot_model {
 
   void RobotModel::stabilityInit()
   {
-    fc_f_dists_.resize(rotor_num_ * (rotor_num_ - 1));
-    fc_t_dists_.resize(rotor_num_ * (rotor_num_ - 1));
+    // NaN marks values not evaluated yet (or never, if a derived model skips the calculation); stabilityCheck rejects them.
+    const double not_evaluated = std::numeric_limits<double>::quiet_NaN();
+    fc_f_dists_ = Eigen::VectorXd::Constant(rotor_num_ * (rotor_num_ - 1), not_evaluated);
+    fc_t_dists_ = Eigen::VectorXd::Constant(rotor_num_ * (rotor_num_ - 1), not_evaluated);
+    fc_f_min_ = not_evaluated;
+    fc_t_min_ = not_evaluated;
   }
 
   void RobotModel::staticsInit()
