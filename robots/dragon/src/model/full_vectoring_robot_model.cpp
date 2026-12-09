@@ -772,34 +772,33 @@ Eigen::VectorXd FullVectoringRobotModel::calcFeasibleControlFxyDists(const std::
         {
           // lock gimbal roll: 1DOF
           // Note: need to be describe in world frame, or the level cog frame
-          Eigen::Vector3d gimbal_roll_z_axis = link_rot.at(i) * aerial_robot_model::kdlToEigen(KDL::Rotation::RPY(locked_angles.at(gimbal_lock_cnt), 0, 0)) * Eigen::Vector3d(0, 0, 1);
-          u.push_back(Eigen::Vector2d(gimbal_roll_z_axis(0), gimbal_roll_z_axis(1)).normalized());
+          // The thrust lies on the x-z plane of the gimbal roll frame. Use both x and z axes as in calcFeasibleControlTDists (Eq. (80), (81)),
+          // and keep their projected lengths, since normalizing only the z axis can lose the direction and magnitude of the horizontal force.
+          Eigen::Matrix3d gimbal_roll_rot = link_rot.at(i) * aerial_robot_model::kdlToEigen(KDL::Rotation::RPY(locked_angles.at(gimbal_lock_cnt), 0, 0));
+          u.push_back(gimbal_roll_rot.block<2, 1>(0, 0)); // from the x force
+          u.push_back(gimbal_roll_rot.block<2, 1>(0, 2)); // from the z force
           gimbal_lock_cnt++;
         }
     }
 
   if (u.size() == 0) return Eigen::VectorXd::Constant(rotor_num, rotor_num);
 
-  Eigen::VectorXd f_min(u.size()); // f_min_i; i in [0, u.size()]
-
-  if (gimbal_lock_cnt == 1)
-    {
-      // no change due to the locked gimbal
-      f_min(0) = rotor_num - gimbal_lock_cnt; // because of three 2DoF gimbals
-      return f_min;
-    }
-
+  // A zero projected vector does not define an edge, so exclude it from the minimum.
+  Eigen::VectorXd f_min = Eigen::VectorXd::Constant(u.size(), std::numeric_limits<double>::infinity()); // f_min_i; i in [0, u.size()]
 
   // only consider the convex composed from the locked gimbal
   for (int i = 0; i < u.size(); ++i)
     {
+      const double u_i_norm = u.at(i).norm();
+      if (u_i_norm == 0.0) continue;
+
       double f_min_ij = 0;
       for (int j = 0; j < u.size(); ++j)
         {
           if (i == j) continue;
-          f_min_ij += fabs(u.at(i).x()*u.at(j).y() - u.at(j).x()*u.at(i).y()); // we omit the norm of u.at(i), since u is unit vector
+          f_min_ij += fabs(u.at(i).x()*u.at(j).y() - u.at(j).x()*u.at(i).y());
         }
-      f_min(i) = f_min_ij + (rotor_num  - gimbal_lock_cnt);
+      f_min(i) = f_min_ij / u_i_norm + (rotor_num  - gimbal_lock_cnt);
     }
 
   return f_min;
