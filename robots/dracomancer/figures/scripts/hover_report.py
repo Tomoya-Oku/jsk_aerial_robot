@@ -78,6 +78,12 @@ def read(path):
     t = np.r_[sample[:, 0], np.arange(sample[-1, 0] + .025, data['cog'][-1, 0], .025)]
     d = {'time_s': t - t0, 'ros_s': t}
     for key, fields in names.items():
+        # Upstream DRAGON does not publish these optional debug streams.
+        # Keep the CSV schema without reporting a missing margin as zero.
+        if key in ('force', 'torque') and key not in data:
+            d[fields[0]] = np.full(len(t), np.nan)
+            d[key + '_age_ms'] = np.full(len(t), np.nan)
+            continue
         source = data[key]
         idx = np.searchsorted(source[:, 0], t, side='right') - 1
         age = t - source[idx, 0]
@@ -189,27 +195,30 @@ def plots(out, d, ranges):
                 fig.savefig(file, format=ext, dpi=165)
         plt.close(fig)
 
+    margins = [(F, 'Force [N]', blue), (T, 'Torque [N·m]', teal)]
     metrics = [('tilt_deg', 'Tilt [°]', red), ('z_m', 'CoG height [m]', blue),
-               ('drift_m', 'XY drift [m]', teal), (F, 'Force [N]', blue), (T, 'Torque [N·m]', teal)]
-    fig, axes = plt.subplots(5, 1, figsize=(13, 8), sharex=True)
+               ('drift_m', 'XY drift [m]', teal)]
+    metrics.extend(m for m in margins if np.isfinite(d[m[0]]).any())
+    fig, axes = plt.subplots(len(metrics), 1, figsize=(13, 8), sharex=True)
     for ax, (key, label, color) in zip(axes, metrics):
         ax.plot(t, d[key], color=color, lw=.85)
         ax.set_ylabel(label)
         ax.set_xlim(0, t[-1])
+        if key == F:
+            ax.axhline(0., color=gold, ls='--')
         if np.any(seg == 12):
             ax.axvline(t[seg == 12][0], color='#394955', ls='--')
         for _, a, b, _ in ranges:
             ax.axvspan(t[a], t[b-1], color=red, alpha=.17, lw=0)
     axes[0].axhline(20, color=gold, ls='--')
     axes[1].axhline(1., color=gold, ls='--')
-    axes[-2].axhline(0., color=gold, ls='--')
     axes[-1].set_xlabel('Time from first command [s]')
-    save(fig, 'hover', 'DRAGON   /   Hover response and control margins',
+    save(fig, 'hover', 'DRAGON   /   Hover response' + (' and control margins' if len(metrics) > 3 else ''),
          'Bimanual replay   •   N = 20   /   Red bands mark screening events.  The vertical dashed line marks segment 12.')
 
     # Use the same real-time windows as the diagnostic video.
     if t[-1] >= 236 and seg[0] == 1:
-        fig, grid = plt.subplots(5, 3, figsize=(14, 8), sharex='col', sharey='row')
+        fig, grid = plt.subplots(len(metrics), 3, figsize=(14, 8), sharex='col', sharey='row')
         for j, (a, b) in enumerate([(128, 138), (139, 149), (226, 236)]):
             mask = (t >= a) & (t < b)
             focus = np.flatnonzero(mask)[np.argmin(d['z_m'][mask]) if j == 1 else np.argmax(d['tilt_deg'][mask])]
@@ -273,10 +282,14 @@ def report(out, plot_only):
     verify_rotors(out, d)
     rows(out / 'extrema.csv', ['metric', 'point', *d],
          ([k, label, *(v[fn(d[k])] for v in d.values())] for k in [*LIMITS, 'z_m', F, T, *ROTOR]
+          if np.isfinite(d[k]).any()
           for label, fn in [('min', np.nanargmin), ('max', np.nanargmax)]))
     for name, a, b, peak in sorted(ranges, key=lambda r: r[1]):
         print(name, int(d['segment'][a]), d['time_s'][a], d['time_s'][b - 1], d.get(name, d['z_m'])[peak])
     for key in [*LIMITS, 'z_m', F, T, *ROTOR, 'state']:
+        if not np.isfinite(d[key]).any():
+            print(key, 'unavailable')
+            continue
         print(key, np.nanmin(d[key]), np.nanmax(d[key]), 'missing', np.isnan(d[key]).sum())
 
 

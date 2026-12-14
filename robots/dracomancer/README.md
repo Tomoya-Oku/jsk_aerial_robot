@@ -33,7 +33,7 @@
 | `scripts/simulation/` | 地上デモの軌道、フラフープの RViz 表示と接触ログ |
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・出力排他・回転変換） |
 | `srv/` | 形状可行性サービスの定義 |
-| `figures/scripts/` | オフラインの作図、`launch/system.svg` の生成、校正後の関節角と人体 ROM を使う `replay_samples.py` による分割数評価。両腕の指令を `hover_replay.py` で隔離した Gazebo 上で再生し、`hover_report.py` で姿勢・制御余裕・不安定区間を記録。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成し、`--flight flight.csv` で飛行中の計測値を使用 |
+| `figures/scripts/` | オフラインの作図、`launch/system.svg` の生成、校正後の関節角と人体 ROM を使う `replay_samples.py` による分割数評価。両腕の指令を `hover_replay.py` で隔離した Gazebo 上で再生し、`hover_report.py` で姿勢と不安定区間を記録。制御余裕は計測値がある場合のみ表示。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成し、`--flight flight.csv` で飛行中の計測値を使用 |
 | `figures/yyyyMMdd_HHmmss_名前_commitID/` | 保存対象の図・CSV・集計・録画 |
 | `rosbags/` | ローカルの ROS bag 記録（Git 管理外） |
 
@@ -133,8 +133,8 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `mapping_mode` | shape・haptics・teleop・shape_demo | `dual_shape` | 腕から DRAGON への写像（`shape` / `joint` / `dual_shape` / `dual_joint`） |
 | `shape_config` | shape・pose・haptics・teleop・shape_demo | `config/control/shape.yaml` | 写像と操作の設定 |
 | `enabled` | shape・teleop | `false` | 起動直後から DRAGON に形状指令を出す |
-| `enable_feasibility_gate` | shape | `true` | 可行性判定で形状指令を制限する |
-| `enable_volume_radius_monitor` | shape | `true` | 力・トルク余裕のフィルタと監視 |
+| `enable_feasibility_gate` | shape | `true` | 候補姿勢と速度制限後の指令について、力とトルクの余裕を個別に閾値と比較する |
+| `enable_volume_radius_monitor` | shape | `false` | 外部から `debug/fc_f_min` と `debug/fc_t_min` を配信する場合にフィルタと監視を起動する |
 | `publish_joints_only_when_hovering` | shape | `true` | ホバリング中だけ関節指令を出す |
 | `anchor_mode` | pose・haptics | pose は `mid`、haptics は両腕写像で `mid`・ほかは `none` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックの名前空間 |
@@ -180,7 +180,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `scripts/simulation/` | Ground demo trajectories, and hula-hoop RViz display and contact logs |
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, output ownership, rotations) |
 | `srv/` | Shape feasibility service definition |
-| `figures/scripts/` | Offline plots, the `launch/system.svg` generator and `replay_samples.py` for sample-count evaluation with calibrated joint directions and human ROM. Replay bimanual commands in isolated Gazebo with `hover_replay.py` and extract poses, control margins and disturbances with `hover_report.py`. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--flight flight.csv` for simulated flight measurements. |
+| `figures/scripts/` | Offline plots, the `launch/system.svg` generator and `replay_samples.py` for sample-count evaluation with calibrated joint directions and human ROM. Replay bimanual commands in isolated Gazebo with `hover_replay.py` and extract poses and disturbances with `hover_report.py`. Control margins are shown when recorded. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--flight flight.csv` for simulated flight measurements. |
 | `figures/yyyyMMdd_HHmmss_name_commitID/` | Saved figures, CSVs, summaries, and recordings |
 | `rosbags/` | Local ROS bag recordings (not tracked by Git) |
 
@@ -280,8 +280,8 @@ Configuration paths are relative to the package.
 | `mapping_mode` | shape, haptics, teleop, shape_demo | `dual_shape` | Arm-to-DRAGON mapping (`shape` / `joint` / `dual_shape` / `dual_joint`) |
 | `shape_config` | shape, pose, haptics, teleop, shape_demo | `config/control/shape.yaml` | Mapping and teleoperation settings |
 | `enabled` | shape, teleop | `false` | Send shape commands to DRAGON from startup |
-| `enable_feasibility_gate` | shape | `true` | Limit shape commands by feasibility |
-| `enable_volume_radius_monitor` | shape | `true` | Force and torque margin filter and monitor |
+| `enable_feasibility_gate` | shape | `true` | Check separate force and torque margins for the candidate and the rate-limited command |
+| `enable_volume_radius_monitor` | shape | `false` | Filter and monitor externally supplied `debug/fc_f_min` and `debug/fc_t_min` |
 | `publish_joints_only_when_hovering` | shape | `true` | Send joint commands only while hovering |
 | `anchor_mode` | pose, haptics | pose: `mid`; haptics: `mid` for dual mapping, otherwise `none` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick namespace |

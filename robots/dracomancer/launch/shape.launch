@@ -7,7 +7,7 @@
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
   <arg name="enable_feasibility_gate" default="true" />
-  <arg name="enable_volume_radius_monitor" default="true" doc="Start both the inradius filter and monitor."/>
+  <arg name="enable_volume_radius_monitor" default="false" doc="Filter and monitor externally supplied debug/fc_f_min and debug/fc_t_min."/>
   <arg name="publish_joints_only_when_hovering" default="true" />
   <arg name="hardware" default="true" doc="Real Dracomancer input: require calibrated joint mapping."/>
 

@@ -57,7 +57,6 @@
     <arg name="hardware" value="false"/>
     <arg name="publish_joints_only_when_hovering" value="false"/>
     <arg name="enable_feasibility_gate" value="$(eval not arg('geometry_only'))"/>
-    <arg name="enable_volume_radius_monitor" value="$(eval not arg('geometry_only'))"/>
   </include>
   <!-- Stock simulation uses the model origin. Custom shape YAML supplies its own torso point. -->
   <rosparam param="/dracomancer_control_joint_angle/shape/torso_point"
