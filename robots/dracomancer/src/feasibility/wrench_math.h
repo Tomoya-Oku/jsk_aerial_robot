@@ -1,5 +1,5 @@
 #pragma once
-// Thesis eq:volume-margin and eq:static-allocation, at fixed rotor directions.
+// Thesis eq:volume-margin, at fixed rotor directions.
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cmath>
@@ -72,28 +72,4 @@ inline double projectedMargin(const Eigen::MatrixXd& generators, const Eigen::Ve
   return margin;
 }
 
-inline bool commonAllocation(const Eigen::MatrixXd& q, const Eigen::VectorXd& target,
-                             double lower, double upper)
-{
-  // Bounded convex least squares. Only a verified feasible allocation is
-  // accepted; an iteration-limit rejection is conservative, not a proof of
-  // infeasibility. This also finds solutions when a clipped pseudoinverse fails.
-  if (q.rows()!=6 || target.size()!=6 || !q.allFinite() || !target.allFinite()) return false;
-  Eigen::VectorXd thrust = q.completeOrthogonalDecomposition().solve(target);
-  thrust = thrust.cwiseMax(lower).cwiseMin(upper);
-  Eigen::VectorXd error = q*thrust-target;
-  for (int iteration=0; iteration<2000; ++iteration) {
-    if (error.head(3).norm() <= 1e-5 && error.tail(3).norm() <= 1e-5) return true;
-    double change = 0.;
-    for (int i=0; i<q.cols(); ++i) {
-      const double denominator = q.col(i).squaredNorm();
-      if (denominator < 1e-14) continue;
-      const double next = std::max(lower, std::min(upper, thrust(i)-q.col(i).dot(error)/denominator));
-      const double delta = next-thrust(i);
-      error += q.col(i)*delta; thrust(i)=next; change += std::abs(delta);
-    }
-    if (change < 1e-12) break;
-  }
-  return error.head(3).norm() <= 1e-5 && error.tail(3).norm() <= 1e-5;
-}
 } // namespace dracomancer

@@ -1,12 +1,11 @@
 /*
  * shape_feasibility_node
  *
- * Predicts the feasible-control force/torque volume inradius (fc_f_min /
- * fc_t_min) and coupled static-wrench feasibility of a *candidate*
- * articulated-aerial-robot shape, before the shape command is actually sent.
+ * Predicts separate force and torque margins (fc_f_min / fc_t_min) for a
+ * candidate shape before the command is sent.
  * It loads the controlled robot's model (e.g.
  * DRAGON) through pluginlib. Prediction modes choose a gimbal/attitude context;
- * all margins and the common bounded allocation then use the same fixed Q.
+ * both projections then use the same fixed Q.
  * This differs from the former variable-pitch Fxy metric. Context fields let
  * the caller freeze gimbals and attitude for the rate-limited recheck.
  *

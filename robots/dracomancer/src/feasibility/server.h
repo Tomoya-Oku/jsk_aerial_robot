@@ -28,11 +28,11 @@ public:
 private:
   bool checkShape(ShapeFeasibility::Request& req, ShapeFeasibility::Response& res);
 
-  bool evaluateModelFc(double& force, double& torque);
-  bool evaluateOptimizedGimbalFc(double& force, double& torque);
-  bool evaluateControllerFeedbackFc(double& force, double& torque);
-  bool evaluateAllocationFc(double& force, double& torque);
-  bool evaluateFixedWrench(aerial_robot_model::RobotModel& model, double& force, double& torque);
+  void evaluateModelFc(double& force, double& torque);
+  void evaluateOptimizedGimbalFc(double& force, double& torque);
+  void evaluateControllerFeedbackFc(double& force, double& torque);
+  void evaluateAllocationFc(double& force, double& torque);
+  void evaluateFixedWrench(aerial_robot_model::RobotModel& model, double& force, double& torque);
 
   boost::shared_ptr<aerial_robot_model::RobotModel> preparePlanModel(
     Dragon::FullVectoringRobotModel& dragon_model, const KDL::JntArray& evaluated_joint,

@@ -233,19 +233,19 @@ class ControlJoints:
         self.update_thresholds(msg, 'torque')
 
     def evaluate_feasibility(self, candidate):
-        # Returns (feasible, fc_f_min, fc_t_min, stability_ok). On service
+        # Returns (feasible, fc_f_min, fc_t_min). On service
         # failure returns (None, ...) so the caller can hold the last feasible
         # shape conservatively.
         if self.feasibility_srv is None:
             if not self.connect_feasibility_service():
-                return None, None, None, None
+                return None, None, None
         req = ShapeFeasibilityRequest()
         req.name = list(self.joint_names)
         req.position = list(candidate)
         try:
             req.contact_link,req.contact_point,req.contact_wrench,req.contact_local=self.candidate_wrench(candidate)
         except (ValueError, KeyError):
-            return None, None, None, None
+            return None, None, None
         context = getattr(self, 'feasibility_context', None)
         if context:
             req.evaluation_gimbals, req.evaluation_rotation = context
@@ -255,26 +255,23 @@ class ControlJoints:
         except (rospy.ServiceException, TypeError):
             rospy.logwarn_throttle(5.0, "shape feasibility service call failed; reconnecting")
             self.feasibility_srv = None
-            return None, None, None, None
+            return None, None, None
         if time.monotonic()-started>min(.25,getattr(self,'shape_timeout',.5)):
-            return None,None,None,None
+            return None, None, None
         if not res.valid or not np.all(np.isfinite([res.fc_f_min, res.fc_t_min])):
-            return None, None, None, None
+            return None, None, None
         gimbals, orientation = getattr(res, 'evaluation_gimbals', []), getattr(res, 'evaluation_rotation', [])
         if gimbals and len(orientation) == 9:
             self.feasibility_context = (list(gimbals), list(orientation))
         frame = getattr(res, 'fc_to_cog', [])
         if len(frame) == 9:
             self.fc_to_cog = list(frame)
-        stability_ok = bool(res.stability_ok)
-        feasible = (stability_ok and
-                    res.fc_f_min >= self.force_radius_threshold and
+        feasible = (res.fc_f_min >= self.force_radius_threshold and
                     res.fc_t_min >= self.torque_radius_threshold)
-        return feasible, res.fc_f_min, res.fc_t_min, stability_ok
+        return feasible, res.fc_f_min, res.fc_t_min
 
-    def feasibility_recovered(self, fc_f, fc_t, stability_ok):
-        if (fc_f is None or fc_t is None or not stability_ok or
-                not np.all(np.isfinite([fc_f, fc_t]))):
+    def feasibility_recovered(self, fc_f, fc_t):
+        if fc_f is None or fc_t is None or not np.all(np.isfinite([fc_f, fc_t])):
             return False
         return (fc_f >= self.force_radius_recover_threshold and
                 fc_t >= self.torque_radius_recover_threshold)
@@ -292,7 +289,7 @@ class ControlJoints:
         msg.position = list(candidate)
         self.candidate_target_pub.publish(msg)
 
-    def log_gate(self, feasible, fc_f, fc_t, stability_ok):
+    def log_gate(self, feasible, fc_f, fc_t):
         if feasible != self.last_gate_feasible:
             self.last_gate_feasible = feasible
         now = rospy.Time.now()
@@ -301,10 +298,9 @@ class ControlJoints:
         self.last_gate_log_stamp = now
         f = "n/a" if fc_f is None else "%.4f" % fc_f
         t = "n/a" if fc_t is None else "%.4f" % fc_t
-        coupled = "n/a" if stability_ok is None else str(bool(stability_ok))
-        msg = ("shape feasibility: deform=%s fc_f_min=%s fc_t_min=%s stability_ok=%s "
+        msg = ("shape feasibility: deform=%s fc_f_min=%s fc_t_min=%s "
                "hard(force/torque)=%.4f/%.4f recover(force/torque)=%.4f/%.4f holding=%s") % (
-            feasible, f, t, coupled, self.force_radius_threshold, self.torque_radius_threshold,
+            feasible, f, t, self.force_radius_threshold, self.torque_radius_threshold,
             self.force_radius_recover_threshold, self.torque_radius_recover_threshold,
             self.feasibility_hysteresis_holding)
         if feasible:
@@ -416,7 +412,7 @@ class ControlJoints:
                 if self.enable_feasibility_gate:
                     # Let Gazebo's existing quick_init_pose finish before taking
                     # ownership; a guessed/unsafe startup must not pin its joints.
-                    feasible, _, _, _ = self.evaluate_feasibility(q.tolist())
+                    feasible, _, _ = self.evaluate_feasibility(q.tolist())
                     if feasible is not True:
                         self.shape_result = dict(ok=False, status="waiting for feasible measured pose")
                         return False
@@ -494,22 +490,22 @@ class ControlJoints:
             self.feasibility_hysteresis_holding = True
             return list(self.current_target)
         self.last_feasibility_eval_stamp = now
-        feasible, force, torque, stable = self.evaluate_feasibility(candidate)
+        feasible, force, torque = self.evaluate_feasibility(candidate)
         self.publish_candidate_fc(force, torque)
-        recovered = self.feasibility_recovered(force, torque, stable)
+        recovered = self.feasibility_recovered(force, torque)
         accepted = feasible is True and (not self.feasibility_hysteresis_holding or recovered)
         self.feasibility_hysteresis_holding = not accepted
         self.shape_validated_candidate = list(candidate) if accepted else None
         self.shape_validated_context = getattr(self, 'feasibility_context', None) if accepted else None
         self.shape_result["gate"] = "accepted" if accepted else "hold"
-        self.log_gate(accepted, force, torque, stable)
+        self.log_gate(accepted, force, torque)
         # Freeze at the last SENT command, not a previously accepted distant goal.
         return candidate if accepted else list(self.current_target)
 
     def shape_check_command(self, candidate):
         if not self.enable_feasibility_gate or not self.enabled:
             return candidate
-        feasible, force, torque, _ = self.evaluate_feasibility(candidate)
+        feasible, force, torque = self.evaluate_feasibility(candidate)
         if force is not None:
             self.target_fc_f_pub.publish(Float64(force))
         if torque is not None:

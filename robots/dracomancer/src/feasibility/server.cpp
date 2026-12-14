@@ -113,7 +113,6 @@ bool ShapeFeasibilityServer::checkShape(ShapeFeasibility::Request& req,
     {
       ROS_WARN_THROTTLE(1.0, "shape_feasibility: name/position size mismatch (%zu vs %zu)",
                         req.name.size(), req.position.size());
-      res.stability_ok = false;
       res.valid = false;
       return true;
     }
@@ -172,25 +171,25 @@ bool ShapeFeasibilityServer::checkShape(ShapeFeasibility::Request& req,
         if (!orientation.allFinite() || !(orientation.transpose()*orientation).isApprox(Eigen::Matrix3d::Identity(),1e-7)
             || std::abs(orientation.determinant()-1.)>1e-7) throw std::runtime_error("invalid evaluation rotation");
         auto plan=preparePlanModel(*dragon,joints,orientation);
-        res.stability_ok=evaluateFixedWrench(*plan,res.fc_f_min,res.fc_t_min);
+        evaluateFixedWrench(*plan,res.fc_f_min,res.fc_t_min);
       }
       else if (prediction_mode_ == "allocation")
         {
-          res.stability_ok = evaluateAllocationFc(res.fc_f_min, res.fc_t_min);
+          evaluateAllocationFc(res.fc_f_min, res.fc_t_min);
         }
       else if (prediction_mode_ == "controller")
         {
-          res.stability_ok = evaluateControllerFeedbackFc(res.fc_f_min, res.fc_t_min);
+          evaluateControllerFeedbackFc(res.fc_f_min, res.fc_t_min);
         }
       else if (prediction_mode_ == "optimized_gimbal")
         {
-          res.stability_ok = evaluateOptimizedGimbalFc(res.fc_f_min, res.fc_t_min);
+          evaluateOptimizedGimbalFc(res.fc_f_min, res.fc_t_min);
         }
       else
         {
-          res.stability_ok = evaluateModelFc(res.fc_f_min, res.fc_t_min);
+          evaluateModelFc(res.fc_f_min, res.fc_t_min);
         }
-      res.valid = true;
+      res.valid = std::isfinite(res.fc_f_min) && std::isfinite(res.fc_t_min);
       res.evaluation_gimbals = evaluated_gimbals_;
       res.evaluation_rotation = evaluated_rotation_;
       res.force_dimensions = force_dimensions_;
@@ -199,7 +198,6 @@ bool ShapeFeasibilityServer::checkShape(ShapeFeasibility::Request& req,
   catch (std::exception& e)
     {
       ROS_WARN_THROTTLE(1.0, "shape_feasibility: model evaluation failed: %s", e.what());
-      res.stability_ok = false;
       res.valid = false;
     }
   return true;

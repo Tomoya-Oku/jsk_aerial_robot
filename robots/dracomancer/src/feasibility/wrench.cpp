@@ -5,7 +5,7 @@
 
 namespace dracomancer
 {
-bool ShapeFeasibilityServer::evaluateFixedWrench(
+void ShapeFeasibilityServer::evaluateFixedWrench(
   aerial_robot_model::RobotModel& model, double& force, double& torque)
 {
   const Eigen::MatrixXd q=model.calcWrenchMatrixOnCoG();
@@ -50,6 +50,5 @@ bool ShapeFeasibilityServer::evaluateFixedWrench(
   for (int i=0;i<9;++i) evaluated_rotation_.push_back(orientation(i/3,i%3));
   fc_to_cog_.clear();
   for (int i=0;i<9;++i) fc_to_cog_.push_back(c_fc(i/3,i%3));
-  return dracomancer::commonAllocation(q,required,lower,upper);
 }
 }  // namespace dracomancer

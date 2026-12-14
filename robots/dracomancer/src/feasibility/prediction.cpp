@@ -5,7 +5,7 @@
 
 namespace dracomancer
 {
-bool ShapeFeasibilityServer::evaluateModelFc(double& fc_f_min, double& fc_t_min)
+void ShapeFeasibilityServer::evaluateModelFc(double& fc_f_min, double& fc_t_min)
 {
   Dragon::FullVectoringRobotModel* dragon_model =
     dynamic_cast<Dragon::FullVectoringRobotModel*>(robot_model_.get());
@@ -19,10 +19,10 @@ bool ShapeFeasibilityServer::evaluateModelFc(double& fc_f_min, double& fc_t_min)
   const Eigen::Matrix3d cog_rot =
     dragon_model->getCogDesireOrientation<Eigen::Matrix3d>();
   const auto plan_model = preparePlanModel(*dragon_model, processed_joint, cog_rot);
-  return evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
+  evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
 }
 
-bool ShapeFeasibilityServer::evaluateOptimizedGimbalFc(double& fc_f_min, double& fc_t_min)
+void ShapeFeasibilityServer::evaluateOptimizedGimbalFc(double& fc_f_min, double& fc_t_min)
 {
   Dragon::FullVectoringRobotModel* dragon_model =
     dynamic_cast<Dragon::FullVectoringRobotModel*>(robot_model_.get());
@@ -61,10 +61,10 @@ bool ShapeFeasibilityServer::evaluateOptimizedGimbalFc(double& fc_f_min, double&
       locked_roll_angles.push_back(processed_joint(it->second));
     }
 
-  return evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
+  evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
 }
 
-bool ShapeFeasibilityServer::evaluateControllerFeedbackFc(double& fc_f_min, double& fc_t_min)
+void ShapeFeasibilityServer::evaluateControllerFeedbackFc(double& fc_f_min, double& fc_t_min)
 {
   Dragon::FullVectoringRobotModel* dragon_model =
     dynamic_cast<Dragon::FullVectoringRobotModel*>(robot_model_.get());
@@ -102,7 +102,7 @@ bool ShapeFeasibilityServer::evaluateControllerFeedbackFc(double& fc_f_min, doub
   // locked at the current target roll angles. This is closer to
   // /dragon/debug/fc_*_min than the shape-only nominal-gimbal prediction.
   const std::vector<int> roll_locked_gimbal(rotor_num, 1);
-  return evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
+  evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
 }
 
 void ShapeFeasibilityServer::setJointPosition(

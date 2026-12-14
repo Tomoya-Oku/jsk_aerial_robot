@@ -7,7 +7,7 @@
 
 namespace dracomancer
 {
-bool ShapeFeasibilityServer::evaluateAllocationFc(double& fc_f_min, double& fc_t_min)
+void ShapeFeasibilityServer::evaluateAllocationFc(double& fc_f_min, double& fc_t_min)
 {
   Dragon::FullVectoringRobotModel* dragon_model =
     dynamic_cast<Dragon::FullVectoringRobotModel*>(robot_model_.get());
@@ -67,7 +67,7 @@ bool ShapeFeasibilityServer::evaluateAllocationFc(double& fc_f_min, double& fc_t
     plan_model->getRotorsOriginFromCog<Eigen::Vector3d>();
   const std::vector<Eigen::Matrix3d> final_link_rot = linksRotationFromCog(*plan_model);
 
-  return evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
+  evaluateFixedWrench(*plan_model, fc_f_min, fc_t_min);
 }
 
 Eigen::VectorXd ShapeFeasibilityServer::allocationTargetAcc(
@@ -176,7 +176,7 @@ bool ShapeFeasibilityServer::staticHoverAllocation(
         }
       // The plain planning model honors these exact gimbal angles. Updating
       // FullVectoringRobotModel here would replace them with its own nominal
-      // allocation, making the returned fc and stability gate use different Q.
+      // allocation and change the projected force and torque margins.
       plan_model.updateRobotModel(gimbal_processed_joint);
 
       const std::vector<Eigen::Vector3d> rotors_origin_from_cog =
