@@ -47,7 +47,7 @@ LINE_COLORS = ((.38, .88, .93), (1., .70, .32))
 
 def playback(inputs, commands, segments, rate):
     """Resample in joint space, preserving every recorded settled pose exactly."""
-    steps, speeds, held = [], [], []
+    steps, speeds, held, labels = [], [], [], []
     cuts = np.r_[0, np.flatnonzero(np.diff(segments)) + 1, len(segments)]
     for start, stop in zip(cuts[:-1], cuts[1:]):
         split = next((i for i in range(start + 1, stop) if inputs[i] == inputs[i - 1]), stop)
@@ -57,6 +57,8 @@ def playback(inputs, commands, segments, rate):
             steps.extend(np.minimum(start + np.arange(count) * rate / FPS, len(inputs) - 1))
             speeds.extend([1.] * count)
             held.extend([False] * count)
+            # Interpolation can touch the next sample before its segment starts.
+            labels.extend([segments[start]] * count)
             continue
         # Include the previous endpoint in interpolation only, except at clip start.
         for a, b, wait in [(start, split, False), (split, stop, True)]:
@@ -64,6 +66,7 @@ def playback(inputs, commands, segments, rate):
             steps.extend(positions)
             speeds.extend([FPS * (positions[1] - positions[0]) / rate] * FPS)
             held.extend([wait] * FPS)
+            labels.extend([segments[start]] * FPS)
     steps = np.array(steps)
     low, high = np.floor(steps).astype(int), np.ceil(steps).astype(int)
     fraction = (steps - low)[:, None]
@@ -74,7 +77,7 @@ def playback(inputs, commands, segments, rate):
     names = tuple(inputs[0])
     q = np.array([[row[name] for name in names] for row in inputs])
     device = [dict(zip(names, row)) for row in interpolate(q)]
-    return dict(inputs=device, commands=interpolate(commands), segment=segments[high],
+    return dict(inputs=device, commands=interpolate(commands), segment=np.array(labels),
                 held=held, elapsed=steps / rate, speed=speeds)
 
 
