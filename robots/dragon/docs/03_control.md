@@ -68,7 +68,6 @@ flowchart LR
 | `target_vectoring_force` | 配分後のベクタリング力 |
 | `estimate_external_wrench` | 推定外力レンチ |
 | `rotor_interfere_wrench` | ロータ干渉補償レンチ |
-| `debug/fc_f_min` / `debug/fc_t_min` | 力 / トルクの実現可能内接半径 |
 
 ## LQI ジンバル制御（旧方式）
 

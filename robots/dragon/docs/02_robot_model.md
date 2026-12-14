@@ -68,10 +68,7 @@ HydrusLike を継承し、**ジンバルロール角の最適化**と実現可�
 flowchart TD
     UP["updateRobotModelImpl<br/>(関節角更新ごと)"] --> LOCK["ジンバルロックの判定<br/>gimbal_lock_threshold"]
     LOCK --> OPT["最適ロール角を計算<br/>calcBestLockGimbalRoll"]
-    OPT --> FCF["力の実現可能内接半径<br/>calcFeasibleControlFDists"]
-    OPT --> FCT["トルクの実現可能内接半径<br/>calcFeasibleControlTDists"]
-    FCF --> HOVER["ホバリング推力配分<br/>hover_vectoring_f"]
-    FCT --> HOVER
+    OPT --> HOVER["ホバリング推力配分<br/>hover_vectoring_f"]
 ```
 
 主なパラメータ（`config/.../model/FullVectoringRobotModel.yaml`）:
@@ -85,9 +82,8 @@ flowchart TD
 | `robot_model_refine_max_iteration` | 5 | モデル再計算の最大反復 |
 | `min_force_weight` / `min_torque_weight` | 1.0 / 1.0 | 実現可能性最小化の重み |
 
-> **実現可能制御内接半径（feasible control inradius）**は、その形状で安定に発生できる
-> 力/トルクの余裕を表し、`/dragon/debug/fc_f_min`・`/dragon/debug/fc_t_min` として公開され、
-> Dracomancer 側の形状安全機構にも利用されます。
+ロール角の最適化では、ジンバルのロック状態を指定して
+`calcFeasibleControlFxyDists(...)` と `calcFeasibleControlTDists(...)` で余裕を評価します。
 
 ## モデル構成バリエーション
 
