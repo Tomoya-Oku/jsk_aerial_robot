@@ -27,7 +27,7 @@
 | `src/safety/` | 力・トルク余裕のフィルタと監視 |
 | `src/kinematics/` | 形状写像の求解・写像ヤコビアン・接触ヤコビアンなど計算負荷の大きい処理（pybind11 拡張 `retarget._kernel`） |
 | `src/simulation/` | viewer／Gazebo の関節制御と壁接触プラグイン |
-| `scripts/device/` | 関節操作 GUI と中心線の表示 |
+| `scripts/device/` | 関節操作 GUI、中心線と左右スティック入力の表示 |
 | `scripts/teleop/` | DRAGON の関節角・位置・姿勢の操作 |
 | `scripts/haptics/` | 力覚フィードバック |
 | `scripts/simulation/` | 地上デモの軌道、フラフープの RViz 表示と接触ログ |
@@ -90,6 +90,18 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
 - サーボの監視と校正は rqt の `Plugins → aerial robot → Servo Monitor` で行う（Wayland では `QT_QPA_PLATFORM=xcb rqt`）。
 - bringup はどの backend でも `/dracomancer` を使うため、1 つだけ起動する。記録は `rosbag record` で行う。
+
+#### 左右スティックの表示
+
+```bash
+rosrun dracomancer joystick_view.py   # リアルタイム（rosbag play でも可）
+rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
+rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生・一時停止、シーク、速度変更
+```
+
+- 校正済みの `sensor_msgs/Joy` を使用。名前空間を変える場合は表示コマンドに `--input-ns /別名` を追加する。
+- 右が +X、前が +Y。斜め入力は円の外まで各軸の値を保つ。押し込み中は黄色の二重丸と `PRESSED` を表示する。
+- 0.5 秒以上入力が途切れると `NO SIGNAL`、bag に記録のない側は `NOT RECORDED` と表示する。
 
 #### Launch 引数
 
@@ -157,7 +169,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 | `src/safety/` | Force and torque margin filtering and monitoring |
 | `src/kinematics/` | Heavy numerics: shape solve, mapping Jacobian, and contact Jacobian (pybind11 extension `retarget._kernel`) |
 | `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
-| `scripts/device/` | Joint panel GUI and centerline display |
+| `scripts/device/` | Joint panel GUI, centerline and dual-stick displays |
 | `scripts/teleop/` | DRAGON joint, position, and attitude control |
 | `scripts/haptics/` | Force feedback |
 | `scripts/simulation/` | Ground demo trajectories, and hula-hoop RViz display and contact logs |
@@ -220,6 +232,18 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
 - Monitor and calibrate the servos with `Plugins → aerial robot → Servo Monitor` in rqt (`QT_QPA_PLATFORM=xcb rqt` on Wayland).
 - Every bringup backend uses `/dracomancer`, so run only one bringup. Record with `rosbag record`.
+
+#### Dual-stick display
+
+```bash
+rosrun dracomancer joystick_view.py   # Live or during rosbag play
+rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
+rosrun dracomancer joystick_view.py sticks.bag   # Play, pause, seek and adjust speed without a ROS master
+```
+
+- The viewer reads calibrated `sensor_msgs/Joy` messages. Append `--input-ns /other` to the viewer command for a different namespace.
+- Right is +X and forward is +Y. Diagonals retain both axis values even outside the circle. A yellow ring and `PRESSED` indicate a held button.
+- Each side shows `NO SIGNAL` after 0.5 s without input or `NOT RECORDED` if absent from the bag.
 
 #### Launch arguments
 
