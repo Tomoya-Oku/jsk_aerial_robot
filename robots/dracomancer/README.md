@@ -27,7 +27,7 @@
 | `src/safety/` | 力・トルク余裕のフィルタと監視 |
 | `src/kinematics/` | 形状写像の求解・写像ヤコビアン・接触ヤコビアンなど計算負荷の大きい処理（pybind11 拡張 `retarget._kernel`） |
 | `src/simulation/` | viewer／Gazebo の関節制御と壁接触プラグイン |
-| `scripts/device/` | 関節操作 GUI と中心線の表示 |
+| `scripts/device/` | 関節操作 GUI、中心線と左右スティック入力の表示 |
 | `scripts/teleop/` | DRAGON の関節角・位置・姿勢の操作 |
 | `scripts/haptics/` | 力覚フィードバック |
 | `scripts/simulation/` | 地上デモの軌道、フラフープの RViz 表示と接触ログ |
@@ -91,6 +91,20 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - サーボの監視と校正は rqt の `Plugins → aerial robot → Servo Monitor` で行う（Wayland では `QT_QPA_PLATFORM=xcb rqt`）。
 - bringup はどの backend でも `/dracomancer` を使うため、1 つだけ起動する。記録は `rosbag record` で行う。
 
+#### 左右スティックの表示
+
+- `pose.launch` と `teleop.launch` では自動起動する。画面のない環境では `joystick_view:=false` を指定する。
+
+```bash
+rosrun dracomancer joystick_view.py   # リアルタイム（rosbag play でも可）
+rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
+rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生・一時停止、シーク、速度変更
+```
+
+- 校正済みの `sensor_msgs/Joy` を使用。名前空間を変える場合は表示コマンドに `--input-ns /別名` を追加する。
+- 右が +X、前が +Y。斜め入力は円の外まで各軸の値を保つ。押し込み中は黄色の二重丸と `PRESSED` を表示する。
+- 0.5 秒以上入力が途切れると `NO SIGNAL`、bag に記録のない側は `NOT RECORDED` と表示する。
+
 #### Launch 引数
 
 設定ファイルのパスはパッケージからの相対表記。
@@ -123,6 +137,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 | `anchor_mode` | pose・haptics | pose は `mid`、haptics は両腕写像で `mid`・ほかは `none` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックの名前空間 |
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
+| `joystick_view` | pose・teleop | `true` | 左右のスティック入力を別ウィンドウに表示する |
 | `enable_position_control` | pose・teleop | `true` | スティックで位置・姿勢を操作する |
 | `tps_mode` | pose・teleop | `false` | 三人称視点（カメラ基準のスティックと三人称カメラ）。DRAGON の bringup の `tps_mode` と組み合わせる |
 | `linear_speed`・`angular_speed` | pose | 空（設定値を使用） | スティック指令の並進 [m/s]・回転 [rad/s] の上限 |
@@ -157,7 +172,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 | `src/safety/` | Force and torque margin filtering and monitoring |
 | `src/kinematics/` | Heavy numerics: shape solve, mapping Jacobian, and contact Jacobian (pybind11 extension `retarget._kernel`) |
 | `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
-| `scripts/device/` | Joint panel GUI and centerline display |
+| `scripts/device/` | Joint panel GUI, centerline and dual-stick displays |
 | `scripts/teleop/` | DRAGON joint, position, and attitude control |
 | `scripts/haptics/` | Force feedback |
 | `scripts/simulation/` | Ground demo trajectories, and hula-hoop RViz display and contact logs |
@@ -221,6 +236,20 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - Monitor and calibrate the servos with `Plugins → aerial robot → Servo Monitor` in rqt (`QT_QPA_PLATFORM=xcb rqt` on Wayland).
 - Every bringup backend uses `/dracomancer`, so run only one bringup. Record with `rosbag record`.
 
+#### Dual-stick display
+
+- Both `pose.launch` and `teleop.launch` open the viewer by default. Use `joystick_view:=false` for headless operation.
+
+```bash
+rosrun dracomancer joystick_view.py   # Live or during rosbag play
+rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
+rosrun dracomancer joystick_view.py sticks.bag   # Play, pause, seek and adjust speed without a ROS master
+```
+
+- The viewer reads calibrated `sensor_msgs/Joy` messages. Append `--input-ns /other` to the viewer command for a different namespace.
+- Right is +X and forward is +Y. Diagonals retain both axis values even outside the circle. A yellow ring and `PRESSED` indicate a held button.
+- Each side shows `NO SIGNAL` after 0.5 s without input or `NOT RECORDED` if absent from the bag.
+
 #### Launch arguments
 
 Configuration paths are relative to the package.
@@ -253,6 +282,7 @@ Configuration paths are relative to the package.
 | `anchor_mode` | pose, haptics | pose: `mid`; haptics: `mid` for dual mapping, otherwise `none` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick namespace |
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
+| `joystick_view` | pose, teleop | `true` | Show both sticks in a separate window |
 | `enable_position_control` | pose, teleop | `true` | Control position and attitude with the sticks |
 | `tps_mode` | pose, teleop | `false` | Third-person view (camera-relative sticks and the third-person camera); combine with `tps_mode` of DRAGON's bringup |
 | `linear_speed`, `angular_speed` | pose | Empty (configured speeds) | Translation [m/s] and rotation [rad/s] limits of stick commands |

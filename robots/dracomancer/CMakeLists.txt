@@ -73,6 +73,7 @@ target_link_libraries(joystick yaml-cpp)
 target_link_libraries(backend JsonCpp::JsonCpp)
 catkin_install_python(PROGRAMS
   scripts/device/centerline.py
+  scripts/device/joystick_view.py
   scripts/device/panel.py
   scripts/haptics/feedback.py
   scripts/simulation/scenario.py

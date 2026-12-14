@@ -6,6 +6,7 @@
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="shape_config" default="$(arg stock_shape_config)"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
+  <arg name="joystick_view" default="true" doc="Show both calibrated sticks in a separate window."/>
   <arg name="enable_position_control" default="true" doc="Joystick position and attitude control."/>
   <arg name="tps_mode" default="false" doc="Camera-relative sticks with the Gazebo third-person camera (DRAGON bringup tps_mode:=true)."/>
   <arg name="enable_haptics" default="false" doc="Force feedback (hardware: output while the panel HOLD is pressed)."/>
@@ -21,6 +22,7 @@
     <arg name="anchor_mode" value="$(arg anchor_mode)"/>
     <arg name="shape_config" value="$(arg shape_config)"/>
     <arg name="tps_mode" value="$(arg tps_mode)"/>
+    <arg name="joystick_view" value="$(arg joystick_view)"/>
     <arg name="enable_position_control" value="$(arg enable_position_control)"/>
   </include>
   <!-- Always included so that enable_haptics:=false also resets the driver to manual torque. -->

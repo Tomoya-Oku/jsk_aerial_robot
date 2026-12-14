@@ -7,6 +7,7 @@
   <arg name="anchor_mode" default="mid" doc="Point of DRAGON kept in place while its shape changes: mid, tail, or none (use none for the single-arm shape/joint mappings)." />
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml" />
   <arg name="tps_mode" default="false" doc="true: camera-relative sticks with the Gazebo third-person camera; false: gripper-relative sticks." />
+  <arg name="joystick_view" default="true" doc="Show both calibrated sticks in a separate window."/>
   <arg name="enable_position_control" default="true" doc="Enable joystick position and attitude control." />
   <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds." />
   <arg name="angular_speed" default="" doc="Maximum joystick rotation speed in rad/s. Empty uses the configured speeds." />
@@ -25,6 +26,9 @@
       <param name="yaml_path" value="$(env HOME)/.ros/dracomancer-joystick-left.yaml"/>
     </node>
   </group>
+
+  <node pkg="dracomancer" type="joystick_view.py" name="$(arg device_ns)_joystick_view"
+        args="--input-ns=$(arg input_ns)" if="$(arg joystick_view)"/>
 
   <node pkg="dracomancer" type="control_position.py" name="$(arg device_ns)_control_position" output="screen" if="$(eval arg('enable_position_control') or arg('anchor_mode') != 'none')">
     <param name="device_ns" value="/$(arg device_ns)" />
