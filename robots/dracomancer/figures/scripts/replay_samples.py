@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-"""Closed-loop replay of random human-arm motion for each sample count N (move-and-wait).
+"""Bimanual ROM study and legacy move-and-wait comparisons.
+
+  ./replay_samples.py --static 500
+  ./replay_samples.py --selection STATIC_DIR/selection.csv
+
+The first command fits independent postures using FK only. The second builds
+flight inputs at the selected N only. Neither command launches Gazebo.
 
 Offline companion of plot_samples.py. The Dracomancer input is smooth random
 motion within the per-joint human ROM, using the calibrated device directions
@@ -57,7 +63,10 @@ METRICS = ["shift", "end", "dq"]
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--plot-only", metavar="NPZ", help="plot an existing replay_raw.npz without rerunning ROS or VTK")
+    task = parser.add_mutually_exclusive_group()
+    task.add_argument("--static", type=int, metavar="COUNT", help="independent bimanual device ROM poses per seed")
+    task.add_argument("--selection", metavar="CSV", help="build only the bimanual flight inputs at the static selection")
+    task.add_argument("--plot-only", metavar="NPZ", help="plot an existing replay_raw.npz without rerunning ROS or VTK")
     parser.add_argument("--tolerance", type=float, default=1.0,
                         help="allowed p95 centerline shift and free-end displacement [%% of length]")
     parser.add_argument("--reference", type=int, default=1000, help="reference sample count")
@@ -171,8 +180,9 @@ def plot_selection(result, args, length, configured, out_dir):
     fig, (full, detail) = plt.subplots(1, 2, figsize=(11, 5.4))
     fig.subplots_adjust(left=.082, right=.975, bottom=.205, top=.722, wspace=.22)
     fig.text(.038, .923, "Selecting the centerline sample count $N$", color=ink, fontsize=19, weight="bold")
-    fig.text(.04, .854, "Bimanual replay   /   %d settled poses   /   DRAGON reference $N = %d$"
-             % (len(result["shift"]), args.reference), color="#43586b", fontsize=12)
+    subtitle = "Static bimanual ROM   /   %d independent poses" if args.static else "Bimanual replay   /   %d settled poses"
+    fig.text(.04, .854, subtitle % len(result["shift"]) + "   /   DRAGON reference $N = %d$" % args.reference,
+             color="#43586b", fontsize=12)
     for ax in (full, detail):
         ax.set_axisbelow(True)
         ax.grid(axis="y", color="#dae2e9", lw=.6)
@@ -229,11 +239,101 @@ def plot_results(results, args, length, configured, out_dir):
     return paths
 
 
+def static_study(args, config, human, dragon, length):
+    """Select N without a clock, a floor, joint speed limits or a flight controller."""
+    if args.static < 1 or args.reference <= max(P.SAMPLES):
+        raise ValueError("use positive pose counts and a reference denser than the sweep")
+    out = args.out_dir or figure_dir("static")
+    os.makedirs(out, exist_ok=False)
+    print(out, flush=True)
+    motion = A.DeviceMotion(human, config, "dual_shape")
+    evaluator = P.Evaluator(config, human, dragon, "dual_shape", args.reference)
+    batches, notes = [], []
+    for seed in args.seeds:
+        inputs = motion.postures(np.random.default_rng(seed), args.static)
+        result, stats = evaluator.evaluate(inputs, record=True)
+        result["input"] = np.array([[v[k] for k in motion.names] for v in inputs])
+        batches.append(result)
+        notes.append(f"Seed {seed}   Reference checks {stats}   Candidate limits reached {int((result['ok'] == 0).sum())}")
+        print(notes[-1], flush=True)
+    data = {k: np.concatenate([b[k] for b in batches]) for k in batches[0]}
+    seeds = np.repeat(args.seeds, args.static)
+    np.savez_compressed(os.path.join(out, "static.npz"), samples=P.SAMPLES, seed=seeds,
+                        input_names=motion.names, reference=args.reference, length_mm=length,
+                        tolerance_pct=args.tolerance, **data)
+    with open(os.path.join(out, "postures.csv"), "x", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["seed", "pose", *motion.names, *["ref_" + k for k in S.DRAGON_JOINTS]])
+        for i, seed in enumerate(seeds):
+            writer.writerow([seed, i % args.static + 1, *data["input"][i], *data["q_ref"][i]])
+    with open(os.path.join(out, "metrics.csv"), "x", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["seed", "pose", "N", "shift_pct", "end_pct", "fit_pct", "dq_deg",
+                         "solve_ms", "iterations", "converged", *S.DRAGON_JOINTS])
+        for i, seed in enumerate(seeds):
+            for j, n in enumerate(P.SAMPLES):
+                writer.writerow([seed, i % args.static + 1, n, data["shift"][i, j], data["end"][i, j],
+                                 data["fit"][i, j], data["dq"][i, j], data["solve_ms"][i, j],
+                                 int(data["iterations"][i, j]), bool(data["ok"][i, j]), *data["q"][i, j]])
+    plot_selection(data, args, length, config["samples"], out)
+    n = selected_count(os.path.join(out, "selection.csv"))
+    fields = ["shift", "end", "fit", "dq", "solve_ms", "iterations"]
+    units = ["shift_mm", "endpoint_mm", "fit_mm", "joint_deg", "solve_ms", "iterations"]
+    with open(os.path.join(out, "summary.csv"), "x", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["N"] + [f"{k}_{s}" for k in units for s in ("median", "p95", "max")])
+        for j, count in enumerate(P.SAMPLES):
+            row = [count]
+            for k in fields:
+                scale = length / 100 if k in ("shift", "end", "fit") else 1
+                row.extend(np.percentile(data[k][:, j] * scale, [50, 95, 100]))
+            writer.writerow(row)
+    with open(os.path.join(out, "summary.txt"), "x") as stream:
+        print("Static bimanual ROM study   /   Forward kinematics only", file=stream)
+        print(f"{len(seeds)} independent poses, {args.static} per seed. URDF joint angles in radians.", file=stream)
+        print(f"Operator right, forward, up = FC +X, +Y, +Z. DRAGON length {length:.2f} mm.", file=stream)
+        print("Previous and rest fixed at [0, pi/2] x 3. Candidate solves start at the dense reference.", file=stream)
+        print(f"Reference N = {args.reference}. Trapezoid weights. No dynamics, contact or rate limits.", file=stream)
+        print(f"Both pooled p95 shifts <= {args.tolerance}% of length at N and every larger tested N.", file=stream)
+        print("Selected N =", n, file=stream)
+        print(*notes, sep="\n", file=stream)
+    print("Selected N:", n)
+
+
+def selected_count(path):
+    """Never substitute the configured N when the accuracy test failed."""
+    with open(path, newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if [int(r["N"]) for r in rows] != P.SAMPLES:
+        raise ValueError("incomplete static selection grid")
+    for row in rows:
+        if row["passes_from_N"] == "True":
+            return int(row["N"])
+    raise ValueError("no sample count meets both accuracy criteria")
+
+
+def command_streams(mode, n, inputs, runs):
+    """Keep each seed separate in the bag. read_runs uses gaps over 5 s."""
+    times, inputs_rows, commands, offset = [], [], [], 0.0
+    for values, run in zip(inputs, runs):
+        t = offset + np.arange(len(run["timeline"]["input"])) / INPUT_RATE
+        times.append(t)
+        inputs_rows += [values[i] for i in run["timeline"]["input"]]
+        commands += [dict(zip(S.DRAGON_JOINTS, q)) for q in run["timeline"]["command"]]
+        offset = t[-1] + 10.0
+    times = np.concatenate(times)
+    prefix = "%s/n%d" % (P.TOPICS[mode], n)
+    return {prefix + "/dracomancer/joint_states": (times, inputs_rows),
+            prefix + "/dragon/joints_ctrl": (times, commands)}
+
+
 def main():
     args = parse_args()
     modes = tuple(dict.fromkeys(args.modes))
     config, human, dragon = P.load_models(args.dragon_xacro)
     length = P.dragon_length_mm(dragon)
+    if args.static is not None:
+        return static_study(args, config, human, dragon, length)
     if args.plot_only:
         with np.load(args.plot_only) as raw:
             if not np.array_equal(raw["samples"], P.SAMPLES):
@@ -257,6 +357,24 @@ def main():
         cfg = dict(config, samples=n, weights=P.trapezoid(n),
                    max_iterations=production["max_iterations"], time_budget=production["time_budget"])
         return S.make_mapper(human, dragon, cfg, P.STARTUP, mode, simulation=True)
+
+    if args.selection:
+        n = selected_count(args.selection)
+        motion = A.DeviceMotion(human, config, "dual_shape")
+        inputs = [motion.trajectory(np.random.default_rng(s), args.duration, INPUT_RATE)[1] for s in args.seeds]
+        fixed = mapper("dual_shape", n)
+        # The same N also measures settling. No other N is solved or replayed.
+        runs = [replay(fixed, fixed, v, velocity, max_step, args) for v in inputs]
+        out = args.out_dir or figure_dir("commands")
+        os.makedirs(out, exist_ok=False)
+        with open(os.path.join(out, "runs.csv"), "x", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(["N", "run", "seed", "segments", "timeouts", "rejected", "duration_s"])
+            for i, (seed, run) in enumerate(zip(args.seeds, runs), 1):
+                writer.writerow([n, i, seed, len(run["waits"]), run["timeouts"], run["rejected"],
+                                 len(run["timeline"]["input"]) / INPUT_RATE])
+        print(P.write_bag(os.path.join(out, "replay_motion.bag"), command_streams("dual_shape", n, inputs, runs)))
+        return
 
     for mode in modes:
         motion = A.DeviceMotion(human, config, mode)
@@ -312,17 +430,7 @@ def main():
             candidate = mapper(mode, video_n)
             m["runs"][video_n] = [replay(candidate, m["probe"], v, velocity, max_step, args) for v in m["inputs"]]
         for n in (args.reference, video_n):
-            times, inputs_rows, commands, offset = [], [], [], 0.0
-            for values, run in zip(m["inputs"], m["runs"][n]):
-                t = offset + np.arange(len(run["timeline"]["input"])) / INPUT_RATE
-                times.append(t)
-                inputs_rows += [values[i] for i in run["timeline"]["input"]]
-                commands += [dict(zip(S.DRAGON_JOINTS, q)) for q in run["timeline"]["command"]]
-                offset = t[-1] + 10.0
-            times = np.concatenate(times)
-            prefix = "%s/n%d" % (P.TOPICS[mode], n)
-            streams[prefix + "/dracomancer/joint_states"] = (times, inputs_rows)
-            streams[prefix + "/dragon/joints_ctrl"] = (times, commands)
+            streams.update(command_streams(mode, n, m["inputs"], m["runs"][n]))
     paths.append(P.write_bag(os.path.join(out_dir, "replay_motion.bag"), streams))
 
     # Videos: top-down VTK rendering of the bag (one segment per 2 s).

@@ -174,19 +174,29 @@ class Evaluator:
         end = max(np.linalg.norm(d_n[i] - d_ref[i]) for i in ends)
         rmse = lambda d: np.sqrt((((d - target) ** 2).sum(1) * weights).sum())
         e_ref = rmse(d_ref)
-        ratio = 100 * rmse(d_n) / e_ref if e_ref > 1e-6 else np.nan
+        e_n = rmse(d_n)
+        ratio = 100 * e_n / e_ref if e_ref > 1e-6 else np.nan
         return dict(shift=100 * shift, end=100 * end, dq=np.degrees(np.abs(q_n - q_ref).max()),
-                    ratio=ratio, dJ=self.cost(q_n, target) - self.cost(q_ref, target))
+                    ratio=ratio, dJ=self.cost(q_n, target) - self.cost(q_ref, target), fit=100 * e_n)
 
-    def evaluate(self, values_list):
+    def evaluate(self, values_list, *, record=False):
         """Per-posture metrics for every N, with reference polishing."""
-        out = {m: np.full((len(values_list), len(SAMPLES)), np.nan) for m in METRICS}
+        fields = METRICS + (["fit", "solve_ms", "iterations", "ok"] if record else [])
+        out = {m: np.full((len(values_list), len(SAMPLES)), np.nan) for m in fields}
+        if record:
+            out["q"] = np.empty((len(values_list), len(SAMPLES), 6))
+            out["q_ref"] = np.empty((len(values_list), 6))
         stats = dict(polished=0, dJ_negative=0, ratio_undefined=0, status={})
         for p, values in enumerate(values_list):
             target = self.ref.human_shape(values)
             q_ref, statuses = self.reference(target)
-            for _ in range(3):
-                q_ns = [self.solve(self.maps[n], self.maps[n].human_shape(values), q_ref)[0] for n in SAMPLES]
+            for attempt in range(4):
+                # Each N starts at the same dense solution, including after
+                # the last reference refinement. Never carry q between poses.
+                solves = [m.solve(m.human_shape(values), STARTUP, q_ref) for m in self.maps.values()]
+                q_ns = [result["q"] for result in solves]
+                if attempt == 3:
+                    break
                 costs = [self.cost(q, target) for q in q_ns]
                 if min(costs) >= self.cost(q_ref, target) - 1e-12:
                     break
@@ -199,9 +209,16 @@ class Evaluator:
                 stats["polished"] += 1
             for status in statuses:
                 stats["status"][status] = stats["status"].get(status, 0) + 1
+            if record:
+                out["q_ref"][p] = q_ref
+                out["q"][p] = q_ns
+                out["solve_ms"][p] = [1e3 * r["seconds"] for r in solves]
+                out["iterations"][p] = [r["iterations"] for r in solves]
+                out["ok"][p] = [r["ok"] and r["iterations"] < self.max_iterations for r in solves]
             for j, q_n in enumerate(q_ns):
                 for name, value in self.metrics(q_n, q_ref, target).items():
-                    out[name][p, j] = value
+                    if name in out:
+                        out[name][p, j] = value
             stats["dJ_negative"] += int(np.any(out["dJ"][p] < -1e-12))
             stats["ratio_undefined"] += int(np.isnan(out["ratio"][p, 0]))
         return out, stats

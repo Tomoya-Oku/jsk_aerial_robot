@@ -267,11 +267,19 @@ class DeviceMotion:
         self.names = self.coordinates.names
         self.lower, self.upper = np.tile(np.radians(DEVICE_ROM_DEG), (len(self.names) // 7, 1)).T
 
+    def _device_angles(self, angles):
+        urdf = self.coordinates.zero + angles / self.coordinates.scale
+        return [dict(zip(self.names, row)) for row in urdf]
+
+    def postures(self, rng, count):
+        """Independent static inputs using the same signed ROM as the flight inputs."""
+        angles = rng.uniform(self.lower, self.upper, size=(count, len(self.names)))
+        return self._device_angles(angles)
+
     def trajectory(self, rng, duration, rate=10.0, components=4, band=(0.02, 0.2)):
         t = np.arange(0, duration, 1.0 / rate)
         unit = random_units(rng, t, len(self.names), components, band)
         angles = self.lower + unit * (self.upper - self.lower)
         # Ease from the standing reference into the random motion over 2 s.
         angles *= (0.5 - 0.5 * np.cos(np.pi * np.minimum(t / 2.0, 1.0)))[:, None]
-        urdf = self.coordinates.zero + angles / self.coordinates.scale
-        return t, [dict(zip(self.names, row)) for row in urdf]
+        return t, self._device_angles(angles)
