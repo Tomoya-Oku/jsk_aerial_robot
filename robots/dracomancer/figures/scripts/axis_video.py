@@ -219,8 +219,7 @@ def robot_axis(model, poses, name, sign):
 def reference(motion, side, config):
     human_angles = np.zeros(7)
     robot_angles = {}
-    if motion == 3:
-        human_angles[3] = math.radians(12.)
+    # Raise the forearm for rotation and wrist demonstrations so their motion is visible.
     if motion in (2, 4, 5, 6):
         human_angles[3] = math.radians(85.)
     if human_angles[3]:
