@@ -4,7 +4,7 @@
 """Bimanual ROM study and legacy move-and-wait comparisons.
 
   ./replay_samples.py --static 500
-  ./replay_samples.py --selection STATIC_DIR/selection.csv
+  ./replay_samples.py --selection STATIC_DIR/selection.csv --samples 20
 
 The first command fits independent postures using FK only. The second builds
 flight inputs at the selected N only. Neither command launches Gazebo.
@@ -66,6 +66,8 @@ def parse_args():
     task = parser.add_mutually_exclusive_group()
     task.add_argument("--static", type=int, metavar="COUNT", help="independent bimanual device ROM poses per seed")
     task.add_argument("--selection", metavar="CSV", help="build only the bimanual flight inputs at the static selection")
+    parser.add_argument("--samples", type=int, metavar="N",
+                        help="use this accepted N with --selection (default: smallest accepted N)")
     task.add_argument("--plot-only", metavar="NPZ", help="plot an existing replay_raw.npz without rerunning ROS or VTK")
     parser.add_argument("--tolerance", type=float, default=1.0,
                         help="allowed p95 centerline shift and free-end displacement [%% of length]")
@@ -87,7 +89,10 @@ def parse_args():
                         help="output directory (default: new dated folder in figures/)")
     parser.add_argument("--formats", nargs="+", default=["png", "svg"],
                         choices=["png", "svg", "pdf"], help="figure formats")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.samples is not None and not args.selection:
+        parser.error("--samples requires --selection")
+    return args
 
 
 def safety():
@@ -311,15 +316,17 @@ def static_study(args, config, human, dragon, length):
     print("Selected N:", n)
 
 
-def selected_count(path):
-    """Never substitute the configured N when the accuracy test failed."""
+def selected_count(path, requested=None):
+    """Preserve the study minimum while allowing an explicitly adopted larger N."""
     with open(path, newline="") as stream:
         rows = list(csv.DictReader(stream))
     if [int(r["N"]) for r in rows] != P.SAMPLES:
         raise ValueError("incomplete static selection grid")
     for row in rows:
-        if row["passes_from_N"] == "True":
+        if row["passes_from_N"] == "True" and requested in (None, int(row["N"])):
             return int(row["N"])
+    if requested is not None:
+        raise ValueError(f"N = {requested} was not accepted in the static study")
     raise ValueError("no sample count meets both accuracy criteria")
 
 
@@ -370,7 +377,7 @@ def main():
         return S.make_mapper(human, dragon, cfg, P.STARTUP, mode, simulation=True)
 
     if args.selection:
-        n = selected_count(args.selection)
+        n = selected_count(args.selection, args.samples)
         motion = A.DeviceMotion(human, config, "dual_shape")
         inputs = [motion.trajectory(np.random.default_rng(s), args.duration, INPUT_RATE)[1] for s in args.seeds]
         fixed = mapper("dual_shape", n)
