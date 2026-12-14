@@ -3,6 +3,7 @@
 
   python3 panel_video.py REPLAY_DIR --segments 12 26
   python3 panel_video.py STATIC_DIR --poses 234 648 400
+  python3 panel_video.py PHASE2_DIR --study
 
 Show each pose for two seconds. For independent static inputs, interpolate
 only for display and report sampling shifts only at the recorded solutions.
@@ -19,7 +20,7 @@ import subprocess
 import numpy as np
 from PIL import ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 import vtk
 
 import axis_video as axes
@@ -171,10 +172,102 @@ def static_clip(path, poses, mapper, config, device, dragon):
     return dict(inputs=inputs, commands=commands, segment=index + 1, held=held, rms=rms, ends=ends, static=static)
 
 
-def load_clip(directory, run, segments, flight=None, windows=None, poses=None):
+def study_clip(directory, mapper, dragon):
+    """Use measured trajectories and native PID peaks, even during accelerated playback."""
+    from hover_report import BASE, JOINTS, LIMITS
+
+    with (directory / 'runs.csv').open() as stream:
+        runs = list(csv.DictReader(stream))
+    if {int(r['N']) for r in runs} != {mapper.samples}:
+        raise ValueError('configured N differs from the recorded study')
+    segments = np.genfromtxt(directory / 'segments.csv', names=True, delimiter=',')
+    shots = []
+    for run in runs:
+        seed = int(run['seed'])
+        with np.load(directory / f'seed{seed}' / 'telemetry.npz') as raw:
+            data = dict(raw)
+        rows = segments[segments['seed'] == seed]
+        ratios = np.column_stack([rows[k] / limit for k, limit in LIMITS.items()])
+        typical = np.argmin(np.linalg.norm(ratios - np.median(ratios, axis=0), axis=1))
+        choices = [('Typical response', typical), *zip(['Peak horizontal error', 'Peak altitude error',
+                   'Peak yaw error'], ratios.argmax(axis=0))]
+        # Reserve one slot for the study-wide body tilt peak, the others
+        # for the largest observed rotor excursions in their respective runs.
+        if rows['max_tilt_deg'].max() == segments['max_tilt_deg'].max():
+            choices.append(('Peak body tilt', rows['max_tilt_deg'].argmax()))
+        else:
+            choices.append(('Peak rotor tilt', rows['min_axis_up'].argmin()))
+        t = data['time_s']
+        pid = data['pid']
+        rotor = data['rotors']
+        quat = ['base_' + key for key in BASE[3:]]
+        # Fix the camera's horizontal reference to the initial FC heading.
+        # This preserves real yaw excursions, tilt and absolute altitude.
+        rotation = Rotation.from_quat(np.column_stack([data[k] for k in quat]))
+        heading = Rotation.from_euler('z', -rotation[0].as_euler('ZYX')[0])
+        orient = Slerp(t, rotation)
+        keys = [k for k in data if k.startswith('input_') and k != 'input_age_ms']
+        for group, (label, pick) in enumerate(choices):
+            seg = int(rows['segment'][pick])
+            a, b = np.flatnonzero(data['segment'] == seg)[[0, -1]]
+            split = a + 2 * 40
+            if split >= b or not np.all(data['state'][a:b+1] == 5):
+                raise ValueError('expected a full movement and hold in HOVER')
+            stop = t[b+1] if b+1 < len(t) else np.inf
+            pt = pid[:, 0] - data['ros_s'][0]
+            select = (pt >= t[a]) & (pt < stop)
+            # PID and rotor callbacks can follow the last 40 Hz tick of a
+            # segment. Keep them in the hold while freezing the operator.
+            r = rotor[rotor[:, 2] == seg]
+            end = max(t[b], pt[select][-1], r[-1, 0])
+            ts = np.r_[np.linspace(t[a], t[split], FPS, endpoint=False), np.linspace(t[split], end, FPS)]
+            errors = pid[select, 1:]
+            peaks = errors.max(axis=0)
+            np.testing.assert_allclose(peaks / list(LIMITS.values()), ratios[pick])
+            load = (errors / list(LIMITS.values())).max(axis=1)
+            # Retain the featured peak on the playback clock as well as in
+            # the graph. Never blend the last pose of one clip into the next.
+            if group < 4:
+                focus = pt[select][np.argmax(errors[:, group-1] if group else load)]
+            elif label == 'Peak body tilt':
+                focus = t[a + data['tilt_deg'][a:b+1].argmax()]
+            else:
+                focus = r[np.argmin(r[:, 3:7].min(axis=1)), 0]
+            ts[np.argmin(abs(ts - focus))] = focus
+            pos = np.column_stack([np.interp(ts, t, data['base_' + k]) for k in BASE[:3]])
+            columns = dict(time_s=ts, tilt_deg=np.interp(ts, t, data['tilt_deg']),
+                           z_m=np.interp(ts, t, data['z_m']))
+            columns.update(zip(['base_' + k for k in BASE[:3]], heading.apply(pos).T))
+            columns.update(zip(quat, (heading * orient(np.minimum(ts, t[-1]))).as_quat().T))
+            # Native joint and gimbal stamps are denser than the 40 Hz join.
+            for j, key in enumerate(JOINTS):
+                columns[key] = np.interp(ts, rotor[:, 0], rotor[:, 7+j])
+            angles = np.degrees(np.arccos(np.clip(rotor[:, 3:7].min(axis=1), -1, 1)))
+            columns['rotor_deg'] = np.interp(ts, rotor[:, 0], angles)
+            flight = np.rec.fromarrays(list(columns.values()), names=list(columns))
+            # Interpolate the recorded 10 Hz input at its source ticks.
+            u = np.arange(a, b+1, 4)
+            values = np.column_stack([np.interp(ts, t[u], data[k][u]) for k in keys])
+            inputs = [dict(zip([k[6:] for k in keys], x)) for x in values]
+            shots.append(dict(group=group, label=label, seed=seed, segment=seg, flight=flight,
+                              inputs=inputs, peaks=peaks, focus=focus, trace=(pt[select], load),
+                              start=t[a], stop=end, speed=[t[split]-t[a]]*FPS + [end-t[split]]*FPS))
+    shots.sort(key=lambda s: s['group'])
+    clip = dict(shots=shots, flight=np.concatenate([s['flight'] for s in shots]),
+                inputs=[x for s in shots for x in s['inputs']],
+                segment=np.repeat([s['segment'] for s in shots], 2 * FPS),
+                held=np.tile(np.arange(2 * FPS) >= FPS, len(shots)),
+                speed=np.concatenate([s['speed'] for s in shots]))
+    clip['commanded'] = measured_clip(clip, None, None, None, dragon, mapper)
+    return clip
+
+
+def load_clip(directory, run, segments, flight=None, windows=None, poses=None, study=False):
     config, device, dragon = samples.load_models(
         str(Path(samples.ROBOTS) / 'dragon/robots/quad/v1_5_202601.urdf.xacro'))
     mapper = shape.make_mapper(device, dragon, config, samples.STARTUP, 'dual_shape', simulation=True)
+    if study:
+        return prepare_clip(study_clip(directory, mapper, dragon), mapper, config, device, dragon)
     if poses is not None:
         clip = static_clip(directory / 'static.npz', poses, mapper, config, device, dragon)
         return prepare_clip(clip, mapper, config, device, dragon)
@@ -241,8 +334,19 @@ def bounds(renderer):
     return np.asarray(all_boxes)
 
 
-def framing(points):
+def framing(points, fixed=False):
     """Follow large excursions smoothly while keeping the viewing direction fixed."""
+    if fixed:
+        # A camera locked to each recorded segment makes position errors
+        # visible and avoids panning across unrelated seeds at a cut.
+        frames = []
+        for part in points.reshape(-1, 2 * FPS, points.shape[1], 2):
+            lo, hi = part.min((0, 1)), part.max((0, 1))
+            # Reserve the top strip for the panel title and live readings.
+            units = np.max((hi - lo) / [HALF - 400, ROW - 118])
+            focus = ((lo + hi) / 2 - np.array([64., -34.]) * units) @ SCREEN.T
+            frames.extend([(focus, units)] * (2 * FPS))
+        return frames
     low, high = points.min(1), points.max(1)
     center = gaussian_filter1d((low + high) / 2, .14 * FPS, axis=0, mode='nearest')
     # Only pull back when the full model would otherwise leave the viewport.
@@ -361,12 +465,13 @@ class Scene:
         # Catch coordinate, scale or endpoint mistakes before encoding any frames.
         resampled = np.array([[replay.resample(p, mapper.samples) for p in pair] for pair in self.paths])
         np.testing.assert_allclose(resampled, self.samples, atol=1e-8)
-        shared = framing(np.asarray(lower))
+        fixed = 'shots' in clip
+        shared = framing(np.asarray(lower), fixed)
         flight_camera = shared
         if flight_boxes:
             replay._grid(dragon, half_x=2., half_y=2., z=0.)
-            flight_camera = framing(np.asarray(flight_boxes))
-        self.cameras = framing(np.asarray(body)), framing(np.asarray(cad)), shared, flight_camera
+            flight_camera = framing(np.asarray(flight_boxes), fixed)
+        self.cameras = framing(np.asarray(body), fixed), framing(np.asarray(cad), fixed), shared, flight_camera
         self.overlays = [Centerline(view, color) for view, color in zip((device, dragon), LINE_COLORS)]
         self.capture = vtk.vtkWindowToImageFilter()
         self.capture.SetInput(self.window)
@@ -438,21 +543,31 @@ class Overlay:
             draw.rectangle(box, fill=axes.BACKGROUND)
         flying = 'flight' in clip
         static = clip.get('static')
+        shot = clip['shots'][i // (2 * FPS)] if 'shots' in clip else None
         text(37, 28, 'DRAGON Hover Simulation' if flying else 'Centerline Sampling Simulation', 45)
         subtitle = 'Bimanual shape mapping  /  Gazebo' if flying else 'Selecting the sample count N'
-        if static:
+        if shot:
+            subtitle = 'Phase 2   /   Bimanual ROM inputs   /   Gazebo'
+        elif static:
             subtitle = f'Phase 1   /   Selecting N from {static["total"]:,} static bimanual ROM poses'
         text(40, 73, subtitle, 26, MUTED)
-        text(891, 47, f'N = {clip["mapper"].samples}', 36, CYAN)
+        text(720 if shot else 891, 47, f'N = {clip["mapper"].samples}', 36, CYAN)
         label = (f"Segment  {clip['segment'][i]:02d}" if clip.get('realtime') else
                  f'Pose  {1 + i // (2 * FPS):02d} / {len(self.graph) // (2 * FPS)}')
-        text(1490, 47, label, 36, WHITE, 'rm')
+        if shot:
+            text(1070, 47, f'Clip  {1 + i // (2 * FPS):02d} / {len(clip["shots"])}', 36)
+            text(1480, 47, f'Seed  {shot["seed"]}     Segment  {shot["segment"]:02d}', 31)
+            text(HALF - 38, TOP + 38, shot['label'], 31, AMBER, 'rm')
+            text(2135, 47, f'{clip["elapsed"][i]:.1f} s', 31, MUTED, 'rm')
+            text(WIDTH - 42, 47, f'{clip["speed"][i]:.1f}× playback', 31, MUTED, 'rm')
+        else:
+            text(1490, 47, label, 36, WHITE, 'rm')
         if static:
             k = clip['segment'][i] - 1
             text(2010, 47, f'Seed  {static["seed"][k]}     Sample  {static["pose"][k]:03d}', 31, MUTED, 'rm')
             text(WIDTH - 42, 47, 'Static pose' if clip['held'][i] else 'Transition', 31,
                  CYAN if clip['held'][i] else MUTED, 'rm')
-        else:
+        elif not shot:
             text(2010, 47, f'{clip["elapsed"][i]:.1f} s  simulated', 31, MUTED, 'rm')
             text(WIDTH - 42, 47, f'{clip["speed"][i]:.1f}× playback', 31, MUTED, 'rm')
         bottom = TOP + ROW + GAP
@@ -464,9 +579,11 @@ class Overlay:
                  31, MUTED if clip['held'][i] else CYAN, 'rm')
         if flying:
             state = clip['flight'][i]
-            text(WIDTH - 38, bottom + 38, 'World frame', 31, AMBER, 'rm')
-            text(HALF + GAP + 37, bottom + 91, f"Height  {state['z_m']:.2f} m", 26)
+            text(WIDTH - 38, bottom + 38, 'HOVER' if shot else 'World frame', 31, CYAN if shot else AMBER, 'rm')
+            text(HALF + GAP + 37, bottom + 91, f"Height  {state['z_m']:.3f} m", 26)
             text(HALF + GAP + 37, bottom + 130, f"Tilt  {state['tilt_deg']:.1f}°", 26)
+            if shot:
+                text(HALF + GAP + 37, bottom + 169, f"Rotor tilt  {state['rotor_deg']:.1f}°", 26)
             text(37, bottom + 201, 'Body frame', 26, MUTED)
             if clip.get('realtime'):
                 if np.isfinite(state['fc_f_min_N']):
@@ -485,6 +602,38 @@ class Overlay:
             text(x + 68, y, label, 31, color)
 
         rms = clip['rms'][i]
+        if shot:
+            text(HALF - 38, bottom + 38, f'3D RMSE   {rms:.1f} mm', 31, WHITE, 'rm')
+            # Peaks and the graph include every PID update, regardless of playback rate.
+            from hover_report import LIMITS
+            for j, (name, value, limit) in enumerate(zip(('XY', 'Z', 'Yaw'), shot['peaks'], LIMITS.values())):
+                x = 40 + 420 * j
+                unit = 'mm' if j < 2 else 'rad'
+                current = f'{value * 1000:.1f}' if j < 2 else f'{value:.4f}'
+                bound = f'{limit * 1000:.0f}' if j < 2 else f'{limit:.2f}'
+                text(x, FOOT + 33, name + ' peak', 31, MUTED)
+                text(x, FOOT + 87, current, 45)
+                text(x + 338, FOOT + 90, f'/ {bound} {unit}', 31, MUTED, 'rm')
+                draw.line((x, FOOT + 132, x + 338, FOOT + 132), fill='#334858', width=9)
+                draw.line((x, FOOT + 132, x + 338 * value / limit, FOOT + 132),
+                          fill=AMBER if shot['group'] == j + 1 else CYAN, width=9)
+            draw.line((HALF, FOOT + 22, HALF, HEIGHT - 22), fill='#334858', width=2)
+            times, ratio = shot['trace']
+            text(1324, FOOT + 44, 'Max error / limit', 31, MUTED)
+            text(1324, FOOT + 103, f'Peak  {ratio.max():.1%}', 36, WHITE)
+            x0, x1, y0 = 1720, WIDTH - 42, HEIGHT - 28
+            scale = (x1 - x0) / (shot['stop'] - shot['start'])
+            for y, label in [(y0 - 104, '100%'), (y0, '0')]:
+                text(x0 - 20, y, label, 26, MUTED, 'rm')
+                draw.line((x0, y, x1, y), fill='#455e71', width=2)
+            points = list(zip(x0 + scale * (times - shot['start']), y0 - 104 * ratio))
+            draw.line(points, fill=CYAN, width=4)
+            elapsed = clip['elapsed'][i]
+            x = x0 + scale * (elapsed - shot['start'])
+            y = y0 - 104 * np.interp(elapsed, times, ratio)
+            draw.line((x, y0 - 104, x, y0), fill=WHITE, width=2)
+            draw.ellipse((x - 9, y - 9, x + 9, y + 9), fill=WHITE)
+            return
         if static:
             # Separate the fit residual from the N-dependent discretization error.
             for x, label, value in [(38, 'Target RMSE', rms), (460, 'Max endpoint error', max(clip['ends'][i]))]:
@@ -541,6 +690,14 @@ def render(clip, output, preview):
             frame(i).save(output / f'frame{i:04d}.png')
         return
 
+    if 'shots' in clip:
+        with (output / 'clips.csv').open('x') as stream:
+            writer = csv.writer(stream, lineterminator='\n')
+            writer.writerow(['clip', 'start_video_s', 'end_video_s', 'seed', 'segment', 'feature', 'start_sim_s',
+                             'end_sim_s', 'focus_sim_s', 'peak_xy_m', 'peak_abs_z_m', 'peak_abs_yaw_rad'])
+            for k, shot in enumerate(clip['shots']):
+                writer.writerow([k+1, k*2, k*2+2, shot['seed'], shot['segment'], shot['label'],
+                                 shot['start'], shot['stop'], shot['focus'], *shot['peaks']])
     args = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-n', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
             '-s', f'{WIDTH}x{HEIGHT}', '-r', str(FPS), '-i', 'pipe:0', '-vf', 'scale=out_color_matrix=bt709',
             '-c:v', 'libx264', '-crf', '15', '-preset', 'medium', '-pix_fmt', 'yuv420p',
@@ -549,7 +706,10 @@ def render(clip, output, preview):
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder, (output / 'errors.csv').open('x') as file:
         writer = csv.writer(file, lineterminator='\n')
         static = clip.get('static')
-        if static:
+        if 'shots' in clip:
+            writer.writerow(['frame', 'video_s', 'clip', 'seed', 'segment', 'elapsed_sim_s', 'held', 'playback_speed',
+                             'target_rmse_mm', 'max_end_mm', 'height_m', 'body_tilt_deg', 'max_rotor_tilt_deg'])
+        elif static:
             writer.writerow(['frame', 'video_s', 'pose', 'held', 'N', 'target_rmse_mm', 'right_end_mm',
                              'left_end_mm', 'max_end_mm', 'source_row', 'seed', 'source_pose', 'reference_N',
                              'sampling_rmse_mm', 'max_endpoint_shift_mm'])
@@ -558,7 +718,13 @@ def render(clip, output, preview):
                              'right_end_mm', 'left_end_mm', 'max_end_mm', 'playback_speed'])
         for i, rms in enumerate(clip['rms']):
             encoder.stdin.write(frame(i).tobytes())
-            if static:
+            if 'shots' in clip:
+                k = i // (2 * FPS)
+                shot, state = clip['shots'][k], clip['flight'][i]
+                writer.writerow([i + 1, i / FPS, k + 1, shot['seed'], shot['segment'], clip['elapsed'][i],
+                                 int(clip['held'][i]), clip['speed'][i], rms, max(clip['ends'][i]),
+                                 state['z_m'], state['tilt_deg'], state['rotor_deg']])
+            elif static:
                 k = clip['segment'][i] - 1
                 source = [static['row'][k], static['seed'][k], static['pose'][k], static['reference'],
                           static['shift'][k], static['end'][k]] if clip['held'][i] else [''] * 6
@@ -577,7 +743,8 @@ def render(clip, output, preview):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('directory', type=Path, help='output directory of replay_samples.py')
+    parser.add_argument('directory', type=Path, help='output directory of replay_samples.py or hover_study.py')
+    parser.add_argument('--study', action='store_true', help='show typical responses and extrema from Phase 2')
     parser.add_argument('--run', type=int, help='one-based run number (default 1)')
     parser.add_argument('--poses', type=int, nargs='+', help='1-based static.npz rows in playback order, at configured N')
     parser.add_argument('--segments', type=int, nargs=2, metavar=('FIRST', 'LAST'), help='inclusive range')
@@ -585,13 +752,16 @@ if __name__ == '__main__':
     parser.add_argument('--flight', type=Path, help='flight.csv generated by hover_report.py')
     parser.add_argument('--window', nargs=2, type=float, action='append', metavar=('START', 'END'),
                         help='real-time excerpt in seconds from the first replay tick, repeatable')
-    parser.add_argument('-o', '--output', type=Path, default=Path(figure_dir('mapping')))
+    parser.add_argument('-o', '--output', type=Path)
     args = parser.parse_args()
+    if args.study and (args.poses or args.run is not None or args.segments or args.flight or args.window):
+        parser.error('--study selects recorded Phase 2 runs and excludes other input options')
     if args.poses and (args.run is not None or args.segments or args.flight or args.window):
         parser.error('--poses selects independent static data and excludes replay options')
     if args.window:
         if not args.flight or args.segments:
             parser.error('--window requires --flight and excludes --segments')
         FPS = 40
+    output = args.output or Path(figure_dir('flight' if args.study else 'mapping'))
     render(load_clip(args.directory, 1 if args.run is None else args.run, args.segments, args.flight, args.window,
-                     args.poses), args.output, args.preview)
+                     args.poses, args.study), output, args.preview)
