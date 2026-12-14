@@ -1,5 +1,6 @@
 #include <aerial_robot_model/model/transformable_aerial_robot_model.h>
 #include <cmath>
+#include <limits>
 
 using namespace aerial_robot_model::transformable;
 
@@ -17,6 +18,14 @@ void RobotModel::calcFeasibleControlJacobian()
   // Smooth max(a * min, a * max) as a * min + softplus(a * (max - min)).
   const double thrust_min = getThrustLowerLimit();
   const double thrust_range = getThrustUpperLimit() - thrust_min;
+  if (!std::isfinite(thrust_min) || !std::isfinite(thrust_range) || thrust_range < 0.0) {
+    const double invalid = std::numeric_limits<double>::quiet_NaN();
+    approx_fc_f_dists_.setConstant(invalid);
+    approx_fc_t_dists_.setConstant(invalid);
+    fc_f_dists_jacobian_.setConstant(invalid);
+    fc_t_dists_jacobian_.setConstant(invalid);
+    return;
+  }
   Eigen::Vector3d fg = getMass() * getGravity3d();
   const double m_f_rate = getMFRate();
   const double epsilon = getEpsilon();

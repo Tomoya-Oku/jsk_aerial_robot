@@ -567,7 +567,8 @@ namespace aerial_robot_model {
     const auto& u = getRotorsNormalFromCog<Eigen::Vector3d>();
     Eigen::Vector3d gravity_force = getMass() * gravity_3d_;
 
-    if (rotor_num < 2 || !std::isfinite(thrust_max) || !gravity_force.allFinite() ||
+    if (rotor_num < 2 || !std::isfinite(thrust_min) || !std::isfinite(thrust_max) || thrust_min > thrust_max ||
+        !gravity_force.allFinite() ||
         std::any_of(u.begin(), u.end(), [](const Eigen::Vector3d& axis) { return !axis.allFinite(); })) {
       fc_f_min_ = std::numeric_limits<double>::quiet_NaN();
       fc_f_dists_.setConstant(fc_f_min_);
@@ -608,7 +609,7 @@ namespace aerial_robot_model {
     const double thrust_max = getThrustUpperLimit();
 
     const auto v = calcV();
-    if (rotor_num < 2 || !std::isfinite(thrust_max) ||
+    if (rotor_num < 2 || !std::isfinite(thrust_min) || !std::isfinite(thrust_max) || thrust_min > thrust_max ||
         std::any_of(v.begin(), v.end(), [](const Eigen::Vector3d& axis) { return !axis.allFinite(); })) {
       fc_t_min_ = std::numeric_limits<double>::quiet_NaN();
       fc_t_dists_.setConstant(fc_t_min_);
