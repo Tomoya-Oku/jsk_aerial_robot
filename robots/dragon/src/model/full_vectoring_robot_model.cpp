@@ -866,6 +866,9 @@ Eigen::VectorXd FullVectoringRobotModel::calcFeasibleControlTDists(const std::ve
     return Eigen::VectorXd::Constant(t_min.size(), std::numeric_limits<double>::quiet_NaN());
   if (generators.fullPivLu().rank() < 3) return Eigen::VectorXd::Zero(t_min.size());
 
+  // A unit normal's support cannot exceed the sum of the generator lengths.
+  // Keep one finite entry per pair for allFinite() and minCoeff() callers.
+  const double support_bound = generators.colwise().norm().sum();
   bool has_plane = false;
   int t_min_index = 0;
 
@@ -874,10 +877,9 @@ Eigen::VectorXd FullVectoringRobotModel::calcFeasibleControlTDists(const std::ve
       for (int j = i + 1; j < v.size(); ++j)
         {
           double t_min_ij = 0.0;
-          if(v.at(i).cross(v.at(j)).norm() < 1e-5)
+          if(v.at(i).cross(v.at(j)).norm() < kMinControlPlaneNorm)
             {
-              // assume v_i and v_j has same direction, so this is not plane can generate
-              t_min_ij = 1e6;
+              t_min_ij = support_bound;
               ROS_DEBUG_NAMED("robot_model", "the direction of v%d and v%d are too close, so no plane can generate by these two vector", i, j);
             }
           else
@@ -897,7 +899,7 @@ Eigen::VectorXd FullVectoringRobotModel::calcFeasibleControlTDists(const std::ve
         }
     }
 
-  if (!has_plane) t_min.setZero();  // No valid pair: do not report the 1e6 placeholder.
+  if (!has_plane) t_min.setZero();
   return t_min;
 }
 
