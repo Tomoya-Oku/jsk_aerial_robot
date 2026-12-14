@@ -250,23 +250,14 @@ class Scene:
             normals.SetInputConnection(mesh.GetInputConnection(0, 0))
             normals.SetFeatureAngle(38.)
             mesh.SetInputConnection(normals.GetOutputPort())
-            if 'world' not in clip and actor in dragon.GetActors():
-                # The inverse sagittal mirror reverses triangle winding. Keep
-                # the outward normals for front-face lighting in operator view.
-                reverse = vtk.vtkReverseSense()
-                reverse.SetInputConnection(normals.GetOutputPort())
-                reverse.ReverseCellsOn()
-                reverse.ReverseNormalsOff()
-                mesh.SetInputConnection(reverse.GetOutputPort())
             actor.GetProperty().SetInterpolationToPhong()
             actor.GetProperty().SetAmbient(.12)
             actor.GetProperty().SetSpecular(.19)
             actor.GetProperty().SetSpecularPower(28.)
         mapper = clip['mapper']
-        # Invert the mapping's sagittal mirror for display only. Both bottom
-        # panels share this operator view, including the same origin and scale.
+        # Express both centerlines in the mounted operator frame.
         mount = model.joints['mount']['origin']
-        self.rotation = mount[:3, :3] @ (mapper.human_alignment @ mapper.human.MIRROR).T
+        self.rotation = mount[:3, :3] @ mapper.human_alignment.T
         self.placement = np.eye(4)
         self.placement[:3, :3] = self.rotation @ mapper.dragon_alignment
         self.curves = [replay.Polyline(lines, color, 7.) for color in LINE_COLORS]

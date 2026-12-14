@@ -305,15 +305,10 @@ class ShapeMapper:
 class BimanualHumanChain:
     """Bimanual centerline: right hand -> shoulders -> left hand.
 
-    The right hand meets the link4 tail, i.e. DRAGON's +x (link3/link4) side
-    in FC axes. The centered points are mirrored across the sagittal plane
-    (base_link y) before the alignment rotation, so this equals the former
-    left-hand-first map (eq:bimanual-centerline) applied to the operator's
-    left-right mirrored posture: symmetric postures give the same DRAGON
-    shape, and each arm now drives the opposite DRAGON half.
+    The right hand meets the link4 tail. The mount rotation in the shape
+    configuration maps CAD coordinates into the operator's right/forward/up
+    frame, with the same handedness as DRAGON's FC frame.
     """
-    # Sagittal mirror in base_link (y: operator's left).
-    MIRROR = np.diag([1., -1., 1.])
 
     def __init__(self, model, config):
         right_config = dict(config, torso_point=[0, 0, 0])
@@ -331,7 +326,7 @@ class BimanualHumanChain:
         lower, upper = joint_bounds(self.model, self.names)
         # The kernel reverses the first arm: right hand -> right shoulder, then left shoulder -> left hand.
         arms = [self.right.arm_nodes(self.names), self.left.arm_nodes(self.names)]
-        return _kernel.HumanShape(arms, np.zeros(3), lower, upper, np.asarray(alignment).dot(self.MIRROR), samples)
+        return _kernel.HumanShape(arms, np.zeros(3), lower, upper, alignment, samples)
 
     def q(self, values):
         return vector([values[name] for name in self.names], len(self.names))

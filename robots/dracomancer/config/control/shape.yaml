@@ -9,8 +9,7 @@ shape:
     - {link: right_link6_wrist_upper, xyz: [0, 0, 0]}
     # CAD hand-link mass center: avoids discarding the last wrist rotation.
     - {link: right_link7_wrist_lower, xyz: [-0.0606174417, -0.0146671814, 0.0442306802]}
-  # Bimanual centerline order is right hand -> right shoulder -> left hand,
-  # mirrored across the sagittal plane (right arm: DRAGON +x, link3/link4 side).
+  # Bimanual order: right hand -> shoulders -> left hand (right hand at link4).
   left_human_points:
     - {link: left_link1_shoulder, xyz: [0, 0, 0]}
     - {link: left_link4_lower_arm_upper, xyz: [0, 0, 0]}
@@ -48,10 +47,9 @@ shape:
   # 54 % vs 7 % of length).
   # Simulation value, not a measured axis alignment.
   human_alignment: [0, 0, 3.141592653589793]
-  # dual_shape only. After the sagittal mirror, align CAD axes with DRAGON's
-  # FC frame so operator right, forward and up map to +x, -y and +z.
-  # The operator's frontal plane maps to the FC x/z plane.
-  dual_human_alignment: [-1.5707963267948966, -1.5707963267948966, 0]
+  # dual_shape: use the mount joint rotation from dracomancer.urdf.xacro.
+  # Operator right, forward, up map to FC +x, +y, +z respectively.
+  dual_human_alignment: [0, -1.5707963267948966, 1.5707963267948966]
   dragon_alignment: [0, 0, 0]
   # v1.5 link4 tail, from dragon_common.xacro. Explicit model-dependent endpoint.
   dragon_tail: [0.474, 0, 0]
