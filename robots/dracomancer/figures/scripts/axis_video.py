@@ -132,11 +132,16 @@ class HumanActors:
         pose_actor(item, (start + end) / 2., rotation, [*radii, np.linalg.norm(segment) / 2. + .012])
 
     def update(self, active_side, motion, values):
+        return self.update_arms({active_side: values}, active_side, motion)
+
+    def update_arms(self, angles, active_side=None, motion=0):
+        """Pose both arms, optionally highlighting a single calibration motion."""
+        active = None
         for side, pieces in self.arms.items():
-            shoulder, elbow, wrist, palm, axes, centers = human_motion(side, values if side == active_side else np.zeros(7))
+            shoulder, elbow, wrist, palm, axes, centers = human_motion(side, angles.get(side, np.zeros(7)))
             for index, item in enumerate(pieces):
                 color = CYAN_COLOR if side == active_side and index >= GROUP_START[motion] else SKIN
-                if side != active_side:
+                if active_side is not None and side != active_side:
                     color = tuple(.60 * s + .40 * g for s, g in zip(color, GRAY))
                 item.GetProperty().SetColor(*color)
             self.segment(pieces[0], shoulder, elbow, (.052, .050))
@@ -181,8 +186,8 @@ class AxisIndicator:
         pose_actor(self.pivot, center, np.eye(3), [.019, .019, .019])
 
 
-def robot_scene(view, model):
-    robot = RobotActors(view, model, lambda *_: GRAY)
+def robot_scene(view, model, color_of=None):
+    robot = RobotActors(view, model, color_of or (lambda *_: GRAY))
     # Simplify the drawing meshes once so all 14 clips can render interactively.
     simplified = {}
     for _, _, item in robot.items:
@@ -287,7 +292,8 @@ def image(window, capture):
     capture.Modified()
     capture.Update()
     pixels = vtk_to_numpy(capture.GetOutput().GetPointData().GetScalars())
-    return Image.fromarray(np.flipud(pixels.reshape(HEIGHT, WIDTH, 3)).copy())
+    width, height = window.GetSize()
+    return Image.fromarray(np.flipud(pixels.reshape(height, width, 3)).copy())
 
 
 def load_robot():
