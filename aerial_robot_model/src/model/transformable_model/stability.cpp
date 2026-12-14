@@ -14,7 +14,9 @@ void RobotModel::calcFeasibleControlJacobian()
   const auto& p = getRotorsOriginFromCog<Eigen::Vector3d>();
   const auto& u = getRotorsNormalFromCog<Eigen::Vector3d>();
   const auto& sigma = getRotorDirection();
-  const double thrust_max = getThrustUpperLimit();
+  // Smooth max(a * min, a * max) as a * min + softplus(a * (max - min)).
+  const double thrust_min = getThrustLowerLimit();
+  const double thrust_range = getThrustUpperLimit() - thrust_min;
   Eigen::Vector3d fg = getMass() * getGravity3d();
   const double m_f_rate = getMFRate();
   const double epsilon = getEpsilon();
@@ -65,8 +67,8 @@ void RobotModel::calcFeasibleControlJacobian()
           const double u_triple_product = calcTripleProduct(u_i, u_j, u_k);
           const Eigen::MatrixXd& d_u_k = u_jacobians_.at(k);
           Eigen::MatrixXd d_u_triple_product = (uixuj / u_norm).transpose() * d_u_k + u_k.transpose() * (d_uixuj / u_norm - uixuj / (u_norm * uixuj.squaredNorm()) * uixuj.transpose() * d_uixuj);
-          d_f_min += sigmoid(u_triple_product * thrust_max, epsilon) * d_u_triple_product * thrust_max;
-          approx_f_dist += reluApprox(u_triple_product * thrust_max, epsilon);
+          d_f_min += (thrust_min + thrust_range * sigmoid(u_triple_product * thrust_range, epsilon)) * d_u_triple_product;
+          approx_f_dist += u_triple_product * thrust_min + reluApprox(u_triple_product * thrust_range, epsilon);
         }
         double uixuj_fg = uixuj.dot(fg)/u_norm;
         Eigen::MatrixXd d_uixuj_fg = Eigen::MatrixXd::Zero(1, ndof);
@@ -84,8 +86,8 @@ void RobotModel::calcFeasibleControlJacobian()
           const double v_triple_product = calcTripleProduct(v_i, v_j, v_k);
           const Eigen::MatrixXd& d_v_k = v_jacobians.at(k);
           Eigen::MatrixXd d_v_triple_product = (vixvj / v_norm).transpose() * d_v_k + v_k.transpose() * (d_vixvj / v_norm - vixvj / (v_norm * vixvj.squaredNorm()) * vixvj.transpose() * d_vixvj);
-          d_t_min += sigmoid(v_triple_product * thrust_max, epsilon) * d_v_triple_product * thrust_max;
-          approx_t_dist += reluApprox(v_triple_product * thrust_max, epsilon);
+          d_t_min += (thrust_min + thrust_range * sigmoid(v_triple_product * thrust_range, epsilon)) * d_v_triple_product;
+          approx_t_dist += v_triple_product * thrust_min + reluApprox(v_triple_product * thrust_range, epsilon);
         }
         approx_fc_t_dists_(index) = approx_t_dist;
         fc_t_dists_jacobian_.row(index) = d_t_min;

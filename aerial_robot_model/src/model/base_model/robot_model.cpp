@@ -561,6 +561,7 @@ namespace aerial_robot_model {
   void RobotModel::calcFeasibleControlFDists()
   {
     const int rotor_num = getRotorNum();
+    const double thrust_min = getThrustLowerLimit();
     const double thrust_max = getThrustUpperLimit();
 
     const auto& u = getRotorsNormalFromCog<Eigen::Vector3d>();
@@ -584,7 +585,7 @@ namespace aerial_robot_model {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& u_k = u.at(k);
           double u_triple_product = calcTripleProduct(u_i, u_j, u_k);
-          dist_ij += std::max(0.0, u_triple_product * thrust_max);
+          dist_ij += std::max(u_triple_product * thrust_min, u_triple_product * thrust_max);
         }
 
         Eigen::Vector3d uixuj = u_i.cross(u_j);
@@ -603,6 +604,7 @@ namespace aerial_robot_model {
   void RobotModel::calcFeasibleControlTDists()
   {
     const int rotor_num = getRotorNum();
+    const double thrust_min = getThrustLowerLimit();
     const double thrust_max = getThrustUpperLimit();
 
     const auto v = calcV();
@@ -624,7 +626,7 @@ namespace aerial_robot_model {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& v_k = v.at(k);
           double v_triple_product = calcTripleProduct(v_i, v_j, v_k);
-          dist_ij += std::max(0.0, v_triple_product * thrust_max);
+          dist_ij += std::max(v_triple_product * thrust_min, v_triple_product * thrust_max);
         }
         fc_t_dists_(index) = dist_ij;
         index++;
