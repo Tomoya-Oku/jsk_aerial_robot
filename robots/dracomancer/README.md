@@ -34,7 +34,7 @@
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・出力排他・回転変換） |
 | `srv/` | 形状可行性サービスの定義 |
 | `figures/scripts/` | オフラインの作図と `launch/system.svg` の生成。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成。`--poses 234 648 400` で `static.npz` の指定行（1始まり）を設定中の N で描画し、姿勢間は表示用に補間。`--flight flight.csv` で飛行中の計測値を使用 |
-| `figures/scripts/replay_samples.py` | `--static 500` で両腕の校正済み ROM から各シード500姿勢を独立に生成し、順運動学による形状比較で最小 N を選定。`--selection <結果ディレクトリ>/selection.csv --samples 20` で採用値 N=20 の飛行用指令列を生成（`--samples` 省略時は合格した最小 N）。いずれも Gazebo は起動しない |
+| `figures/scripts/replay_samples.py` | `--static 500` で両腕の校正済み ROM から各シード500姿勢を独立に生成し、順運動学による形状比較で最小 N を選定。`--selection <結果ディレクトリ>/selection.csv --samples 20` で N=20 の飛行用指令列を生成（省略時は合格した最小 N）。収束を待たず10 Hzで最新入力に切り替え、`--wait-for-settle` で従来の収束待ちを再現。`runs.csv` を指令bagと一緒に保存する。Gazebo は起動しない |
 | `figures/scripts/hover_replay.py` | 隔離した Gazebo で両腕の指令を再生。`--samples` で記録済みの N、`--run` で入力系列番号（1始まり）を選択。HOVER 解除または重心高度 0.30 m 未満で中断 |
 | `figures/scripts/hover_report.py` | FullVectoring 試験に従い、HOVER 中の水平・高度・Yaw の PID 誤差がそれぞれ 0.10 m・0.10 m・0.10 rad のいずれかを超えた時点で不合格。重心高度 0.30 m 未満は墜落として別に記録。制御余裕は計測値がある場合のみ表示 |
 | `figures/scripts/hover_study.py` | `hover_study.py <結果ディレクトリ>` で `runs.csv` と各 `seed番号/flight.bag`（抽出済みなら `telemetry.npz`）を集計。系列別・区間別の飛行判定、逸脱時と極値の姿勢、PID 誤差グラフを出力 |
@@ -186,7 +186,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, output ownership, rotations) |
 | `srv/` | Shape feasibility service definition |
 | `figures/scripts/` | Offline plots and the `launch/system.svg` generator. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--poses 234 648 400` for one-based rows from `static.npz` at the configured N with display-only transitions, or `--flight flight.csv` for simulated flight measurements. |
-| `figures/scripts/replay_samples.py` | `--static 500` finds the minimum N using forward kinematics on 500 independent bimanual ROM poses per seed with calibrated directions. `--selection <output>/selection.csv --samples 20` generates flight inputs at the adopted N of 20. Omitting `--samples` uses the smallest accepted N. Neither command launches Gazebo. |
+| `figures/scripts/replay_samples.py` | `--static 500` finds the minimum N using forward kinematics on 500 independent bimanual ROM poses per seed with calibrated directions. `--selection <output>/selection.csv --samples 20` generates flight inputs at N=20, updating the target at 10 Hz without waiting for convergence. Omit `--samples` for the smallest accepted N. Use `--wait-for-settle` to reproduce the previous schedule. Keep `runs.csv` with the bag. Neither command launches Gazebo. |
 | `figures/scripts/hover_replay.py` | Replay bimanual commands in isolated Gazebo. Select the recorded N with `--samples` and the one-based motion index with `--run`. Replay stops on loss of HOVER or CoG height below 0.30 m. |
 | `figures/scripts/hover_report.py` | The FullVectoring check fails on any HOVER PID error exceeding 0.10 m in XY, 0.10 m in altitude or 0.10 rad in yaw. A CoG height below 0.30 m counts separately as a fall. Control margins are shown when recorded. |
 | `figures/scripts/hover_study.py` | `hover_study.py <output>` reads `runs.csv` and each `seed<number>/flight.bag` or extracted `telemetry.npz`. Exports trial and segment verdicts, event and extreme postures, and PID plots. |

@@ -7,13 +7,15 @@
   ./replay_samples.py --selection STATIC_DIR/selection.csv --samples 20
 
 The first command fits independent postures using FK only. The second builds
-flight inputs at the selected N only. Neither command launches Gazebo.
+flight inputs at the selected N, updating the goal at every input sample
+without waiting for convergence. Use --wait-for-settle for the old flight
+schedule. Neither command launches Gazebo.
 
 Offline companion of plot_samples.py. The Dracomancer input is smooth random
 motion within the per-joint human ROM, using the calibrated device directions
 and wrist order in shape.yaml (arm_motion.py).
 DRAGON's rate limit (safety.yaml max_joint_velocity 0.1 rad/s) is 10-25x
-slower than that motion, so the input is played in segments: each segment
+slower than that motion. In the legacy comparison or with --wait-for-settle, each segment
 (--segment s) is replayed at its own speed, then the input is held until the
 DRAGON command keeps the same shape (centerline change < --settle-tol % of
 length over the last --settle-window s; --timeout caps the wait), and the
@@ -76,6 +78,8 @@ def parse_args():
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2], help="one random motion per seed")
     parser.add_argument("--modes", nargs="+", choices=P.MODES, default=P.MODES, help="arm configurations to evaluate")
     parser.add_argument("--segment", type=float, default=2.0, help="input motion per segment [s]")
+    parser.add_argument("--wait-for-settle", action="store_true",
+                        help="hold the input after each --selection segment until the command settles")
     parser.add_argument("--settle-window", type=float, default=1.0, help="shape must hold this long [s]")
     parser.add_argument("--settle-tol", type=float, default=0.05,
                         help="allowed centerline change within the window [%% of length]")
@@ -92,6 +96,10 @@ def parse_args():
     args = parser.parse_args()
     if args.samples is not None and not args.selection:
         parser.error("--samples requires --selection")
+    if args.wait_for_settle and not args.selection:
+        parser.error("--wait-for-settle requires --selection")
+    if round(args.segment * INPUT_RATE) < 1:
+        parser.error("--segment must span at least one input sample")
     return args
 
 
@@ -101,7 +109,7 @@ def safety():
 
 
 def replay(mapper, probe, values, velocity, max_step, args, record=True):
-    """Move-and-wait replay. Returns settled commands and the 10 Hz timeline."""
+    """Return segment endpoints and the 10 Hz timeline, carrying joint state across boundaries."""
     per_segment = int(round(args.segment * INPUT_RATE))
     window = int(round(args.settle_window * INPUT_RATE))
     timeout = int(round(args.timeout * INPUT_RATE))
@@ -128,6 +136,12 @@ def replay(mapper, probe, values, velocity, max_step, args, record=True):
         last = min(start + per_segment, len(values)) - 1
         for index in range(start, last + 1):
             instant(index, segment, False)
+        if args.selection and not args.wait_for_settle:
+            # The segment boundary is only a reporting marker. The next solve
+            # replaces the old goal from the current rate-limited command.
+            settled.append(current.copy())
+            waits.append(0.)
+            continue
         # Hold the last input until the commanded shape stops changing.
         history = []
         for count in range(timeout):
@@ -381,16 +395,17 @@ def main():
         motion = A.DeviceMotion(human, config, "dual_shape")
         inputs = [motion.trajectory(np.random.default_rng(s), args.duration, INPUT_RATE)[1] for s in args.seeds]
         fixed = mapper("dual_shape", n)
-        # The same N also measures settling. No other N is solved or replayed.
+        # Continuous replay has no repeated frames to mark segment boundaries.
+        segment_frames = 0 if args.wait_for_settle else round(args.segment * INPUT_RATE)
         runs = [replay(fixed, fixed, v, velocity, max_step, args) for v in inputs]
         out = args.out_dir or figure_dir("commands")
         os.makedirs(out, exist_ok=False)
         with open(os.path.join(out, "runs.csv"), "x", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            writer.writerow(["N", "run", "seed", "segments", "timeouts", "rejected", "duration_s"])
+            writer.writerow(["N", "run", "seed", "segments", "timeouts", "rejected", "duration_s", "segment_frames"])
             for i, (seed, run) in enumerate(zip(args.seeds, runs), 1):
                 writer.writerow([n, i, seed, len(run["waits"]), run["timeouts"], run["rejected"],
-                                 len(run["timeline"]["input"]) / INPUT_RATE])
+                                 len(run["timeline"]["input"]) / INPUT_RATE, segment_frames])
         print(P.write_bag(os.path.join(out, "replay_motion.bag"), command_streams("dual_shape", n, inputs, runs)))
         return
 

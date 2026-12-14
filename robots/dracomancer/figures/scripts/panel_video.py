@@ -50,7 +50,14 @@ def playback(inputs, commands, segments, rate):
     steps, speeds, held = [], [], []
     cuts = np.r_[0, np.flatnonzero(np.diff(segments)) + 1, len(segments)]
     for start, stop in zip(cuts[:-1], cuts[1:]):
-        split = next(i for i in range(start + 1, stop) if inputs[i] == inputs[i - 1])
+        split = next((i for i in range(start + 1, stop) if inputs[i] == inputs[i - 1]), stop)
+        if split == stop:
+            # No convergence hold. Preserve the original input clock.
+            count = round((stop - start) * FPS / rate)
+            steps.extend(np.minimum(start + np.arange(count) * rate / FPS, len(inputs) - 1))
+            speeds.extend([1.] * count)
+            held.extend([False] * count)
+            continue
         # Include the previous endpoint in interpolation only, except at clip start.
         for a, b, wait in [(start, split, False), (split, stop, True)]:
             positions = np.linspace(max(0, a - 1), b - 1, FPS + int(a > 0))[-FPS:]
@@ -211,9 +218,10 @@ def study_clip(directory, mapper, dragon, realtime=False):
         for group, (label, pick) in enumerate(choices):
             seg = int(rows['segment'][pick])
             a, b = np.flatnonzero(data['segment'] == seg)[[0, -1]]
-            split = a + 2 * 40
-            if split >= b or not np.all(data['state'][a:b+1] == 5):
-                raise ValueError('expected a full movement and hold in HOVER')
+            width = int(run.get('segment_frames', 0))
+            split = a + (width * 4 if width else 2 * 40)
+            if not np.all(data['state'][a:b+1] == 5):
+                raise ValueError('expected HOVER throughout the selected movement')
             stop = t[b+1] if b+1 < len(t) else np.inf
             pt = pid[:, 0] - data['ros_s'][0]
             select = (pt >= t[a]) & (pt < stop)
@@ -221,13 +229,13 @@ def study_clip(directory, mapper, dragon, realtime=False):
             # segment. Keep them in the hold while freezing the operator.
             r = rotor[rotor[:, 2] == seg]
             end = max(t[b], pt[select][-1], r[-1, 0])
-            if realtime:
+            if realtime or width:
                 # Use the half-open segment interval. Do not shift any frame
                 # to a peak timestamp, even if the peak falls between frames.
                 end = stop if np.isfinite(stop) else max(end, t[b] + 1 / 40)
                 ts = t[a] + np.arange(round((end - t[a]) * FPS)) / FPS
                 speed = np.ones(len(ts))
-                held = np.arange(len(ts)) >= round((t[split] - t[a]) * FPS)
+                held = ts >= t[split] if split <= b else np.zeros(len(ts), dtype=bool)
             else:
                 ts = np.r_[np.linspace(t[a], t[split], FPS, endpoint=False), np.linspace(t[split], end, FPS)]
                 speed = np.repeat([t[split] - t[a], end - t[split]], FPS)
@@ -243,7 +251,7 @@ def study_clip(directory, mapper, dragon, realtime=False):
                 focus = t[a + data['tilt_deg'][a:b+1].argmax()]
             else:
                 focus = r[np.argmin(r[:, 3:7].min(axis=1)), 0]
-            if not realtime:
+            if not (realtime or width):
                 ts[np.argmin(abs(ts - focus))] = focus
             pos = np.column_stack([np.interp(ts, t, data['base_' + k]) for k in BASE[:3]])
             columns = dict(time_s=ts, tilt_deg=np.interp(ts, t, data['tilt_deg']),

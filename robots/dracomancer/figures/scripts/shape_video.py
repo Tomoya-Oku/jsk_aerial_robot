@@ -25,6 +25,7 @@ messages) while waiting, and the runs are separated by >= 5 s gaps.
 """
 
 import argparse
+import csv
 import os
 import subprocess
 import xml.etree.ElementTree as ET
@@ -305,6 +306,12 @@ def _rz(angle, offset):
 def read_runs(bag_path, prefix):
     """[(inputs, commands, segment index per frame)] per random motion of one N."""
     import rosbag
+    schedule = os.path.join(os.path.dirname(bag_path), "runs.csv")
+    frames = {}
+    if os.path.isfile(schedule):
+        with open(schedule) as stream:
+            frames = {int(r["run"]): int(r.get("segment_frames", 0)) for r in csv.DictReader(stream)
+                      if prefix == f'/both_arms/n{r["N"]}'}
     series = {}
     with rosbag.Bag(bag_path) as bag:
         for kind in ("dracomancer/joint_states", "dragon/joints_ctrl"):
@@ -316,6 +323,12 @@ def read_runs(bag_path, prefix):
     for a, b in zip(breaks[:-1], breaks[1:]):
         inputs = [v for _, v in series["dracomancer/joint_states"][a:b]]
         commands = np.array([[v[n] for n in S.DRAGON_JOINTS] for _, v in series["dragon/joints_ctrl"][a:b]])
+        # Continuous schedules have fixed input windows, including any
+        # repeated samples. Only legacy schedules infer waits from the input.
+        width = frames.get(len(runs) + 1, 0)
+        if width:
+            runs.append((inputs, commands, np.arange(len(inputs)) // width))
+            continue
         held = np.r_[False, [inputs[i] == inputs[i - 1] for i in range(1, len(inputs))]]
         # A segment starts where the input moves again after being held.
         starts = np.r_[0, np.nonzero(held[:-1] & ~held[1:])[0] + 1]
