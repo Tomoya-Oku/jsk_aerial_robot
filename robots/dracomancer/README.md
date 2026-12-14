@@ -38,7 +38,7 @@
 | `figures/scripts/hover_replay.py` | 隔離した Gazebo で両腕の指令を再生。`--samples` で記録済みの N、`--run` で入力系列番号（1始まり）を選択。HOVER 解除または重心高度 0.30 m 未満で中断 |
 | `figures/scripts/hover_report.py` | FullVectoring 試験に従い、HOVER 中の水平・高度・Yaw の PID 誤差がそれぞれ 0.10 m・0.10 m・0.10 rad のいずれかを超えた時点で不合格。重心高度 0.30 m 未満は墜落として別に記録。制御余裕は計測値がある場合のみ表示 |
 | `figures/scripts/hover_study.py` | `hover_study.py <結果ディレクトリ>` で `runs.csv` と各 `seed番号/flight.bag`（抽出済みなら `telemetry.npz`）を集計。系列別・区間別の飛行判定、逸脱時と極値の姿勢、PID 誤差グラフを出力 |
-| `figures/scripts/panel_video.py` | `panel_video.py <Phase 2結果ディレクトリ> --study` で各系列から代表例と誤差・傾斜のピークを含む5区間を抽出。各区間を入力変化1秒・保持1秒で再生し、元ログのPID最大誤差と判定値を表示。`clips.csv` で動画と元区間を対応付ける |
+| `figures/scripts/panel_video.py` | `panel_video.py <Phase 2結果ディレクトリ> --study` で各系列から代表例と誤差・傾斜のピークを含む5区間を抽出。各区間を入力変化1秒・保持1秒で再生。`--study --realtime` で同じ区間を保持時間も含めて等倍再生。元ログのPID最大誤差と判定値を表示し、`clips.csv` で動画と元区間を対応付ける |
 | `figures/yyyyMMdd_HHmmss_名前_commitID/` | 保存対象の図・CSV・集計・録画 |
 | `rosbags/` | ローカルの ROS bag 記録（Git 管理外） |
 
@@ -190,7 +190,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `figures/scripts/hover_replay.py` | Replay bimanual commands in isolated Gazebo. Select the recorded N with `--samples` and the one-based motion index with `--run`. Replay stops on loss of HOVER or CoG height below 0.30 m. |
 | `figures/scripts/hover_report.py` | The FullVectoring check fails on any HOVER PID error exceeding 0.10 m in XY, 0.10 m in altitude or 0.10 rad in yaw. A CoG height below 0.30 m counts separately as a fall. Control margins are shown when recorded. |
 | `figures/scripts/hover_study.py` | `hover_study.py <output>` reads `runs.csv` and each `seed<number>/flight.bag` or extracted `telemetry.npz`. Exports trial and segment verdicts, event and extreme postures, and PID plots. |
-| `figures/scripts/panel_video.py` | `panel_video.py <Phase 2 output> --study` shows five segments per run covering typical responses and error and tilt peaks. Each segment shows 1 s of input motion and 1 s of hold, with PID peaks from the original logs and test limits. See `clips.csv` for the source timestamps. |
+| `figures/scripts/panel_video.py` | `panel_video.py <Phase 2 output> --study` shows five segments per run covering typical responses and error and tilt peaks. Each segment shows 1 s of input motion and 1 s of hold. Use `--study --realtime` for 1× playback including the complete holds. Both modes show original PID peaks and test limits. See `clips.csv` for the source timestamps. |
 | `figures/yyyyMMdd_HHmmss_name_commitID/` | Saved figures, CSVs, summaries, and recordings |
 | `rosbags/` | Local ROS bag recordings (not tracked by Git) |
 

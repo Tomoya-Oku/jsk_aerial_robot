@@ -4,6 +4,7 @@
   python3 panel_video.py REPLAY_DIR --segments 12 26
   python3 panel_video.py STATIC_DIR --poses 234 648 400
   python3 panel_video.py PHASE2_DIR --study
+  python3 panel_video.py PHASE2_DIR --study --realtime
 
 Show each pose for two seconds. For independent static inputs, interpolate
 only for display and report sampling shifts only at the recorded solutions.
@@ -172,7 +173,7 @@ def static_clip(path, poses, mapper, config, device, dragon):
     return dict(inputs=inputs, commands=commands, segment=index + 1, held=held, rms=rms, ends=ends, static=static)
 
 
-def study_clip(directory, mapper, dragon):
+def study_clip(directory, mapper, dragon, realtime=False):
     """Use measured trajectories and native PID peaks, even during accelerated playback."""
     from hover_report import BASE, JOINTS, LIMITS
 
@@ -220,20 +221,30 @@ def study_clip(directory, mapper, dragon):
             # segment. Keep them in the hold while freezing the operator.
             r = rotor[rotor[:, 2] == seg]
             end = max(t[b], pt[select][-1], r[-1, 0])
-            ts = np.r_[np.linspace(t[a], t[split], FPS, endpoint=False), np.linspace(t[split], end, FPS)]
+            if realtime:
+                # Use the half-open segment interval. Do not shift any frame
+                # to a peak timestamp, even if the peak falls between frames.
+                end = stop if np.isfinite(stop) else max(end, t[b] + 1 / 40)
+                ts = t[a] + np.arange(round((end - t[a]) * FPS)) / FPS
+                speed = np.ones(len(ts))
+                held = np.arange(len(ts)) >= round((t[split] - t[a]) * FPS)
+            else:
+                ts = np.r_[np.linspace(t[a], t[split], FPS, endpoint=False), np.linspace(t[split], end, FPS)]
+                speed = np.repeat([t[split] - t[a], end - t[split]], FPS)
+                held = np.arange(len(ts)) >= FPS
             errors = pid[select, 1:]
             peaks = errors.max(axis=0)
             np.testing.assert_allclose(peaks / list(LIMITS.values()), ratios[pick])
             load = (errors / list(LIMITS.values())).max(axis=1)
-            # Retain the featured peak on the playback clock as well as in
-            # the graph. Never blend the last pose of one clip into the next.
+            # The summary also samples the featured peak on its compressed clock.
             if group < 4:
                 focus = pt[select][np.argmax(errors[:, group-1] if group else load)]
             elif label == 'Peak body tilt':
                 focus = t[a + data['tilt_deg'][a:b+1].argmax()]
             else:
                 focus = r[np.argmin(r[:, 3:7].min(axis=1)), 0]
-            ts[np.argmin(abs(ts - focus))] = focus
+            if not realtime:
+                ts[np.argmin(abs(ts - focus))] = focus
             pos = np.column_stack([np.interp(ts, t, data['base_' + k]) for k in BASE[:3]])
             columns = dict(time_s=ts, tilt_deg=np.interp(ts, t, data['tilt_deg']),
                            z_m=np.interp(ts, t, data['z_m']))
@@ -251,23 +262,25 @@ def study_clip(directory, mapper, dragon):
             inputs = [dict(zip([k[6:] for k in keys], x)) for x in values]
             shots.append(dict(group=group, label=label, seed=seed, segment=seg, flight=flight,
                               inputs=inputs, peaks=peaks, focus=focus, trace=(pt[select], load),
-                              start=t[a], stop=end, speed=[t[split]-t[a]]*FPS + [end-t[split]]*FPS))
+                              start=t[a], stop=end, speed=speed, held=held))
     shots.sort(key=lambda s: s['group'])
+    sizes = [len(s['flight']) for s in shots]
     clip = dict(shots=shots, flight=np.concatenate([s['flight'] for s in shots]),
                 inputs=[x for s in shots for x in s['inputs']],
-                segment=np.repeat([s['segment'] for s in shots], 2 * FPS),
-                held=np.tile(np.arange(2 * FPS) >= FPS, len(shots)),
+                shot_index=np.repeat(np.arange(len(shots)), sizes), cuts=np.cumsum([0] + sizes),
+                segment=np.repeat([s['segment'] for s in shots], sizes),
+                held=np.concatenate([s['held'] for s in shots]), study_realtime=realtime,
                 speed=np.concatenate([s['speed'] for s in shots]))
     clip['commanded'] = measured_clip(clip, None, None, None, dragon, mapper)
     return clip
 
 
-def load_clip(directory, run, segments, flight=None, windows=None, poses=None, study=False):
+def load_clip(directory, run, segments, flight=None, windows=None, poses=None, study=False, realtime=False):
     config, device, dragon = samples.load_models(
         str(Path(samples.ROBOTS) / 'dragon/robots/quad/v1_5_202601.urdf.xacro'))
     mapper = shape.make_mapper(device, dragon, config, samples.STARTUP, 'dual_shape', simulation=True)
     if study:
-        return prepare_clip(study_clip(directory, mapper, dragon), mapper, config, device, dragon)
+        return prepare_clip(study_clip(directory, mapper, dragon, realtime), mapper, config, device, dragon)
     if poses is not None:
         clip = static_clip(directory / 'static.npz', poses, mapper, config, device, dragon)
         return prepare_clip(clip, mapper, config, device, dragon)
@@ -334,18 +347,19 @@ def bounds(renderer):
     return np.asarray(all_boxes)
 
 
-def framing(points, fixed=False):
+def framing(points, cuts=None):
     """Follow large excursions smoothly while keeping the viewing direction fixed."""
-    if fixed:
+    if cuts is not None:
         # A camera locked to each recorded segment makes position errors
         # visible and avoids panning across unrelated seeds at a cut.
         frames = []
-        for part in points.reshape(-1, 2 * FPS, points.shape[1], 2):
+        for a, b in zip(cuts, cuts[1:]):
+            part = points[a:b]
             lo, hi = part.min((0, 1)), part.max((0, 1))
             # Reserve the top strip for the panel title and live readings.
             units = np.max((hi - lo) / [HALF - 400, ROW - 118])
             focus = ((lo + hi) / 2 - np.array([64., -34.]) * units) @ SCREEN.T
-            frames.extend([(focus, units)] * (2 * FPS))
+            frames.extend([(focus, units)] * len(part))
         return frames
     low, high = points.min(1), points.max(1)
     center = gaussian_filter1d((low + high) / 2, .14 * FPS, axis=0, mode='nearest')
@@ -465,13 +479,13 @@ class Scene:
         # Catch coordinate, scale or endpoint mistakes before encoding any frames.
         resampled = np.array([[replay.resample(p, mapper.samples) for p in pair] for pair in self.paths])
         np.testing.assert_allclose(resampled, self.samples, atol=1e-8)
-        fixed = 'shots' in clip
-        shared = framing(np.asarray(lower), fixed)
+        cuts = clip.get('cuts')
+        shared = framing(np.asarray(lower), cuts)
         flight_camera = shared
         if flight_boxes:
             replay._grid(dragon, half_x=2., half_y=2., z=0.)
-            flight_camera = framing(np.asarray(flight_boxes), fixed)
-        self.cameras = framing(np.asarray(body), fixed), framing(np.asarray(cad), fixed), shared, flight_camera
+            flight_camera = framing(np.asarray(flight_boxes), cuts)
+        self.cameras = framing(np.asarray(body), cuts), framing(np.asarray(cad), cuts), shared, flight_camera
         self.overlays = [Centerline(view, color) for view, color in zip((device, dragon), LINE_COLORS)]
         self.capture = vtk.vtkWindowToImageFilter()
         self.capture.SetInput(self.window)
@@ -543,7 +557,7 @@ class Overlay:
             draw.rectangle(box, fill=axes.BACKGROUND)
         flying = 'flight' in clip
         static = clip.get('static')
-        shot = clip['shots'][i // (2 * FPS)] if 'shots' in clip else None
+        shot = clip['shots'][clip['shot_index'][i]] if 'shots' in clip else None
         text(37, 28, 'DRAGON Hover Simulation' if flying else 'Centerline Sampling Simulation', 45)
         subtitle = 'Bimanual shape mapping  /  Gazebo' if flying else 'Selecting the sample count N'
         if shot:
@@ -555,7 +569,7 @@ class Overlay:
         label = (f"Segment  {clip['segment'][i]:02d}" if clip.get('realtime') else
                  f'Pose  {1 + i // (2 * FPS):02d} / {len(self.graph) // (2 * FPS)}')
         if shot:
-            text(1070, 47, f'Clip  {1 + i // (2 * FPS):02d} / {len(clip["shots"])}', 36)
+            text(1070, 47, f'Clip  {1 + clip["shot_index"][i]:02d} / {len(clip["shots"])}', 36)
             text(1480, 47, f'Seed  {shot["seed"]}     Segment  {shot["segment"]:02d}', 31)
             text(HALF - 38, TOP + 38, shot['label'], 31, AMBER, 'rm')
             text(2135, 47, f'{clip["elapsed"][i]:.1f} s', 31, MUTED, 'rm')
@@ -696,11 +710,13 @@ def render(clip, output, preview):
             writer.writerow(['clip', 'start_video_s', 'end_video_s', 'seed', 'segment', 'feature', 'start_sim_s',
                              'end_sim_s', 'focus_sim_s', 'peak_xy_m', 'peak_abs_z_m', 'peak_abs_yaw_rad'])
             for k, shot in enumerate(clip['shots']):
-                writer.writerow([k+1, k*2, k*2+2, shot['seed'], shot['segment'], shot['label'],
+                writer.writerow([k+1, clip['cuts'][k] / FPS, clip['cuts'][k+1] / FPS,
+                                 shot['seed'], shot['segment'], shot['label'],
                                  shot['start'], shot['stop'], shot['focus'], *shot['peaks']])
     args = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-n', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
             '-s', f'{WIDTH}x{HEIGHT}', '-r', str(FPS), '-i', 'pipe:0', '-vf', 'scale=out_color_matrix=bt709',
-            '-c:v', 'libx264', '-crf', '15', '-preset', 'medium', '-pix_fmt', 'yuv420p',
+            '-c:v', 'libx264', '-crf', '17' if clip.get('study_realtime') else '15',
+            '-preset', 'medium', '-pix_fmt', 'yuv420p',
             '-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709',
             '-movflags', '+faststart', str(output / 'mapping.mp4')]
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder, (output / 'errors.csv').open('x') as file:
@@ -719,7 +735,7 @@ def render(clip, output, preview):
         for i, rms in enumerate(clip['rms']):
             encoder.stdin.write(frame(i).tobytes())
             if 'shots' in clip:
-                k = i // (2 * FPS)
+                k = clip['shot_index'][i]
                 shot, state = clip['shots'][k], clip['flight'][i]
                 writer.writerow([i + 1, i / FPS, k + 1, shot['seed'], shot['segment'], clip['elapsed'][i],
                                  int(clip['held'][i]), clip['speed'][i], rms, max(clip['ends'][i]),
@@ -745,6 +761,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='output directory of replay_samples.py or hover_study.py')
     parser.add_argument('--study', action='store_true', help='show typical responses and extrema from Phase 2')
+    parser.add_argument('--realtime', action='store_true', help='play each complete --study segment at 1x')
     parser.add_argument('--run', type=int, help='one-based run number (default 1)')
     parser.add_argument('--poses', type=int, nargs='+', help='1-based static.npz rows in playback order, at configured N')
     parser.add_argument('--segments', type=int, nargs=2, metavar=('FIRST', 'LAST'), help='inclusive range')
@@ -754,6 +771,8 @@ if __name__ == '__main__':
                         help='real-time excerpt in seconds from the first replay tick, repeatable')
     parser.add_argument('-o', '--output', type=Path)
     args = parser.parse_args()
+    if args.realtime and not args.study:
+        parser.error('--realtime requires --study')
     if args.study and (args.poses or args.run is not None or args.segments or args.flight or args.window):
         parser.error('--study selects recorded Phase 2 runs and excludes other input options')
     if args.poses and (args.run is not None or args.segments or args.flight or args.window):
@@ -762,6 +781,7 @@ if __name__ == '__main__':
         if not args.flight or args.segments:
             parser.error('--window requires --flight and excludes --segments')
         FPS = 40
-    output = args.output or Path(figure_dir('flight' if args.study else 'mapping'))
+    name = 'realtime' if args.realtime else ('flight' if args.study else 'mapping')
+    output = args.output or Path(figure_dir(name))
     render(load_clip(args.directory, 1 if args.run is None else args.run, args.segments, args.flight, args.window,
-                     args.poses, args.study), output, args.preview)
+                     args.poses, args.study, args.realtime), output, args.preview)
