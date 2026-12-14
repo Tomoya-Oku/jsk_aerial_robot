@@ -2,8 +2,10 @@
 """Render one bimanual shape replay with the calibrated axes.mp4 models.
 
   python3 panel_video.py REPLAY_DIR --segments 12 26
+  python3 panel_video.py STATIC_DIR --poses 234 648 400
 
-Show each pose for two seconds, split evenly between motion and settling.
+Show each pose for two seconds. For independent static inputs, interpolate
+only for display and report sampling shifts only at the recorded solutions.
 Interpolate the recorded 10 Hz joint angles, then recompute both centerlines.
 The shape residual is evaluated before projection, in the controller's comparison
 frame. Millimetres refer to the full DRAGON centerline length.
@@ -116,10 +118,66 @@ def measured_clip(clip, path, indices, commands, dragon, mapper):
     return np.array(curves)
 
 
-def load_clip(directory, run, segments, flight=None, windows=None):
+def static_clip(path, poses, mapper, config, device, dragon):
+    """Display saved N-point fits, in the requested order of 1-based data rows."""
+    rows = np.array(poses) - 1
+    with np.load(path) as data:
+        seeds = data['seed']
+        if not len(rows) or rows.min() < 0 or rows.max() >= len(seeds):
+            raise ValueError('pose outside static study')
+        column = list(data['samples']).index(mapper.samples)
+        if not data['ok'][rows, column].all():
+            raise ValueError('incomplete static solution')
+        names = data['input_names']
+        inputs, commands = data['input'][rows], data['q'][rows, column]
+        reference, n_ref = data['q_ref'][rows], int(data['reference'])
+        length = float(data['length_mm'])
+        np.testing.assert_allclose(length, samples.dragon_length_mm(dragon))
+        metrics = {k: data[k][rows, column] * length / 100 for k in ('fit', 'shift', 'end')}
+        numbers = [np.count_nonzero(seeds[:i + 1] == seeds[i]) for i in rows]
+        static = dict(row=rows + 1, seed=seeds[rows], pose=numbers, total=len(seeds), reference=n_ref, **metrics)
+
+    # Keep each saved pose centred in its two-second slot. The intervening
+    # second is a joint-space transition, never a simulated flight trajectory.
+    frames = np.arange(len(rows) * 2 * FPS)
+    phase = (frames - FPS * 1.5) / (2 * FPS)
+    left = np.floor(phase).astype(int)
+    a, b = np.maximum(left, 0), np.minimum(left + 1, len(rows) - 1)
+    progress = np.clip(2 * (phase - left), 0., 1.)
+    mix = (.5 - .5 * np.cos(np.pi * progress))[:, None]
+    held = (a == b) | (progress == 0) | (progress == 1)
+    index = frames // (2 * FPS)
+
+    def interpolate(values):
+        result = (1 - mix) * values[a] + mix * values[b]
+        result[held] = values[index[held]]
+        return result
+
+    # Compare on the original dense quadrature grid, independent of the
+    # twenty dots drawn on each centerline. Verify the archived measurements.
+    dense = shape.make_mapper(device, dragon, dict(config, samples=n_ref, weights=samples.trapezoid(n_ref)),
+                              samples.STARTUP, 'dual_shape', simulation=True)
+    inputs = [dict(zip(names, x)) for x in interpolate(inputs)]
+    commands = interpolate(commands)
+    delta = np.array([dense.human_shape(x) - dense.dragon_shape(q) for x, q in zip(inputs, commands)])
+    rms = np.linalg.norm(delta.reshape(len(delta), -1) * dense.sqrt_w, axis=1) * length
+    ends = np.linalg.norm(delta[:, [0, -1]], axis=2) * length
+    np.testing.assert_allclose(rms[held], static['fit'][index[held]], atol=1e-6)
+    residual = np.array([dense.dragon_shape(q) - dense.dragon_shape(r)
+                         for q, r in zip(commands[FPS::2 * FPS], reference)])
+    np.testing.assert_allclose(np.linalg.norm(residual.reshape(len(rows), -1) * dense.sqrt_w, axis=1) * length,
+                               static['shift'], atol=1e-6)
+    np.testing.assert_allclose(np.linalg.norm(residual[:, [0, -1]], axis=2).max(1) * length, static['end'], atol=1e-6)
+    return dict(inputs=inputs, commands=commands, segment=index + 1, held=held, rms=rms, ends=ends, static=static)
+
+
+def load_clip(directory, run, segments, flight=None, windows=None, poses=None):
     config, device, dragon = samples.load_models(
         str(Path(samples.ROBOTS) / 'dragon/robots/quad/v1_5_202601.urdf.xacro'))
     mapper = shape.make_mapper(device, dragon, config, samples.STARTUP, 'dual_shape', simulation=True)
+    if poses is not None:
+        clip = static_clip(directory / 'static.npz', poses, mapper, config, device, dragon)
+        return prepare_clip(clip, mapper, config, device, dragon)
     runs = replay.read_runs(str(directory / 'replay_motion.bag'), f'/both_arms/n{mapper.samples}')
     if not 1 <= run <= len(runs) or not runs[run - 1][0]:
         raise ValueError(f'no bimanual replay for N = {mapper.samples}, run {run}')
@@ -133,20 +191,24 @@ def load_clip(directory, run, segments, flight=None, windows=None):
     else:
         clip = playback([inputs[i] for i in indices], commands[indices], segment[indices] + 1,
                         config['update_rate'])
+    if flight:
+        clip['commanded'] = measured_clip(clip, flight, indices, commands, dragon, mapper)
+    return prepare_clip(clip, mapper, config, device, dragon)
+
+
+def prepare_clip(clip, mapper, config, device, dragon):
     coordinates = shape.HumanCoordinates(device, config['joint_mapping'], bimanual=True)
     angles = np.array([coordinates.values(row) for row in clip['inputs']])
     target = np.array([mapper.human_shape(row) for row in clip['inputs']])
-    commanded = (measured_clip(clip, flight, indices, commands, dragon, mapper) if flight else
-                 np.array([mapper.dragon_shape(q) for q in clip['commands']]))
-    # Only the geometric term, without continuity and rest-pose regularization.
-    delta = target - commanded
-    rms = np.linalg.norm(delta.reshape(len(delta), -1) * mapper.sqrt_w, axis=1)
-    endpoints = np.linalg.norm(delta[:, [0, -1]], axis=2)
+    if 'commanded' not in clip:
+        clip['commanded'] = np.array([mapper.dragon_shape(q) for q in clip['commands']])
     length = samples.dragon_length_mm(dragon)
-    print(f'{len(indices)} steps, {len(angles)} frames, N = {mapper.samples}, DRAGON length = {length:.1f} mm',
-          flush=True)
-    return dict(clip, angles=angles, mapper=mapper, dragon=dragon, length=length,
-                target=target, commanded=commanded, rms=rms * length, ends=endpoints * length)
+    if 'static' not in clip:
+        delta = target - clip['commanded']
+        clip['rms'] = np.linalg.norm(delta.reshape(len(delta), -1) * mapper.sqrt_w, axis=1) * length
+        clip['ends'] = np.linalg.norm(delta[:, [0, -1]], axis=2) * length
+    print(f'{len(angles)} frames, N = {mapper.samples}, DRAGON length = {length:.1f} mm', flush=True)
+    return dict(clip, angles=angles, mapper=mapper, dragon=dragon, length=length, target=target)
 
 
 def view(window, x, y):
@@ -273,7 +335,7 @@ class Scene:
         body, cad, lower, flight_boxes = [], [], [], []
         self.flight_paths = []
         for i, held in enumerate(clip['held']):
-            if i == 0 or not held:
+            if i == 0 or not held or not clip['held'][i - 1]:
                 self.pose_input(i)
                 body_box, cad_box = bounds(human), bounds(device)
             body.append(body_box)
@@ -375,20 +437,31 @@ class Overlay:
                     (0, TOP + ROW, WIDTH, TOP + ROW + GAP - 1)]:
             draw.rectangle(box, fill=axes.BACKGROUND)
         flying = 'flight' in clip
+        static = clip.get('static')
         text(37, 28, 'DRAGON Hover Simulation' if flying else 'Centerline Sampling Simulation', 45)
-        text(40, 73, 'Bimanual shape mapping  /  Gazebo' if flying else 'Selecting the sample count N', 26, MUTED)
+        subtitle = 'Bimanual shape mapping  /  Gazebo' if flying else 'Selecting the sample count N'
+        if static:
+            subtitle = f'Phase 1   /   Selecting N from {static["total"]:,} static bimanual ROM poses'
+        text(40, 73, subtitle, 26, MUTED)
         text(891, 47, f'N = {clip["mapper"].samples}', 36, CYAN)
         label = (f"Segment  {clip['segment'][i]:02d}" if clip.get('realtime') else
                  f'Pose  {1 + i // (2 * FPS):02d} / {len(self.graph) // (2 * FPS)}')
         text(1490, 47, label, 36, WHITE, 'rm')
-        text(2010, 47, f'{clip["elapsed"][i]:.1f} s  simulated', 31, MUTED, 'rm')
-        text(WIDTH - 42, 47, f'{clip["speed"][i]:.1f}× playback', 31, MUTED, 'rm')
+        if static:
+            k = clip['segment'][i] - 1
+            text(2010, 47, f'Seed  {static["seed"][k]}     Sample  {static["pose"][k]:03d}', 31, MUTED, 'rm')
+            text(WIDTH - 42, 47, 'Static pose' if clip['held'][i] else 'Transition', 31,
+                 CYAN if clip['held'][i] else MUTED, 'rm')
+        else:
+            text(2010, 47, f'{clip["elapsed"][i]:.1f} s  simulated', 31, MUTED, 'rm')
+            text(WIDTH - 42, 47, f'{clip["speed"][i]:.1f}× playback', 31, MUTED, 'rm')
         bottom = TOP + ROW + GAP
         for x, y, label in [(0, TOP, 'Human'), (HALF + GAP, TOP, 'Dracomancer'),
                             (0, bottom, 'Centerlines'), (HALF + GAP, bottom, 'DRAGON')]:
             text(x + 37, y + 38, label, 36)
-        text(WIDTH - 38, TOP + 38, 'Input held' if clip['held'][i] else 'Input moving',
-             31, MUTED if clip['held'][i] else CYAN, 'rm')
+        if not static:
+            text(WIDTH - 38, TOP + 38, 'Input held' if clip['held'][i] else 'Input moving',
+                 31, MUTED if clip['held'][i] else CYAN, 'rm')
         if flying:
             state = clip['flight'][i]
             text(WIDTH - 38, bottom + 38, 'World frame', 31, AMBER, 'rm')
@@ -402,7 +475,7 @@ class Overlay:
                     text(WIDTH - 38, bottom + 130, f"Torque margin   {state['fc_t_min_Nm']:.2f} N·m", 26, WHITE, 'rm')
                 if 'pid_divergent' in state.dtype.names and state['pid_divergent'] == 1:
                     text(HALF + GAP + 37, bottom + 169, 'PID limit exceeded', 26, AMBER)
-        else:
+        elif not static:
             text(WIDTH - 38, bottom + 38, 'Command', 31, AMBER, 'rm')
         x = 39
         for offset, color, label in [(100, CYAN, 'Target'), (148, AMBER, 'DRAGON')]:
@@ -412,6 +485,29 @@ class Overlay:
             text(x + 68, y, label, 31, color)
 
         rms = clip['rms'][i]
+        if static:
+            # Separate the fit residual from the N-dependent discretization error.
+            for x, label, value in [(38, 'Target RMSE', rms), (460, 'Max endpoint error', max(clip['ends'][i]))]:
+                text(x, FOOT + 42, label, 31, MUTED)
+                text(x, FOOT + 103, f'{value:.1f} mm', 54)
+            text(300, FOOT + 106, f'{rms / clip["length"]:.1%}', 31, CYAN)
+            draw.line((850, FOOT + 25, 850, HEIGHT - 25), fill='#334858', width=2)
+            text(900, FOOT + 42, 'Sampling error vs. dense fit', 31, MUTED)
+            for x, key, label in [(900, 'shift', 'RMS'), (1215, 'end', 'Max end')]:
+                text(x, FOOT + 106, label, 26, MUTED)
+                val = f'{static[key][k]:.2f} mm' if clip['held'][i] else '—'
+                text(x + (78 if key == 'shift' else 123), FOOT + 104, val, 36, AMBER)
+            # Each bar is one measured pose. Transitions add no samples.
+            draw.line((1578, FOOT + 25, 1578, HEIGHT - 25), fill='#334858', width=2)
+            text(1626, FOOT + 42, 'Target RMSE', 31, MUTED)
+            text(1626, FOOT + 102, 'by pose', 26, MUTED)
+            pitch = (WIDTH - 45 - 1870) / len(static['fit'])
+            for p, val in enumerate(static['fit']):
+                x = 1870 + pitch * p
+                y = HEIGHT - 29 - 101 * val / self.peak
+                color = CYAN if p == k else ('#417485' if p < k else '#334858')
+                draw.rectangle((x, y, x + .75 * pitch, HEIGHT - 29), fill=color)
+            return
         text(40, FOOT + 44, '3D shape error  /  RMS', 31, MUTED)
         text(38, FOOT + 104, f'{rms:.1f} mm', 54)
         text(311, FOOT + 106, f'{rms / clip["length"]:.1%}', 36, CYAN)
@@ -452,12 +548,25 @@ def render(clip, output, preview):
             '-movflags', '+faststart', str(output / 'mapping.mp4')]
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder, (output / 'errors.csv').open('x') as file:
         writer = csv.writer(file, lineterminator='\n')
-        writer.writerow(['frame', 'video_s', 'elapsed_sim_s', 'segment', 'held', 'rms_mm', 'rms_percent',
-                         'right_end_mm', 'left_end_mm', 'max_end_mm', 'playback_speed'])
+        static = clip.get('static')
+        if static:
+            writer.writerow(['frame', 'video_s', 'pose', 'held', 'N', 'target_rmse_mm', 'right_end_mm',
+                             'left_end_mm', 'max_end_mm', 'source_row', 'seed', 'source_pose', 'reference_N',
+                             'sampling_rmse_mm', 'max_endpoint_shift_mm'])
+        else:
+            writer.writerow(['frame', 'video_s', 'elapsed_sim_s', 'segment', 'held', 'rms_mm', 'rms_percent',
+                             'right_end_mm', 'left_end_mm', 'max_end_mm', 'playback_speed'])
         for i, rms in enumerate(clip['rms']):
             encoder.stdin.write(frame(i).tobytes())
-            writer.writerow([i + 1, i / FPS, clip['elapsed'][i], clip['segment'][i], int(clip['held'][i]), rms,
-                             100 * rms / clip['length'], *clip['ends'][i], max(clip['ends'][i]), clip['speed'][i]])
+            if static:
+                k = clip['segment'][i] - 1
+                source = [static['row'][k], static['seed'][k], static['pose'][k], static['reference'],
+                          static['shift'][k], static['end'][k]] if clip['held'][i] else [''] * 6
+                writer.writerow([i + 1, i / FPS, k + 1, int(clip['held'][i]), clip['mapper'].samples, rms,
+                                 *clip['ends'][i], max(clip['ends'][i]), *source])
+            else:
+                writer.writerow([i + 1, i / FPS, clip['elapsed'][i], clip['segment'][i], int(clip['held'][i]), rms,
+                                 100 * rms / clip['length'], *clip['ends'][i], max(clip['ends'][i]), clip['speed'][i]])
             if i % 100 == 0:
                 print(f'Frame {i+1}/{len(clip["rms"])}', flush=True)
         encoder.stdin.close()
@@ -469,7 +578,8 @@ def render(clip, output, preview):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='output directory of replay_samples.py')
-    parser.add_argument('--run', type=int, default=1, help='one-based run number')
+    parser.add_argument('--run', type=int, help='one-based run number (default 1)')
+    parser.add_argument('--poses', type=int, nargs='+', help='1-based static.npz rows in playback order, at configured N')
     parser.add_argument('--segments', type=int, nargs=2, metavar=('FIRST', 'LAST'), help='inclusive range')
     parser.add_argument('--preview', action='store_true', help='render representative frames only')
     parser.add_argument('--flight', type=Path, help='flight.csv generated by hover_report.py')
@@ -477,8 +587,11 @@ if __name__ == '__main__':
                         help='real-time excerpt in seconds from the first replay tick, repeatable')
     parser.add_argument('-o', '--output', type=Path, default=Path(figure_dir('mapping')))
     args = parser.parse_args()
+    if args.poses and (args.run is not None or args.segments or args.flight or args.window):
+        parser.error('--poses selects independent static data and excludes replay options')
     if args.window:
         if not args.flight or args.segments:
             parser.error('--window requires --flight and excludes --segments')
         FPS = 40
-    render(load_clip(args.directory, args.run, args.segments, args.flight, args.window), args.output, args.preview)
+    render(load_clip(args.directory, 1 if args.run is None else args.run, args.segments, args.flight, args.window,
+                     args.poses), args.output, args.preview)
