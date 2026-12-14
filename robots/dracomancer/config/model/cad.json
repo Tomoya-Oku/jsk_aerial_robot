@@ -1,6 +1,6 @@
 {
   "source_cad": "dracomancer_mk2_with_mannequin.SLDASM",
-  "source_cad_saved": "2026-11-27",
+  "source_cad_configuration": "0rad_preview",
   "links": 15,
   "continuous_joints": 14,
   "unique_meshes": 10,
@@ -16,10 +16,10 @@
       ],
       "max_m": [
         0.17999999225139618,
-        0.15199999511241913,
+        0.15220987796783447,
         0.6738139986991882
       ],
-      "sha256": "2ead1b49a368b0d67a9f440bd3a5273f89e3b7e5bd27df36b56e3ea317f0a20b"
+      "sha256": "0450c2ae19fb9e49f6381a036b010e7e5a1e32f68a7f48da37db9e5545eecdc0"
     },
     "meshes/link1_shoulder.stl": {
       "triangles": 55042,
@@ -33,7 +33,7 @@
         0.0162500012665987,
         0.22499999403953552
       ],
-      "sha256": "f5cfccb12ebfb17d6a1c8ae2dd06f6f4585279cc1ce945c04e407d7b37e2abf0"
+      "sha256": "7416ebf564095166d33b7dd4520850c6773b4284fc34d693f1fc93546a9ebbea"
     },
     "meshes/link2_upper_arm_upper.stl": {
       "triangles": 29696,
@@ -47,7 +47,7 @@
         0.0162500012665987,
         0.023399999365210533
       ],
-      "sha256": "41fb01839bc6ba334be44b5aa2ce90d277a818e4a0b057e2c3fa7e8584268033"
+      "sha256": "e1d2a7080ea8b8a4d8139347faa63a7089c5eec2321da53522bdd2dfe3c7a4ec"
     },
     "meshes/link3_upper_arm_lower.stl": {
       "triangles": 45378,
@@ -61,7 +61,7 @@
         0.02496281825006008,
         0.023399999365210533
       ],
-      "sha256": "7f9967382e19b32003183375ba6efac964abf0736afaebb25ef06bc99bf9f2a4"
+      "sha256": "3e0e00ad8c036018545a6ba15a5842fc8807e2ea862f3bc12f3892634425304f"
     },
     "meshes/link4_lower_arm_upper.stl": {
       "triangles": 29720,
@@ -75,7 +75,7 @@
         0.0162500012665987,
         0.023399999365210533
       ],
-      "sha256": "f8263a040de7fa0bafb805b5c3f886d1052e96380cddc0131ec66c2d49251cf6"
+      "sha256": "d3d0f217a67e210e2bb11b2807ebbe9912c0f6fac4b6dff8165da5bcbe153af6"
     },
     "meshes/link5_lower_arm_lower.stl": {
       "triangles": 45402,
@@ -89,10 +89,10 @@
         0.02496281825006008,
         0.023399999365210533
       ],
-      "sha256": "2712f37716fd632bd7891ce1f61cf7b0d3f9f743d816f47428545b3a276ce542"
+      "sha256": "2ed1c1c6dacd3f709f7d1e67b26a8874de99d96d325a05fc967f4bebaf8f0d53"
     },
     "meshes/link6_wrist_upper.stl": {
-      "triangles": 31346,
+      "triangles": 31368,
       "min_m": [
         -0.02044999971985817,
         -0.04064999893307686,
@@ -103,21 +103,7 @@
         0.0162500012665987,
         0.023399999365210533
       ],
-      "sha256": "d9e6aed85e9a1810907ad5ca7b420053356487c3198e990b1de8b090f8abdc21"
-    },
-    "meshes/link6_wrist_upper_left.stl": {
-      "triangles": 31312,
-      "min_m": [
-        -0.0694499984383583,
-        -0.04064999893307686,
-        -0.019999999552965164
-      ],
-      "max_m": [
-        0.02044999971985817,
-        0.0162500012665987,
-        0.023399999365210533
-      ],
-      "sha256": "46a18034184c47aa9be6fe120ab3126e8a3e761dc85feb591c6b73f7ca43becd"
+      "sha256": "baeb98422f35bf373b02f580bdacd72dcaa64e6977c297a69e6853f1261c6856"
     },
     "meshes/link7_wrist_lower.stl": {
       "triangles": 49526,
@@ -131,10 +117,24 @@
         0.0162500012665987,
         0.1679999977350235
       ],
-      "sha256": "b526b2293e9ce333634bb6301958d1f942451b0ac63cd6cf138897d8ad2dd829"
+      "sha256": "a3b034d4f01c56f61c2b82369f42fd33ff30a6f65127ebf975c356d134fb42d8"
+    },
+    "meshes/link6_wrist_upper_left.stl": {
+      "triangles": 31312,
+      "min_m": [
+        -0.0694499984383583,
+        -0.04064999893307686,
+        -0.019999999552965164
+      ],
+      "max_m": [
+        0.02044999971985817,
+        0.0162500012665987,
+        0.023399999365210533
+      ],
+      "sha256": "70b926eba1b509d01f36172cfc788b682390ca563c8d003628a1695771dcd5e8"
     },
     "meshes/link7_wrist_lower_left.stl": {
-      "triangles": 49560,
+      "triangles": 49582,
       "min_m": [
         -0.02044999971985817,
         -0.04064999893307686,
@@ -145,7 +145,7 @@
         0.0162500012665987,
         0.1679999977350235
       ],
-      "sha256": "340ec44ffd1bbb533090e4d349dc4567ffa19952fb80bf114fb45be9cafefbba"
+      "sha256": "7a4af27dd53b9587f83ab274560db133d7b0165f23edd102107d62bedf4df616"
     }
   },
   "limitations": [
@@ -153,14 +153,6 @@
     "CAD material masses are unmeasured",
     "physical collision geometry is unverified"
   ],
-  "source_urdf_sha256": "4e321ae6b30e8fdb8bdebb2823defacbfebc7b15605e2aa41e80f2e60bab99c4",
-  "baseline_urdf_sha256": "a0bc4ff4c6d9421d26027aead9fb37ea09ab33d50d377b3d6361cecca22b9fe1",
-  "baseline_note": "From the 2026-11-27 repository CAD export with mirror axes, with mesh paths and robot name normalized.",
-  "neutral_pose": {
-    "description": "Shoulder to elbow, elbow to wrist, and wrist to hand center point along base_link -X, which is down in the upright mount. On both arms, the joint 6 wrist bracket is instead turned 90 deg in the negative joint direction from pointing along base_link -X, which makes it horizontal along base_link +Z. Joint 7 then turns the hand to the nearest pose parallel to the ground. Shoulder and forearm axial twist retain their CAD reference.",
-    "joint_angles_from_cad_rad": {
-      "right": [-0.509242467066325, 0.107286828247805, 0, -0.253455581816448, 0, -0.0471626595244665, -0.112821034233797],
-      "left": [-0.504400344948598, 0.105492159538955, 0, -0.214180109911692, 0, -0.0384283282081366, 0.0310609927171685]
-    }
-  }
+  "urdf_sha256": "038b0a21f5760f2d7aa934bb36f3d6ab427af2be16e56d59a443bd8c56806f22",
+  "xacro_sha256": "598436658fbb015eeaa316307ca7910d6cf39eacae10b9377e057939039985f3"
 }

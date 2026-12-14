@@ -13,8 +13,8 @@
 
 | 場所 | 内容 |
 | --- | --- |
-| `urdf/` | CAD 由来の URDF（参照用）と、表示・Gazebo で使う Xacro。全関節 0 rad で両腕を真下に下ろし、手首（ID 6・16）は 90° 曲げて水平、手先（ID 7・17）は地面と平行 |
-| `meshes/` | CAD 基部・左右共用の腕部品・左右別の手首部品の STL |
+| `urdf/` | SolidWorks の 0 rad 構成に基づく URDF（参照用）と、表示・Gazebo で使う Xacro。全関節 0 rad で両腕を真下に下ろし、手首（ID 6・16）は 90° 曲げて水平、手先（ID 7・17）は地面と平行 |
+| `meshes/` | 各リンクのローカル座標で出力した STL。基部、左右共用の腕部品、左右別の手首部品 |
 | `config/model/` | 関節定義、CAD 情報、関節対応表 |
 | `config/device/` | 実機設定（`hardware.yaml`、サーボ ID と校正値）、Spinal 通信と校正ファイルの指定（`bridge.yaml`）、グリッパの操作軸（`gripper.yaml`） |
 | `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON 依存の可行性・安全閾値（`safety.yaml`） |
@@ -158,8 +158,8 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 
 | Path | Contents |
 | --- | --- |
-| `urdf/` | CAD-exported URDF (reference) and the Xacro used for display and Gazebo. At 0 rad, both arms hang straight down, the wrists (IDs 6, 16) are bent 90 degrees to horizontal, and the hands (IDs 7, 17) are parallel to the ground |
-| `meshes/` | STL meshes: CAD base, arm parts shared by both sides, and side-specific wrist parts |
+| `urdf/` | URDF (reference) and Xacro for display and Gazebo, based on the SolidWorks zero pose. At 0 rad, both arms hang straight down, the wrists (IDs 6, 16) are bent 90 degrees to horizontal, and the hands (IDs 7, 17) are parallel to the ground |
+| `meshes/` | STL meshes in local link coordinates for the base, shared arm parts, and side-specific wrist parts |
 | `config/model/` | Joint definitions, CAD data, and joint mapping table |
 | `config/device/` | Hardware configuration (`hardware.yaml`, servo IDs and calibration), Spinal link and calibration file settings (`bridge.yaml`), and gripper stick axes (`gripper.yaml`) |
 | `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |

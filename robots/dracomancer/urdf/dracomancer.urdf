@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot name="dracomancer">
-  <!-- SolidWorks source: dracomancer_mk2_with_mannequin.SLDASM, saved 2026-11-27. -->
-  <!-- Mannequin omitted. Joint zero is the straight, down pose along base_link -X. -->
-  <!-- See config/model/cad.json for the rotations from the saved CAD pose. -->
+  <!-- SolidWorks source: dracomancer_mk2_with_mannequin.SLDASM (0rad_preview). -->
+  <!-- Joint origins come from the CAD assembly with both arms down at zero. -->
   <link name="base_link">
     <inertial>
       <origin xyz="0.538159498795166 7.7253991936946e-05 0.0394651265746217" rpy="0 0 0"/>
@@ -306,7 +305,7 @@
     </collision>
   </link>
   <joint name="right_joint_1" type="continuous">
-    <origin xyz="0.606273192976861 -0.165000000000007 0.11800000000299" rpy="-3.14159265358979 0 -3.14159265358979"/>
+    <origin xyz="0.6062731929769 -0.165 0.1182098840688" rpy="-3.14159265358979 0 -3.14159265358979"/>
     <parent link="base_link"/>
     <child link="right_link1_shoulder"/>
     <axis xyz="0 0 -1"/>
