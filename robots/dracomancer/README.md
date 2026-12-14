@@ -86,6 +86,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - 右スティックで位置、左スティックで姿勢（roll・pitch）を操作する。既定ではグリッパの向きが基準で、押している間は yaw（右：時計回り、左：反時計回り）。
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
 - DRAGON への形状指令は `/dracomancer/enabled`（`std_msgs/Bool`）で有効化する。
+- `dual_shape` では操作者の右・前・上を DRAGON の機体座標系（`fc`）の +X・−Y・+Z に対応させる。正面から見て円になる両腕の形状は XZ 平面に写り、腕を下ろす方向は −Z になる。
 - 力覚は、実機ではパネルの HOLD を押している間だけ出力する。モードは `/dracomancer/haptic_feedback` に従い、`haptics.launch` 終了後も残るので、手動トルクに戻すには `teleop.launch` を起動するか `rosparam set /dracomancer/haptic_feedback false` を実行する。
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
 - 本研究では、URDF の 0 rad を基準に符号をそろえたデバイス関節角を人体の関節角とみなし、装着誤差はモデル化しない。[関節対応](config/control/shape.yaml)では、ID 6・16 の負回転を尺屈、ID 7・17 の負回転を掌屈とする。実機の `joint` / `dual_joint` を有効にするには全体の校正が必要。
@@ -232,6 +233,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - The right stick controls position and the left stick attitude (roll and pitch). By default the grippers set the direction, and holding a stick button yaws (right: clockwise, left: counterclockwise).
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).
 - Enable DRAGON shape commands with `/dracomancer/enabled` (`std_msgs/Bool`).
+- In `dual_shape`, the operator's right, forward and up directions map to +X, −Y and +Z in DRAGON's body frame (`fc`). A circle in the operator's frontal plane maps to the XZ plane. Lowering the arms corresponds to −Z.
 - On hardware, force feedback is output only while the panel HOLD is pressed. The mode follows `/dracomancer/haptic_feedback`, which remains after `haptics.launch` exits; to return to manual torque, start `teleop.launch` or run `rosparam set /dracomancer/haptic_feedback false`.
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
 - The study treats signed device joint angles relative to URDF 0 rad as human joint angles and omits fitting error. In the [joint mapping](config/control/shape.yaml), negative URDF rotation corresponds to ulnar deviation for IDs 6 and 16 and palmar flexion for IDs 7 and 17. Using `joint` / `dual_joint` on hardware requires full calibration.

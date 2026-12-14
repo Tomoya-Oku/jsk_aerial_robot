@@ -42,15 +42,16 @@ shape:
   # Static calibration in the fixed mounting / link4-tail frames [rad].
   # The DRAGON centerline leaves the link4 tail along -x, while the operator's
   # torso->shoulder line leaves along base_link +x (CAD +X is up, see the mount
-  # joint in dracomancer.urdf.xacro); yaw pi aligns the two roots. Like
-  # dual_human_alignment, the operator's frontal plane (CAD x/y) maps to the
-  # DRAGON x/y plane. Identity left the roots opposed (median reference RMSE
+  # joint in dracomancer.urdf.xacro); yaw pi aligns the two roots. In single-arm
+  # mode the operator's frontal plane (CAD x/y) maps to the DRAGON x/y plane.
+  # Identity left the roots opposed (median reference RMSE
   # 54 % vs 7 % of length).
   # Simulation value, not a measured axis alignment.
   human_alignment: [0, 0, 3.141592653589793]
-  # dual_shape only (overrides human_alignment there): the operator's left-to-right
-  # line meets DRAGON's FC +x axis and arms hanging down meet +y.
-  dual_human_alignment: [0, 0, -1.5707963267948966]
+  # dual_shape only. After the sagittal mirror, align CAD axes with DRAGON's
+  # FC frame so operator right, forward and up map to +x, -y and +z.
+  # The operator's frontal plane maps to the FC x/z plane.
+  dual_human_alignment: [-1.5707963267948966, -1.5707963267948966, 0]
   dragon_alignment: [0, 0, 0]
   # v1.5 link4 tail, from dragon_common.xacro. Explicit model-dependent endpoint.
   dragon_tail: [0.474, 0, 0]
