@@ -4,6 +4,7 @@
 import argparse
 from collections import defaultdict
 import csv
+import math
 from pathlib import Path
 
 import matplotlib
@@ -23,8 +24,11 @@ JOINTS = list(DRAGON_JOINTS) + GIMBALS
 BASE = ['x_m', 'y_m', 'z_m', 'qx', 'qy', 'qz', 'qw']
 ROTOR = [f'rotor{i}_up' for i in range(1, 5)]
 F, T = 'fc_f_min_N', 'fc_t_min_Nm'
-LIMITS = {'tilt_deg': 20., 'abs_dz_m': .20, 'drift_m': .50}
-HOLD = .25
+# FullVectoring stable_check/pose_thresh in dragon_control.test (upstream
+# 9b8bc022). flight_check.py checks each PID callback while in HOVER.
+LIMITS = {'pid_xy_m': .10, 'pid_abs_z_m': .10, 'pid_abs_yaw_rad': .10}
+HOVER = 5
+FALL_HEIGHT = .30  # Additional replay cutoff, also used by hover_replay.py.
 
 
 def rows(path, fields, data):
@@ -39,10 +43,49 @@ def pose(m):
     return [p.x, p.y, p.z, q.x, q.y, q.z, q.w]
 
 
+def hover_errors(msg):
+    """Use the controller's tracking errors, including its wrapped yaw error."""
+    x, y = msg.x.err_p, msg.y.err_p
+    return [math.sqrt(x*x + y*y), abs(msg.z.err_p), abs(msg.yaw.err_p)]
+
+
+def flight_checks(d, data):
+    """Preserve even a single excursion between two 40 Hz command stamps."""
+    t = d['ros_s']
+    pid = data.get('pid', np.empty((0, 4)))
+    ticks = np.searchsorted(t, pid[:, 0], side='right') - 1
+    active = ticks >= 0
+    for column, key in enumerate(LIMITS, 1):
+        d[key] = np.full(len(t), np.nan)
+        np.fmax.at(d[key], ticks[active], pid[active, column])
+
+    # Latch the master's verdict over the whole HOVER, including the initial
+    # wait. Keep pre-command failures separate from the first mapped pose.
+    exceeded = (pid[:, 1:] > list(LIMITS.values())).any(axis=1)
+    checked = np.isfinite(pid[:, 1:]).all(axis=1)
+    d['pid_divergent'] = np.full(len(t), np.nan)
+    if checked.any():
+        d['pid_divergent'][max(0, ticks[checked][0]):] = 0.
+    if exceeded.any():
+        first = np.flatnonzero(exceeded)[0]
+        d['pid_divergent'][max(0, ticks[first]):] = 1.
+        print('FullVectoring PID limit exceeded at %.6f s from first command' % (pid[first, 0] - t[0]))
+    elif not checked.any():
+        print('FullVectoring check unavailable: no valid HOVER PID samples')
+
+    # Evaluate the independent fall condition even after HOVER is lost.
+    cog = data['cog']
+    ticks = np.searchsorted(t, cog[:, 0], side='right') - 1
+    active = ticks >= 0
+    d['min_z_m'] = np.full(len(t), np.nan)
+    np.fmin.at(d['min_z_m'], ticks[active], cog[active, 3])
+
+
 def read(path):
     topics = {'/dragon/' + name: key for key, name in [
         ('cog', 'uav/cog/odom'), ('base', 'uav/baselink/odom'), ('state', 'flight_state'),
-        ('joints', 'joint_states'), ('force', 'debug/fc_f_min'), ('torque', 'debug/fc_t_min')]}
+        ('joints', 'joint_states'), ('force', 'debug/fc_f_min'), ('torque', 'debug/fc_t_min'),
+        ('pid', 'debug/pose/pid')]}
     topics.update({'/hover/sample': 'sample', '/hover/input': 'input'})
     series = defaultdict(list)
     names = {'state': ['state'], 'force': [F], 'torque': [T], 'joints': JOINTS,
@@ -53,7 +96,12 @@ def read(path):
         for topic, msg, stamp in bag.read_messages(topics=list(topics)):
             key = topics[topic]
             time = stamp.to_sec()
-            if key == 'sample':
+            if key == 'pid':
+                # Match the last received flight state at each PID callback.
+                if not series['state'] or series['state'][-1][1] != HOVER:
+                    continue
+                values = hover_errors(msg)
+            elif key == 'sample':
                 time, *values = msg.data
             elif key == 'input':
                 time = msg.header.stamp.to_sec()
@@ -77,6 +125,7 @@ def read(path):
     # Keep the actual tick stamps plus the tail of the recording after an abort.
     t = np.r_[sample[:, 0], np.arange(sample[-1, 0] + .025, data['cog'][-1, 0], .025)]
     d = {'time_s': t - t0, 'ros_s': t}
+    flight_checks(d, data)
     for key, fields in names.items():
         # Upstream DRAGON does not publish these optional debug streams.
         # Keep the CSV schema without reporting a missing margin as zero.
@@ -117,13 +166,15 @@ def read(path):
 def events(d):
     t = d['time_s']
     snapshots, ranges = [], []
-    for name, mask in [(k, d[k] > limit) for k, limit in LIMITS.items()] + [
-            ('hover_exit', np.isfinite(d['state']) & (d['state'] != 5)), ('fall', d['z_m'] < .30)]:
+    height = d.get('min_z_m', d['z_m'])
+    for name, mask in [(k, d[k] > limit) for k, limit in LIMITS.items() if k in d] + [
+            ('hover_exit', np.isfinite(d['state']) & (d['state'] != HOVER)), ('fall', height < FALL_HEIGHT)]:
         bounds = np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
         for a, b in bounds:
-            if name in LIMITS and t[b - 1] - t[a] < HOLD - 1e-6:
-                continue
-            peak = a + np.argmax(d[name][a:b]) if name in LIMITS else a + np.nanargmin(d['z_m'][a:b])
+            if name in LIMITS:
+                peak = a + np.argmax(d[name][a:b])
+            else:
+                peak = a + np.nanargmin(height[a:b]) if np.isfinite(height[a:b]).any() else a
             ranges.append((name, a, b, peak))
             for label, i in [('before', np.searchsorted(t, t[a] - 1)), ('onset', a),
                              ('peak', peak), ('last', b - 1)]:
@@ -169,10 +220,12 @@ def intervals(out, d, ranges):
             return np.nanmin(data) if np.isfinite(data).any() else np.nan
         table.append([index, name, int(d['segment'][a]), t[a], t[b-1], t[peak],
                       minimum(F, prior), minimum(T, prior), minimum(F, slice(a, b)), minimum(T, slice(a, b)),
-                      d[F][peak], d[T][peak], d['tilt_deg'][peak], d['z_m'][peak]])
+                      d[F][peak], d[T][peak], d['tilt_deg'][peak], d['z_m'][peak],
+                      *(d[k][peak] for k in LIMITS), d['min_z_m'][peak]])
     rows(out / 'intervals.csv', ['id', 'criterion', 'segment', 'start_s', 'last_s', 'peak_s',
                                 'min_force_prev_1s_N', 'min_torque_prev_1s_Nm', 'min_force_N', 'min_torque_Nm',
-                                'peak_time_force_N', 'peak_time_torque_Nm', 'tilt_deg', 'z_m'],
+                                'peak_time_force_N', 'peak_time_torque_Nm', 'tilt_deg', 'z_m',
+                                *LIMITS, 'min_z_m'],
          sorted(table, key=lambda r: r[3]))
 
 
@@ -196,34 +249,45 @@ def plots(out, d, ranges):
         plt.close(fig)
 
     margins = [(F, 'Force [N]', blue), (T, 'Torque [N·m]', teal)]
-    metrics = [('tilt_deg', 'Tilt [°]', red), ('z_m', 'CoG height [m]', blue),
-               ('drift_m', 'XY drift [m]', teal)]
+    checks = [('pid_xy_m', 'XY error [m]', teal), ('pid_abs_z_m', '|Z error| [m]', blue),
+              ('pid_abs_yaw_rad', '|Yaw error| [rad]', red)]
+    # Older flight.csv files lack PID errors. Do not infer them from odometry.
+    metrics = [('tilt_deg', 'Tilt [°]', red), ('min_z_m' if 'min_z_m' in d else 'z_m', 'CoG height [m]', blue)]
+    have_pid = all(k in d and np.isfinite(d[k]).any() for k in LIMITS)
+    metrics.extend(checks if have_pid else [('drift_m', 'XY drift [m]', teal)])
     metrics.extend(m for m in margins if np.isfinite(d[m[0]]).any())
-    fig, axes = plt.subplots(len(metrics), 1, figsize=(13, 8), sharex=True)
+    fig, axes = plt.subplots(len(metrics), 1, figsize=(13, max(8, 1.8 * len(metrics))), sharex=True)
     for ax, (key, label, color) in zip(axes, metrics):
         ax.plot(t, d[key], color=color, lw=.85)
         ax.set_ylabel(label)
         ax.set_xlim(0, t[-1])
-        if key == F:
+        if key in LIMITS:
+            ax.axhline(LIMITS[key], color=gold, ls='--')
+        elif key in ('z_m', 'min_z_m'):
+            ax.axhline(FALL_HEIGHT, color=gold, ls='--')
+        elif key == F:
             ax.axhline(0., color=gold, ls='--')
-        if np.any(seg == 12):
-            ax.axvline(t[seg == 12][0], color='#394955', ls='--')
         for _, a, b, _ in ranges:
-            ax.axvspan(t[a], t[b-1], color=red, alpha=.17, lw=0)
-    axes[0].axhline(20, color=gold, ls='--')
-    axes[1].axhline(1., color=gold, ls='--')
+            ax.axvspan(t[a], t[b] if b < len(t) else t[-1] + .025, color=red, alpha=.17, lw=0)
+            if b == a + 1:
+                ax.axvline(t[a], color=red, alpha=.55, lw=.8)
     axes[-1].set_xlabel('Time from first command [s]')
-    save(fig, 'hover', 'DRAGON   /   Hover response' + (' and control margins' if len(metrics) > 3 else ''),
-         'Bimanual replay   •   N = 20   /   Red bands mark screening events.  The vertical dashed line marks segment 12.')
+    status = 'PID errors unavailable'
+    if 'pid_divergent' in d and np.isfinite(d['pid_divergent']).any():
+        status = 'PID limit exceeded' if np.any(d['pid_divergent'] == 1) else 'No PID limit exceeded'
+    save(fig, 'hover', 'DRAGON   /   Hover response',
+         f'{status}   •   Red marks indicate a PID limit violation, loss of HOVER or a fall.')
 
     # Use the same real-time windows as the diagnostic video.
     if t[-1] >= 236 and seg[0] == 1:
-        fig, grid = plt.subplots(len(metrics), 3, figsize=(14, 8), sharex='col', sharey='row')
+        details = [('tilt_deg', 'Tilt [°]', red), ('z_m', 'CoG height [m]', blue),
+                   ('rotor4_up', 'Rotor 4 · up', gold)] + [m for m in margins if np.isfinite(d[m[0]]).any()]
+        fig, grid = plt.subplots(len(details), 3, figsize=(14, 8), sharex='col', sharey='row')
         for j, (a, b) in enumerate([(128, 138), (139, 149), (226, 236)]):
             mask = (t >= a) & (t < b)
             focus = np.flatnonzero(mask)[np.argmin(d['z_m'][mask]) if j == 1 else np.argmax(d['tilt_deg'][mask])]
             grid[0, j].set_title(f"Segment {seg[focus]}   /   {t[focus]:.3f} s", weight='bold')
-            for ax, (key, label, color) in zip(grid[:, j], metrics[:2] + [('rotor4_up', 'Rotor 4 · up', gold)] + metrics[3:]):
+            for ax, (key, label, color) in zip(grid[:, j], details):
                 if j == 0:
                     ax.set_ylabel(label)
                 ax.plot(t[mask], d[key][mask], color=color)
@@ -280,13 +344,14 @@ def report(out, plot_only):
     rows(out / 'events.csv', ['id', 'criterion', 'point', *d], snapshots)
     intervals(out, d, ranges)
     verify_rotors(out, d)
+    metrics = [*LIMITS, 'tilt_deg', 'abs_dz_m', 'drift_m', 'z_m', 'min_z_m', F, T, *ROTOR]
     rows(out / 'extrema.csv', ['metric', 'point', *d],
-         ([k, label, *(v[fn(d[k])] for v in d.values())] for k in [*LIMITS, 'z_m', F, T, *ROTOR]
+         ([k, label, *(v[fn(d[k])] for v in d.values())] for k in metrics
           if np.isfinite(d[k]).any()
           for label, fn in [('min', np.nanargmin), ('max', np.nanargmax)]))
     for name, a, b, peak in sorted(ranges, key=lambda r: r[1]):
-        print(name, int(d['segment'][a]), d['time_s'][a], d['time_s'][b - 1], d.get(name, d['z_m'])[peak])
-    for key in [*LIMITS, 'z_m', F, T, *ROTOR, 'state']:
+        print(name, int(d['segment'][a]), d['time_s'][a], d['time_s'][b - 1], d.get(name, d['min_z_m'])[peak])
+    for key in [*metrics, 'state']:
         if not np.isfinite(d[key]).any():
             print(key, 'unavailable')
             continue

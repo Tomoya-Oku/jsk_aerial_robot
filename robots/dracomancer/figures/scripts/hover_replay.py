@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay one recorded bimanual N=20 trajectory in a private DRAGON Gazebo simulation.
+"""Replay one recorded bimanual trajectory in a private DRAGON Gazebo simulation.
 
 Start dragon bringup.launch with sim:=true real_machine:=false headless:=true
 on a separate local ROS master. Each run requires a fresh simulated vehicle.
@@ -19,6 +19,7 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, Float64MultiArray, UInt8
 
+from hover_report import FALL_HEIGHT, HOVER
 from output import figure_dir
 from plot_samples import STARTUP
 from retarget.shape import DRAGON_JOINTS
@@ -90,7 +91,7 @@ def replay(inputs, q, segment, first, last, out):
         teleop['start'].publish(Empty())
         wait(2, 15)
         teleop['takeoff'].publish(Empty())
-        wait(5, 35)
+        wait(HOVER, 35)
         rospy.sleep(4.)
         print(f'HOVER at {rospy.get_time():.3f}, approach {approach/40:.2f} s', flush=True)
         clock = rospy.Rate(40)
@@ -101,7 +102,8 @@ def replay(inputs, q, segment, first, last, out):
             stamp = rospy.Time.now()
             odom = latest['uav/cog/odom']
             z = odom.pose.pose.position.z
-            if latest['flight_state'].data != 5 or z < .30:
+            # PID violations are recorded for analysis, never used as a shape gate.
+            if latest['flight_state'].data != HOVER or z < FALL_HEIGHT:
                 print(f'flight interrupted at {stamp.to_sec():.3f} s, z={z:.3f}', flush=True)
                 rospy.sleep(3.)
                 break
@@ -134,7 +136,7 @@ def replay(inputs, q, segment, first, last, out):
         if recorder.poll() is None:
             os.killpg(recorder.pid, signal.SIGINT)
             recorder.wait(timeout=30)
-        if not rospy.is_shutdown() and 'flight_state' in latest and latest['flight_state'].data == 5:
+        if not rospy.is_shutdown() and 'flight_state' in latest and latest['flight_state'].data == HOVER:
             teleop['land'].publish(Empty())
             rospy.sleep(.2)
 
@@ -142,8 +144,13 @@ def replay(inputs, q, segment, first, last, out):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
+    parser.add_argument('--samples', type=int, default=20, help='recorded centerline sample count N')
+    parser.add_argument('--run', type=int, default=1, help='one-based motion index in the bag')
     parser.add_argument('--segments', type=int, nargs=2, default=(1, 26))
     parser.add_argument('-o', '--output', type=Path, default=Path(figure_dir('hover')))
     args = parser.parse_args()
-    inputs, commands, segments = read_runs(str(args.directory / 'replay_motion.bag'), '/both_arms/n20')[0]
+    runs = read_runs(str(args.directory / 'replay_motion.bag'), f'/both_arms/n{args.samples}')
+    if not 1 <= args.run <= len(runs) or not runs[args.run - 1][0]:
+        parser.error(f'no bimanual replay for N = {args.samples}, run {args.run}')
+    inputs, commands, segments = runs[args.run - 1]
     replay(inputs, commands, segments + 1, *args.segments, args.output)

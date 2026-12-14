@@ -409,8 +409,8 @@ class Overlay:
                     text(WIDTH - 38, bottom + 91, f"Force margin   {state['fc_f_min_N']:+.2f} N", 26, WHITE, 'rm')
                 if np.isfinite(state['fc_t_min_Nm']):
                     text(WIDTH - 38, bottom + 130, f"Torque margin   {state['fc_t_min_Nm']:.2f} N·m", 26, WHITE, 'rm')
-                if state['tilt_deg'] > 20:
-                    text(HALF + GAP + 37, bottom + 130, f"Tilt  {state['tilt_deg']:.1f}°", 26, AMBER)
+                if 'pid_divergent' in state.dtype.names and state['pid_divergent'] == 1:
+                    text(HALF + GAP + 37, bottom + 169, 'PID limit exceeded', 26, AMBER)
         else:
             text(WIDTH - 38, bottom + 38, 'Command', 31, AMBER, 'rm')
         x = 39

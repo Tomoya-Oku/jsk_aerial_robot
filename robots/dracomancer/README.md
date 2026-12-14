@@ -33,7 +33,9 @@
 | `scripts/simulation/` | 地上デモの軌道、フラフープの RViz 表示と接触ログ |
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・出力排他・回転変換） |
 | `srv/` | 形状可行性サービスの定義 |
-| `figures/scripts/` | オフラインの作図、`launch/system.svg` の生成、校正後の関節角と人体 ROM を使う `replay_samples.py` による分割数評価。両腕の指令を `hover_replay.py` で隔離した Gazebo 上で再生し、`hover_report.py` で姿勢と不安定区間を記録。制御余裕は計測値がある場合のみ表示。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成し、`--flight flight.csv` で飛行中の計測値を使用 |
+| `figures/scripts/` | オフラインの作図、`launch/system.svg` の生成、`replay_samples.py` による校正後の関節角と人体 ROM を使った分割数評価。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成し、`--flight flight.csv` で飛行中の計測値を使用 |
+| `figures/scripts/hover_replay.py` | 隔離した Gazebo で両腕の指令を再生。`--samples` で記録済みの N、`--run` で入力系列番号（1始まり）を選択。HOVER 解除または重心高度 0.30 m 未満で中断 |
+| `figures/scripts/hover_report.py` | FullVectoring 試験に従い、HOVER 中の水平・高度・Yaw の PID 誤差がそれぞれ 0.10 m・0.10 m・0.10 rad のいずれかを超えた時点で不合格。重心高度 0.30 m 未満は墜落として別に記録。制御余裕は計測値がある場合のみ表示 |
 | `figures/yyyyMMdd_HHmmss_名前_commitID/` | 保存対象の図・CSV・集計・録画 |
 | `rosbags/` | ローカルの ROS bag 記録（Git 管理外） |
 
@@ -180,7 +182,9 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `scripts/simulation/` | Ground demo trajectories, and hula-hoop RViz display and contact logs |
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, output ownership, rotations) |
 | `srv/` | Shape feasibility service definition |
-| `figures/scripts/` | Offline plots, the `launch/system.svg` generator and `replay_samples.py` for sample-count evaluation with calibrated joint directions and human ROM. Replay bimanual commands in isolated Gazebo with `hover_replay.py` and extract poses and disturbances with `hover_report.py`. Control margins are shown when recorded. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--flight flight.csv` for simulated flight measurements. |
+| `figures/scripts/` | Offline plots, the `launch/system.svg` generator and `replay_samples.py` for sample-count evaluation with calibrated joint directions and human ROM. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--flight flight.csv` for simulated flight measurements. |
+| `figures/scripts/hover_replay.py` | Replay bimanual commands in isolated Gazebo. Select the recorded N with `--samples` and the one-based motion index with `--run`. Replay stops on loss of HOVER or CoG height below 0.30 m. |
+| `figures/scripts/hover_report.py` | The FullVectoring check fails on any HOVER PID error exceeding 0.10 m in XY, 0.10 m in altitude or 0.10 rad in yaw. A CoG height below 0.30 m counts separately as a fall. Control margins are shown when recorded. |
 | `figures/yyyyMMdd_HHmmss_name_commitID/` | Saved figures, CSVs, summaries, and recordings |
 | `rosbags/` | Local ROS bag recordings (not tracked by Git) |
 
