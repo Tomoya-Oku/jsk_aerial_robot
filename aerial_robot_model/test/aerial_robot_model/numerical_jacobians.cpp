@@ -392,14 +392,6 @@ namespace aerial_robot_model {
         J_approx_fc_f_dists.col(col) = (approx_fc_f_dists - nominal_approx_fc_f_dists) / delta_;
         J_fc_t_dists.col(col) = (fc_t_dists - nominal_fc_t_dists) / delta_;
         J_approx_fc_t_dists.col(col) = (approx_fc_t_dists - nominal_approx_fc_t_dists) / delta_;
-
-        for(int i = 0; i < nominal_fc_f_dists.size(); i++)
-          {
-            if(std::isnan(J_fc_f_dists.col(col)(i))) J_fc_f_dists.col(col)(i) = 0;
-            if(std::isnan(J_approx_fc_f_dists.col(col)(i))) J_approx_fc_f_dists.col(col)(i) = 0;
-            if(std::isnan(J_fc_t_dists.col(col)(i))) J_fc_t_dists.col(col)(i) = 0;
-            if(std::isnan(J_approx_fc_t_dists.col(col)(i))) J_approx_fc_t_dists.col(col)(i) = 0;
-          }
       };
 
     for (const auto& joint_index : joint_indices) {
@@ -550,6 +542,9 @@ namespace aerial_robot_model {
     const Eigen::MatrixXd analytical_fc_f_jacobi = getRobotModel().getFeasibleControlFDistsJacobian();
     const Eigen::MatrixXd analytical_fc_t_jacobi = getRobotModel().getFeasibleControlTDistsJacobian();
     const std::vector<Eigen::MatrixXd> numerical_jacobis = feasibleControlNumericalJacobian(joint_indices);
+    if (!analytical_fc_f_jacobi.allFinite() || !analytical_fc_t_jacobi.allFinite()) return false;
+    for (const auto& jacobian : numerical_jacobis)
+      if (!jacobian.allFinite()) return false;
 
     ROS_DEBUG_STREAM("analytical appprox feasible control force distances jacobian: \n" << analytical_fc_f_jacobi);
     ROS_DEBUG_STREAM("diff of appprox fc_f_dists_jacobian with: \n" << numerical_jacobis.at(0) - analytical_fc_f_jacobi);
