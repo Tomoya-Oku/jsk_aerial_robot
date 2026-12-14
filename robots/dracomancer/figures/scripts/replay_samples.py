@@ -247,7 +247,7 @@ def static_study(args, config, human, dragon, length):
     os.makedirs(out, exist_ok=False)
     print(out, flush=True)
     motion = A.DeviceMotion(human, config, "dual_shape")
-    evaluator = P.Evaluator(config, human, dragon, "dual_shape", args.reference)
+    evaluator = P.Evaluator(config, human, dragon, "dual_shape", args.reference, max_iterations=5000)
     batches, notes = [], []
     for seed in args.seeds:
         inputs = motion.postures(np.random.default_rng(seed), args.static)
@@ -256,6 +256,11 @@ def static_study(args, config, human, dragon, length):
         batches.append(result)
         notes.append(f"Seed {seed}   Reference checks {stats}   Candidate limits reached {int((result['ok'] == 0).sum())}")
         print(notes[-1], flush=True)
+        # An incomplete solve can appear accurate when it stays close to its dense initial guess.
+        if set(stats["status"]) != {"converged"} or not result["ok"].all():
+            raise RuntimeError(f"Seed {seed} has incomplete solves, cannot select N")
+        if stats["dJ_negative"] or not all(np.isfinite(result[k]).all() for k in ("shift", "end", "fit")):
+            raise RuntimeError(f"Seed {seed} has an invalid reference or shape error, cannot select N")
     data = {k: np.concatenate([b[k] for b in batches]) for k in batches[0]}
     seeds = np.repeat(args.seeds, args.static)
     np.savez_compressed(os.path.join(out, "static.npz"), samples=P.SAMPLES, seed=seeds,
@@ -289,13 +294,19 @@ def static_study(args, config, human, dragon, length):
                 row.extend(np.percentile(data[k][:, j] * scale, [50, 95, 100]))
             writer.writerow(row)
     with open(os.path.join(out, "summary.txt"), "x") as stream:
-        print("Static bimanual ROM study   /   Forward kinematics only", file=stream)
+        print("Static bimanual ROM study   /   Geometric fitting and forward kinematics", file=stream)
         print(f"{len(seeds)} independent poses, {args.static} per seed. URDF joint angles in radians.", file=stream)
         print(f"Operator right, forward, up = FC +X, +Y, +Z. DRAGON length {length:.2f} mm.", file=stream)
         print("Previous and rest fixed at [0, pi/2] x 3. Candidate solves start at the dense reference.", file=stream)
         print(f"Reference N = {args.reference}. Trapezoid weights. No dynamics, contact or rate limits.", file=stream)
+        print(f"Solver tolerance 1e-12, iteration limit {evaluator.max_iterations}.", file=stream)
+        print("Shift and larger endpoint errors compare DRAGON solutions to the dense reference.", file=stream)
+        print("Fit is the RMS distance to the mapped operator centerline. It is excluded from selection.", file=stream)
         print(f"Both pooled p95 shifts <= {args.tolerance}% of length at N and every larger tested N.", file=stream)
         print("Selected N =", n, file=stream)
+        for seed, batch in zip(args.seeds, batches):
+            minima = [P.chosen(batch[k], args.tolerance) for k in ("shift", "end")]
+            print(f"Seed {seed}   Minimum N for centerline {minima[0]}, endpoints {minima[1]}.", file=stream)
         print(*notes, sep="\n", file=stream)
     print("Selected N:", n)
 

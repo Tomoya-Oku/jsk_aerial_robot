@@ -128,12 +128,12 @@ def postures(mode, names, source, rng, count, motion):
 class Evaluator:
     """Solvers and dense-grid metrics for one arm configuration."""
 
-    def __init__(self, config, human, dragon, mode, reference):
+    def __init__(self, config, human, dragon, mode, reference, *, max_iterations=2000):
         self.mode = mode
         self.lam, self.rho = float(config["continuity"]), float(config["rest_weight"])
         self.config, self.human, self.dragon = config, human, dragon
         # Converged solves: tight tolerance and a generous iteration budget.
-        self.max_iterations = 2000
+        self.max_iterations = max_iterations
         self.ref = self.mapper(reference)
         self.maps = {n: self.mapper(n) for n in SAMPLES}
         self.names = self.ref.human.names
