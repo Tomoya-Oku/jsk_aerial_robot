@@ -69,7 +69,7 @@ void RobotModel::calcFeasibleControlJacobian()
       const Eigen::MatrixXd d_vixvj = -skew(v_j) * d_v_i  + skew(v_i) * d_v_j;
 
       const double u_norm = uixuj.norm();
-      if (std::isfinite(u_norm) && u_norm > 10e-5) {
+      if (std::isfinite(u_norm) && u_norm >= kMinControlPlaneNorm) {
         for (int k = 0; k < rotor_num; ++k) {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& u_k = u.at(k);
@@ -88,7 +88,7 @@ void RobotModel::calcFeasibleControlJacobian()
       }
 
       const double v_norm = vixvj.norm();
-      if (std::isfinite(v_norm) && v_norm > 10e-5) {
+      if (std::isfinite(v_norm) && v_norm >= kMinControlPlaneNorm) {
         for (int k = 0; k < rotor_num; ++k) {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& v_k = v.at(k);

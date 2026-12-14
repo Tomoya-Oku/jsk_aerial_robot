@@ -538,7 +538,7 @@ namespace aerial_robot_model {
   double RobotModel::calcTripleProduct(const Eigen::Vector3d& ui, const Eigen::Vector3d& uj, const Eigen::Vector3d& uk)
   {
     Eigen::Vector3d uixuj = ui.cross(uj);
-    if (uixuj.norm() < 1e-5) {
+    if (uixuj.norm() < kMinControlPlaneNorm) {
       return 0.0;
     }
     return uixuj.dot(uk) / uixuj.norm();
@@ -574,32 +574,35 @@ namespace aerial_robot_model {
       fc_f_dists_.setConstant(fc_f_min_);
       return;
     }
+    double min_dist = std::numeric_limits<double>::infinity();
     int index = 0;
     for (int i = 0; i < rotor_num; ++i) {
       const Eigen::Vector3d& u_i = u.at(i);
       for (int j = 0; j < rotor_num; ++j) {
         if (i == j) continue;
         const Eigen::Vector3d& u_j = u.at(j);
+        const Eigen::Vector3d uixuj = u_i.cross(u_j);
+        const double norm = uixuj.norm();
+        if (norm < kMinControlPlaneNorm) {
+          fc_f_dists_(index++) = 0.0;
+          continue;
+        }
 
         double dist_ij = 0.0;
         for (int k = 0; k < rotor_num; ++k) {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& u_k = u.at(k);
-          double u_triple_product = calcTripleProduct(u_i, u_j, u_k);
+          const double u_triple_product = uixuj.dot(u_k) / norm;
           dist_ij += std::max(u_triple_product * thrust_min, u_triple_product * thrust_max);
         }
 
-        Eigen::Vector3d uixuj = u_i.cross(u_j);
-        if (uixuj.norm() < 1e-5) {
-          fc_f_dists_(index) = 0;
-        } else {
-          fc_f_dists_(index) = fabs(dist_ij - (uixuj.dot(gravity_force) / uixuj.norm()));
-        }
-
+        fc_f_dists_(index) = fabs(dist_ij - uixuj.dot(gravity_force) / norm);
+        min_dist = std::min(min_dist, fc_f_dists_(index));
         index++;
       }
     }
-    fc_f_min_ = fc_f_dists_.minCoeff();
+    fc_f_min_ = std::isinf(min_dist) ? 0.0 : min_dist;
+    if (!fc_f_dists_.allFinite()) fc_f_min_ = std::numeric_limits<double>::quiet_NaN();
   }
 
   void RobotModel::calcFeasibleControlTDists()
@@ -615,6 +618,7 @@ namespace aerial_robot_model {
       fc_t_dists_.setConstant(fc_t_min_);
       return;
     }
+    double min_dist = std::numeric_limits<double>::infinity();
     int index = 0;
 
     for (int i = 0; i < rotor_num; ++i) {
@@ -622,19 +626,28 @@ namespace aerial_robot_model {
       for (int j = 0; j < rotor_num; ++j) {
         if (i == j) continue;
         const Eigen::Vector3d& v_j = v.at(j);
+        const Eigen::Vector3d vixvj = v_i.cross(v_j);
+        const double norm = vixvj.norm();
+        if (norm < kMinControlPlaneNorm) {
+          fc_t_dists_(index++) = 0.0;
+          continue;
+        }
+
         double dist_ij = 0.0;
         for (int k = 0; k < rotor_num; ++k) {
           if (i == k || j == k) continue;
           const Eigen::Vector3d& v_k = v.at(k);
-          double v_triple_product = calcTripleProduct(v_i, v_j, v_k);
+          const double v_triple_product = vixvj.dot(v_k) / norm;
           dist_ij += std::max(v_triple_product * thrust_min, v_triple_product * thrust_max);
         }
         fc_t_dists_(index) = dist_ij;
+        min_dist = std::min(min_dist, fc_t_dists_(index));
         index++;
       }
     }
 
-    fc_t_min_ = fc_t_dists_.minCoeff();
+    fc_t_min_ = std::isinf(min_dist) ? 0.0 : min_dist;
+    if (!fc_t_dists_.allFinite()) fc_t_min_ = std::numeric_limits<double>::quiet_NaN();
   }
 
   TiXmlDocument RobotModel::getRobotModelXml(const std::string param, ros::NodeHandle nh)

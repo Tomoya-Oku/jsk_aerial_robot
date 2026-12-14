@@ -154,6 +154,7 @@ namespace aerial_robot_model {
     double calcTripleProduct(const Eigen::Vector3d& ui, const Eigen::Vector3d& uj, const Eigen::Vector3d& uk);
     std::vector<Eigen::Vector3d> calcV();
     const double getEpsilon() const {return epsilon_;}
+    // Parallel pairs retain zero rows for indexing. Use the scalar minima to exclude them.
     const Eigen::VectorXd& getFeasibleControlFDists() const {return fc_f_dists_;}
     const double& getFeasibleControlFMin()  const {return fc_f_min_;}
     const double& getFeasibleControlFMinThre()  const {return fc_f_min_thre_;}
@@ -246,6 +247,8 @@ namespace aerial_robot_model {
     std::map<std::string, KDL::Frame> fullForwardKinematicsImpl(const KDL::JntArray& joint_positions);
 
   protected:
+    static constexpr double kMinControlPlaneNorm = 1e-5;
+
     virtual void updateRobotModelImpl(const KDL::JntArray& joint_positions);
 
     void setCog(const KDL::Frame cog)
