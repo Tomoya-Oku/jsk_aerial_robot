@@ -11,8 +11,65 @@ import csv
 from pathlib import Path
 
 import numpy as np
+from scipy.signal import butter, sosfiltfilt
+from scipy.spatial.transform import Rotation
 
 import hover_report as H
+
+
+# Offline screening criteria. Only the joint position and speed limits are
+# from dragon/urdf/v1_5/dragon_link.urdf.xacro. These do not gate commands.
+GIMBAL_LIMIT = 3.14
+GIMBAL_RATE = 12.5
+SPAN_DEG = 90.
+ATTITUDE_DEG = .5
+POSITION_MM = 5.
+
+
+def motion_checks(d, rotors):
+    """Return native gimbal measurements and trailing one-second body RMS.
+
+    Use the whole flight so a motion crossing a segment boundary is retained.
+    A joint sweeping back and forth inside a small arc has a small span even
+    if the sum of its incremental rotations exceeds the threshold.
+    """
+    stamps = rotors[:, 1]
+    angles = rotors[:, -len(H.GIMBALS):]
+    dt = np.diff(stamps)
+    if len(dt) == 0 or np.any(dt <= 0):
+        raise ValueError('invalid joint timestamps')
+    first = np.searchsorted(stamps, stamps - 1. - 1e-9)
+    span = np.degrees([np.ptp(angles[a:b+1], axis=0) for b, a in enumerate(first)])
+    speed = np.abs(np.diff(angles, axis=0) / dt[:, None])
+    # These are bounded revolute joints. Compare the measured joint coordinate
+    # to its bounds before any transformation to world-frame rotor directions.
+    channels = []
+    for i, name in enumerate(H.GIMBALS):
+        angle = np.abs(angles[:, i])
+        channels.extend([(name + '_span_deg', stamps, span[:, i], span[:, i] >= SPAN_DEG),
+                         (name + '_abs_rad', stamps, angle, angle > GIMBAL_LIMIT),
+                         (name + '_rate_rad_s', stamps[1:], speed[:, i], speed[:, i] > GIMBAL_RATE)])
+
+    # The 40 Hz observation clock has some jitter. Resample on simulated time,
+    # unwrap yaw before filtering, and remove slow commanded pose changes.
+    t = d['ros_s']
+    pose = np.column_stack([d[k] for k in H.BASE])
+    if not np.isfinite(pose).all() or np.max(np.diff(t)) > .1:
+        raise ValueError('incomplete CoG telemetry')
+    rpy = np.unwrap(Rotation.from_quat(pose[:, 3:]).as_euler('xyz'), axis=0)
+    body = np.column_stack((np.degrees(rpy), pose[:, :3] * 1000))
+    hz = 40
+    grid = t[0] + np.arange(int((t[-1] - t[0]) * hz + 1e-8) + 1) / hz
+    if len(grid) < hz:
+        raise ValueError('a full second of CoG data is required for vibration screening')
+    uniform = np.column_stack([np.interp(grid, t, x) for x in body.T])
+    band = butter(3, [1, 10], fs=hz, btype='bandpass', output='sos')
+    filtered = sosfiltfilt(band, uniform, axis=0)
+    for key, signal, limit in [('attitude_rms_deg', filtered[:, :3], ATTITUDE_DEG),
+                               ('position_rms_mm', filtered[:, 3:], POSITION_MM)]:
+        rms = np.sqrt(np.convolve(np.sum(signal**2, axis=1), np.ones(hz)/hz, mode='valid'))
+        channels.append((key, grid[hz-1:], rms, rms >= limit))
+    return channels
 
 
 def extract(folder):
@@ -73,6 +130,20 @@ def tables(folder, seed, planned, duration):
                 for j, (key, limit) in enumerate(H.LIMITS.items(), 1)]
     channels.extend([('hover_exit', states[:, 0], states[:, 1], states[:, 1] != H.HOVER),
                      ('fall', alt[:, 0], alt[:, 1], alt[:, 1] < H.FALL_HEIGHT)])
+    motion = motion_checks(d, rotors)
+    # Preserve the previous verdict independently of the new screening flags.
+    legacy = {seg for _, stamps, _, mask in channels for seg in segments[tick(stamps[mask])]}
+    signals = {}
+    for key, stamps, vals, mask in motion:
+        # Plot and summarize the largest excursion among all eight axes.
+        # The event rows below keep the actual name of every affected axis.
+        name = 'gimbal_' + key.split('_', 2)[2] if key.startswith('gimbal') else key
+        if name not in signals:
+            signals[name] = (stamps, vals, mask, segments[tick(stamps)])
+        else:
+            _, prev, flags, segs = signals[name]
+            signals[name] = (stamps, np.maximum(prev, vals), flags | mask, segs)
+    channels.extend(motion)
     incident_rows, poses, peaks = [], [], []
     triggered = set()
 
@@ -116,6 +187,11 @@ def tables(folder, seed, planned, duration):
         if not len(p):
             raise ValueError(f'missing PID coverage in seed {seed}, segment {seg}')
         values = dict(seed=seed, pid_messages=len(p), **dict(zip(H.LIMITS, np.max(p[:, 1:], axis=0))))
+        for name, (_, vals, flags, segs) in signals.items():
+            select = segs == seg if seg else slice(None)
+            samples = vals[select]
+            values[name] = samples.max() if samples.size else np.nan
+            values[name + '_flag'] = flags[select].any()
         return dict(**values, min_height_m=z.min(), max_height_m=z.max(),
                     max_tilt_deg=np.nanmax(d['tilt_deg'][selected]), min_axis_up=axes.min(),
                     max_joint_lag_deg=np.degrees(track[selected].max()),
@@ -125,7 +201,7 @@ def tables(folder, seed, planned, duration):
     for seg in np.unique(segments):
         a, b = np.flatnonzero(segments == seg)[[0, -1]]
         per_segment.append(dict(segment=seg, start_s=t[a] - t[0], last_s=t[b] - t[0],
-                                violation=seg in triggered, **metrics(seg)))
+                                legacy_violation=seg in legacy, violation=seg in triggered, **metrics(seg)))
     pre_bad = np.any(baseline[:, 1:] > list(H.LIMITS.values()))
     expected = round((duration + 3) * 40)
     complete = d['tick'][-1] + 1 == expected and np.array_equal(np.unique(segments), np.arange(1, planned+1))
@@ -136,7 +212,8 @@ def tables(folder, seed, planned, duration):
         raise ValueError('incomplete recording without an identified flight interruption')
     summary = dict(**metrics(), segments_started=len(per_segment), complete=complete,
                    baseline_pid_messages=len(baseline), baseline_violation=pre_bad,
-                   pid_violations=violation.sum(), affected_segments=len(triggered),
+                   pid_violations=violation.sum(), legacy_segments=len(legacy), affected_segments=len(triggered),
+                   legacy_passed=complete and not (pre_bad or legacy),
                    hover_exit=exited, fall=fell, passed=complete and not (pre_bad or triggered))
     print(summary, flush=True)
     # Plot the actual gimbals at their native rate, not the angles in the
@@ -145,7 +222,9 @@ def tables(folder, seed, planned, duration):
     response = [(t - t[0], d['tilt_deg']), (rotors[:, 0], rotor_tilt),
                 (t - t[0], np.degrees(track.max(axis=1)))]
     errors = [(pid[:, 0] - t[0], x) for x in pid[:, 1:].T]
-    return summary, per_segment, incident_rows, poses, peaks, dict(stability=errors, response=response)
+    checks = [(signals[k][0] - t[0], signals[k][1])
+              for k in ('gimbal_span_deg', 'attitude_rms_deg', 'position_rms_mm')]
+    return summary, per_segment, incident_rows, poses, peaks, dict(stability=errors, response=response, motion=checks)
 
 
 def overview(out, trials, n, plot):
@@ -159,6 +238,11 @@ def overview(out, trials, n, plot):
         labels = ['Horizontal [m]', 'Altitude [m]', 'Yaw [rad]']
         limits = list(H.LIMITS.values())
         note = 'Absolute tracking errors during HOVER. Dashed lines mark the FullVectoring test limits.'
+    elif plot == 'motion':
+        title = 'DRAGON gimbal motion and body vibration'
+        labels = ['Gimbal span [°]', 'Attitude RMS [°]', 'Position RMS [mm]']
+        limits = [SPAN_DEG, ATTITUDE_DEG, POSITION_MM]
+        note = 'One-second windows. Maximum single-axis gimbal span and three-axis CoG vibration at 1–10 Hz. Dashed lines mark study thresholds.'
     else:
         title = 'DRAGON attitude and joint response'
         labels = ['Body tilt [°]', 'Rotor tilt [°]', 'Joint error [°]']
@@ -181,9 +265,9 @@ def overview(out, trials, n, plot):
             ax.plot(t, err, color=color, lw=.7)
             if limit:
                 ax.axhline(limit, ls='--', color=red, lw=1.05)
-            ax.scatter(t[k], err[k], color=red if limit and err[k] > limit else color, s=22, zorder=3)
-            ax.text(.03, .89, f'Peak  {err[k]:.3f}', transform=ax.transAxes, color=ink, fontsize=10,
-                    bbox=dict(facecolor='white', edgecolor='none', alpha=.92, pad=1.5))
+            hit = err[k] >= limit if plot == 'motion' else err[k] > limit
+            ax.scatter(t[k], err[k], color=red if limit and hit else color, s=22, zorder=3)
+            ax.set_title(f'Peak  {err[k]:.3f}', loc='right', color=ink, fontsize=10)
             if col == 0:
                 ax.set_ylabel(label, color=ink)
             if row == 2:
@@ -198,11 +282,16 @@ def overview(out, trials, n, plot):
     plt.close(fig)
 
 
-def report(out):
-    with (out / 'runs.csv').open() as f:
+def report(source, out=None):
+    out = out or source
+    with (source / 'runs.csv').open() as f:
         runs = list(csv.DictReader(f))
+    if out != source:
+        if not all((source / ('seed' + r['seed']) / 'telemetry.npz').exists() for r in runs):
+            raise ValueError('a separate output requires archived telemetry for every seed')
+        out.mkdir(parents=True, exist_ok=False)
     n, = {int(r['N']) for r in runs}
-    trials = [tables(out / ('seed' + r['seed']), int(r['seed']), int(r['segments']), float(r['duration_s']))
+    trials = [tables(source / ('seed' + r['seed']), int(r['seed']), int(r['segments']), float(r['duration_s']))
               for r in runs]
     summary = [r[0] for r in trials]
     segments, incidents, poses, peaks = [[item for trial in trials for item in trial[k]] for k in range(1, 5)]
@@ -212,11 +301,13 @@ def report(out):
                                 'last_s', 'samples', 'extreme'], (r.values() for r in incidents))
     H.rows(out / 'events.csv', ['event', *peaks[0]], (r.values() for r in poses))
     H.rows(out / 'extrema.csv', peaks[0], (r.values() for r in peaks))
-    for plot in ('stability', 'response'):
+    for plot in (('stability', 'response', 'motion') if out == source else ('motion',)):
         overview(out, trials, n, plot)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
-    report(parser.parse_args().directory)
+    parser.add_argument('-o', '--output', type=Path, help='new directory for rescoring archived telemetry')
+    args = parser.parse_args()
+    report(args.directory, args.output)
