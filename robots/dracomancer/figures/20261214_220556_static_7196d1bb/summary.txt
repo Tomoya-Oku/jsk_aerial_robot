@@ -1,0 +1,16 @@
+Static bimanual ROM study   /   Geometric fitting and forward kinematics
+1500 independent poses, 500 per seed. URDF joint angles in radians.
+Operator right, forward, up = FC +X, +Y, +Z. DRAGON length 2050.50 mm.
+Previous and rest fixed at [0, pi/2] x 3. Candidate solves start at the dense reference.
+Reference N = 1000. Trapezoid weights. No dynamics, contact or rate limits.
+Solver tolerance 1e-12, iteration limit 5000.
+Shift and larger endpoint errors compare DRAGON solutions to the dense reference.
+Fit is the RMS distance to the mapped operator centerline. It is excluded from selection.
+Both pooled p95 shifts <= 1.0% of length at N and every larger tested N.
+Selected N = 15
+Seed 0   Minimum N for centerline 9, endpoints 15.
+Seed 1   Minimum N for centerline 9, endpoints 15.
+Seed 2   Minimum N for centerline 9, endpoints 15.
+Seed 0   Reference checks {'polished': 0, 'dJ_negative': 0, 'ratio_undefined': 0, 'status': {'converged': 1000}}   Candidate limits reached 0
+Seed 1   Reference checks {'polished': 0, 'dJ_negative': 0, 'ratio_undefined': 0, 'status': {'converged': 1000}}   Candidate limits reached 0
+Seed 2   Reference checks {'polished': 1, 'dJ_negative': 0, 'ratio_undefined': 0, 'status': {'converged': 1003}}   Candidate limits reached 0
