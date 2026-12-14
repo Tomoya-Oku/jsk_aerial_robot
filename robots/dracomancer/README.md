@@ -93,6 +93,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### 左右スティックの表示
 
+- `pose.launch` と `teleop.launch` では自動起動する。画面のない環境では `joystick_view:=false` を指定する。
+
 ```bash
 rosrun dracomancer joystick_view.py   # リアルタイム（rosbag play でも可）
 rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
@@ -135,6 +137,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `anchor_mode` | pose・haptics | pose は `mid`、haptics は両腕写像で `mid`・ほかは `none` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックの名前空間 |
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
+| `joystick_view` | pose・teleop | `true` | 左右のスティック入力を別ウィンドウに表示する |
 | `enable_position_control` | pose・teleop | `true` | スティックで位置・姿勢を操作する |
 | `tps_mode` | pose・teleop | `false` | 三人称視点（カメラ基準のスティックと三人称カメラ）。DRAGON の bringup の `tps_mode` と組み合わせる |
 | `linear_speed`・`angular_speed` | pose | 空（設定値を使用） | スティック指令の並進 [m/s]・回転 [rad/s] の上限 |
@@ -235,6 +238,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### Dual-stick display
 
+- Both `pose.launch` and `teleop.launch` open the viewer by default. Use `joystick_view:=false` for headless operation.
+
 ```bash
 rosrun dracomancer joystick_view.py   # Live or during rosbag play
 rosbag record -O sticks.bag /dracomancer/joystick/scaled/{left,right}
@@ -277,6 +282,7 @@ Configuration paths are relative to the package.
 | `anchor_mode` | pose, haptics | pose: `mid`; haptics: `mid` for dual mapping, otherwise `none` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick namespace |
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
+| `joystick_view` | pose, teleop | `true` | Show both sticks in a separate window |
 | `enable_position_control` | pose, teleop | `true` | Control position and attitude with the sticks |
 | `tps_mode` | pose, teleop | `false` | Third-person view (camera-relative sticks and the third-person camera); combine with `tps_mode` of DRAGON's bringup |
 | `linear_speed`, `angular_speed` | pose | Empty (configured speeds) | Translation [m/s] and rotation [rad/s] limits of stick commands |
