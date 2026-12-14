@@ -81,7 +81,7 @@ def flight_checks(d, data):
     np.fmin.at(d['min_z_m'], ticks[active], cog[active, 3])
 
 
-def read(path):
+def read(path, *, include_native=False):
     topics = {'/dragon/' + name: key for key, name in [
         ('cog', 'uav/cog/odom'), ('base', 'uav/baselink/odom'), ('state', 'flight_state'),
         ('joints', 'joint_states'), ('force', 'debug/fc_f_min'), ('torque', 'debug/fc_t_min'),
@@ -92,11 +92,17 @@ def read(path):
              'cog': BASE + ['vx', 'vy', 'vz', 'wx', 'wy', 'wz'],
              'base': ['base_' + k for k in BASE],
              'sample': ['tick', 'segment', 'source_index'] + ['cmd_' + k for k in DRAGON_JOINTS]}
+    if include_native:
+        # Keep the simulation poses for an independent thrust-axis check at
+        # joint timestamps. Read the bag only once for multi-seed studies.
+        topics['/dragon/ground_truth'] = 'truth'
     with rosbag.Bag(str(path)) as bag:
         for topic, msg, stamp in bag.read_messages(topics=list(topics)):
             key = topics[topic]
             time = stamp.to_sec()
-            if key == 'pid':
+            if key == 'truth':
+                time, values = msg.header.stamp.to_sec(), pose(msg)[3:]
+            elif key == 'pid':
                 # Match the last received flight state at each PID callback.
                 if not series['state'] or series['state'][-1][1] != HOVER:
                     continue
@@ -109,6 +115,8 @@ def read(path):
                 values = msg.position
             elif key == 'joints':
                 values = [msg.position[msg.name.index(k)] for k in JOINTS]
+                if include_native:
+                    series['stamped_joints'].append([msg.header.stamp.to_sec(), *values])
             elif key == 'cog':
                 v, w = msg.twist.twist.linear, msg.twist.twist.angular
                 values = pose(msg) + [v.x, v.y, v.z, w.x, w.y, w.z]
@@ -160,6 +168,12 @@ def read(path):
         vertical = Rotation.from_quat(values[-4:]).as_matrix()[2] @ links['fc'][:3, :3].T
         axes[i] = [vertical @ links[f'thrust{j}'][:3, 2] for j in range(1, 5)]
     d.update(zip(ROTOR, axes.T))
+    if include_native:
+        truth = data['truth']
+        joints = data['stamped_joints']
+        joints = joints[(joints[:, 0] >= t[0]) & (joints[:, 0] <= t[-1])]
+        rotor_data = rotor_projections(d, truth, joints, dragon)
+        return d, dict(pid=data['pid'], altitude=cog[:, [0, 3]], states=data['state'], rotors=rotor_data)
     return d
 
 
@@ -193,12 +207,17 @@ def verify_rotors(out, d):
                 truth.append([stamp, *pose(msg)[3:]])
             elif d['ros_s'][0] <= stamp <= d['ros_s'][-1]:
                 joints.append([stamp, *(msg.position[msg.name.index(k)] for k in JOINTS)])
-    truth, joints = np.asarray(truth), np.asarray(joints)
+    _, _, dragon = samples.load_models(str(Path(samples.ROBOTS) / 'dragon/robots/quad/v1_5_202601.urdf.xacro'))
+    values = rotor_projections(d, np.asarray(truth), np.asarray(joints), dragon)
+    rows(out / 'rotors.csv', ['time_s', 'ros_s', 'segment', *ROTOR, *JOINTS], values)
+
+
+def rotor_projections(d, truth, joints, dragon):
+    """Express measured thrust axes in world coordinates at each joint update."""
     truth = truth[np.r_[np.diff(truth[:, 0]) > 0, True]]
     rotation = Slerp(truth[:, 0], Rotation.from_quat(truth[:, 1:]))
     joints = joints[(joints[:, 0] >= truth[0, 0]) & (joints[:, 0] <= truth[-1, 0])]
     up = rotation(joints[:, 0]).as_matrix()[:, 2]
-    _, _, dragon = samples.load_models(str(Path(samples.ROBOTS) / 'dragon/robots/quad/v1_5_202601.urdf.xacro'))
     values = []
     for z, (t, *angles) in zip(up, joints):
         links = link_poses(dragon.model, dict(zip(JOINTS, angles)))
@@ -206,7 +225,7 @@ def verify_rotors(out, d):
         axes = [vertical @ links[f'thrust{j}'][:3, 2] for j in range(1, 5)]
         i = np.searchsorted(d['ros_s'], t, side='right') - 1
         values.append([t - d['ros_s'][0], t, int(d['segment'][i]), *axes, *angles])
-    rows(out / 'rotors.csv', ['time_s', 'ros_s', 'segment', *ROTOR, *JOINTS], values)
+    return np.array(values)
 
 
 def intervals(out, d, ranges):
