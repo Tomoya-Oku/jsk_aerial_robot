@@ -35,6 +35,7 @@
 
 #include <dragon/model/full_vectoring_robot_model.h>
 #include <sstream>
+#include <cmath>
 
 
 using namespace Dragon;
@@ -390,6 +391,29 @@ void FullVectoringRobotModel::getParamFromRos()
   nh.param("fix_configuration_tresh", fix_configuration_tresh_, 0.02);
 }
 
+bool FullVectoringRobotModel::checkHoverThrustLimits(bool verbose) const
+{
+  const auto& thrust = getStaticThrust();
+  const double lower = getThrustLowerLimit();
+  const double upper = getThrustUpperLimit();
+  if (hover_vectoring_f_.size() == 0 || getRotorNum() <= 0 || thrust.size() != getRotorNum() ||
+      !std::isfinite(lower) || !std::isfinite(upper) || upper <= 0.0 || lower > upper)
+    {
+      if (verbose) ROS_WARN_THROTTLE(1.0, "Missing hover allocation or invalid URDF thrust limits [%g, %g] N", lower, upper);
+      return false;
+    }
+
+  for (int i = 0; i < getRotorNum(); ++i)
+    {
+      if (!std::isfinite(thrust(i)) || thrust(i) < lower || thrust(i) > upper)
+        {
+          if (verbose) ROS_WARN_THROTTLE(1.0, "Hover thrust for rotor%d: %g N, expected [%g, %g] N", i + 1, thrust(i), lower, upper);
+          return false;
+        }
+    }
+  return true;
+}
+
 void FullVectoringRobotModel::updateRobotModelImpl(const KDL::JntArray& joint_positions)
 {
   KDL::Rotation cog_desire_orientation = getCogDesireOrientation<KDL::Rotation>();
@@ -726,6 +750,9 @@ void FullVectoringRobotModel::updateRobotModelImpl(const KDL::JntArray& joint_po
           ROS_WARN_STREAM_NAMED("robot_model", "refine rotor origin: can not converge in iteration " << j+1 << " max_diff " << max_diff);
         }
     }
+
+  // Check the stored solution once, not the intermediate refinement steps.
+  checkHoverThrustLimits(true);
 
   /* 7. update */
   aerial_robot_model::RobotModel::updateRobotModelImpl(gimbal_processed_joint);

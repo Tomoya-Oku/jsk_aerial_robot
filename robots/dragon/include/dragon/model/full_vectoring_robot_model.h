@@ -58,6 +58,10 @@ namespace Dragon
     inline boost::shared_ptr<aerial_robot_model::RobotModel> getRobotModelForPlan() { return robot_model_for_plan_;}
     inline const Eigen::VectorXd& getHoverVectoringF() const {return hover_vectoring_f_;}
 
+    // Check only the latest hover allocation against the inclusive URDF limits per rotor unit.
+    // This does not establish convergence, wrench equilibrium or overall flight stability.
+    bool checkHoverThrustLimits(bool verbose = false) const;
+
     const std::vector<int> getRollLockedGimbal()
     {
       std::lock_guard<std::mutex> lock(roll_locked_gimbal_mutex_);
