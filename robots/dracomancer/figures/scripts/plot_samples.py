@@ -277,14 +277,13 @@ def plot_shift(shifts, tolerance, length, stem, formats, ylabel="DRAGON centerli
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     top = 4 * tolerance
     ax.axhspan(0, tolerance, color="0.88", zorder=0)
-    for mode in MODES:
-        shift = shifts[mode]
+    for mode, shift in shifts.items():
         p5, p95 = np.nanpercentile(shift, 5, axis=0), np.nanpercentile(shift, 95, axis=0)
         median = np.nanmedian(shift, axis=0)
         ax.fill_between(SAMPLES, p5, p95, color=COLORS[mode], alpha=0.2, lw=0, zorder=2)
         ax.plot(SAMPLES, median, "o-", ms=2.5, lw=1.2, color=COLORS[mode], zorder=3)
         ax.plot(SAMPLES, p95, "--", lw=1.0, color=COLORS[mode], zorder=3)
-    n = max(chosen(shifts[mode], tolerance) or SAMPLES[-1] for mode in MODES)
+    n = max(chosen(shift, tolerance) or SAMPLES[-1] for shift in shifts.values())
     ax.axvline(n, color="k", lw=0.8, ls=":", zorder=1)
     ax.annotate("$N$ = %d" % n, (n, top), xytext=(4, -4), textcoords="offset points", va="top")
     ax.set_ylim(0, top)
@@ -297,11 +296,11 @@ def plot_shift(shifts, tolerance, length, stem, formats, ylabel="DRAGON centerli
     right = ax.secondary_yaxis("right", functions=(lambda v: v * length / 100, lambda v: v * 100 / length))
     right.set_ylabel("[mm]")
     ax.grid(True, alpha=0.3)
-    handles = [Line2D([], [], color=COLORS[m], lw=2.5) for m in MODES] + [Patch(color="0.88")] + [
+    handles = [Line2D([], [], color=COLORS[m], lw=2.5) for m in shifts] + [Patch(color="0.88")] + [
         Line2D([], [], color="0.3", marker="o", ms=2.5, lw=1.2),
         Line2D([], [], color="0.3", ls="--", lw=1.0),
-        tuple(Patch(color=COLORS[m], alpha=0.2, lw=0) for m in MODES)]
-    names = [LABELS[m] for m in MODES] + ["Tolerance (%g %%)" % tolerance, "Median",
+        tuple(Patch(color=COLORS[m], alpha=0.2, lw=0) for m in shifts)]
+    names = [LABELS[m] for m in shifts] + ["Tolerance (%g %%)" % tolerance, "Median",
                                           "95th percentile", "5–95th percentile"]
     ax.legend(handles, names, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, frameon=False,
               handler_map={tuple: HandlerTuple(ndivide=None, pad=0)})

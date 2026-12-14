@@ -52,6 +52,23 @@ PLANE = np.radians([-90, 135])
 DISTAL_DEG = np.array([[-80, 60], [-5, 145], [-90, 90], [-70, 70], [-25, 25]], float)
 DISTAL = np.radians(DISTAL_DEG)
 
+# JOA/JARM reference ROM (2022), in HUMAN_COORDINATES order and with the
+# calibrated clinical positive directions. These are per-coordinate limits.
+DEVICE_ROM_DEG = np.array([
+    [0., 180.], [-50., 180.], [-60., 80.], [-5., 145.],
+    [-90., 90.], [-70., 90.], [-25., 55.],
+])
+
+
+def random_units(rng, t, dof, components, band):
+    """Smooth random coordinates in [0, 1], using a weighted sum of sinusoids."""
+    freq = rng.uniform(*band, size=(dof, components))
+    phase = rng.uniform(0, 2 * np.pi, size=(dof, components))
+    weight = rng.uniform(0.2, 1.0, size=(dof, components))
+    weight /= weight.sum(1, keepdims=True)
+    signal = np.einsum("dk,tdk->td", weight, np.sin(2 * np.pi * freq[None] * t[:, None, None] + phase[None]))
+    return 0.5 + 0.5 * signal
+
 
 def _unit(v):
     return v / np.linalg.norm(v)
@@ -239,10 +256,22 @@ class ArmMotion:
     def trajectory(self, rng, duration, rate=10.0, components=4, band=(0.02, 0.2)):
         """Smooth random motion: sum of random sinusoids (band [Hz]) mapped into the ROM."""
         t = np.arange(0, duration, 1.0 / rate)
-        dof = 7 * len(self.sides)
-        freq = rng.uniform(*band, size=(dof, components))
-        phase = rng.uniform(0, 2 * np.pi, size=(dof, components))
-        weight = rng.uniform(0.2, 1.0, size=(dof, components))
-        weight /= weight.sum(1, keepdims=True)  # |signal| <= 1
-        signal = np.einsum("dk,tdk->td", weight, np.sin(2 * np.pi * freq[None] * t[:, None, None] + phase[None]))
-        return t, self._cad(0.5 + 0.5 * signal)
+        return t, self._cad(random_units(rng, t, len(self.names), components, band))
+
+
+class DeviceMotion:
+    """Apply clinical ROM directly to the signed device coordinates used in this study."""
+
+    def __init__(self, model, config, mode):
+        self.coordinates = S.HumanCoordinates(model, config["joint_mapping"], mode == "dual_shape")
+        self.names = self.coordinates.names
+        self.lower, self.upper = np.tile(np.radians(DEVICE_ROM_DEG), (len(self.names) // 7, 1)).T
+
+    def trajectory(self, rng, duration, rate=10.0, components=4, band=(0.02, 0.2)):
+        t = np.arange(0, duration, 1.0 / rate)
+        unit = random_units(rng, t, len(self.names), components, band)
+        angles = self.lower + unit * (self.upper - self.lower)
+        # Ease from the standing reference into the random motion over 2 s.
+        angles *= (0.5 - 0.5 * np.cos(np.pi * np.minimum(t / 2.0, 1.0)))[:, None]
+        urdf = self.coordinates.zero + angles / self.coordinates.scale
+        return t, [dict(zip(self.names, row)) for row in urdf]

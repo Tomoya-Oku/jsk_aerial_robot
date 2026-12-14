@@ -56,6 +56,7 @@ def parse_args():
     parser.add_argument("--n", type=int, default=20, help="selected N (bag topics /<mode>/n<N>/...)")
     parser.add_argument("--reference", type=int, default=1000, help="reference N in the bag")
     parser.add_argument("--segments", type=int, default=15, help="segments per video (2 s each)")
+    parser.add_argument("--modes", nargs="+", choices=P.MODES, default=P.MODES, help="arm configurations in the bag")
     parser.add_argument("--dragon-xacro", default=os.path.join(
         P.ROBOTS, "dragon", "robots", "quad", "v1_5_202601.urdf.xacro"))
     return parser.parse_args()
@@ -325,7 +326,7 @@ def read_runs(bag_path, prefix):
     return runs
 
 
-def render(replay_dir, n, reference, segments, dragon_xacro):
+def render(replay_dir, n, reference, segments, dragon_xacro, *, modes=P.MODES):
     import vtk
     config, human, dragon = P.load_models(dragon_xacro)
     length = P.dragon_length_mm(dragon)
@@ -333,7 +334,7 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
                                               text=True).stdout)
     bag = os.path.join(replay_dir, "replay_motion.bag")
     outputs = []
-    for mode in P.MODES:
+    for mode in modes:
         selected = read_runs(bag, "%s/n%d" % (P.TOPICS[mode], n))
         base = read_runs(bag, "%s/n%d" % (P.TOPICS[mode], reference))
         mapper = S.make_mapper(human, dragon, dict(config, samples=200, weights=P.trapezoid(200)),
@@ -538,7 +539,8 @@ def render(replay_dir, n, reference, segments, dragon_xacro):
 
 def main():
     args = parse_args()
-    for path, run, a, b, k, gap in render(args.replay_dir, args.n, args.reference, args.segments, args.dragon_xacro):
+    for path, run, a, b, k, gap in render(args.replay_dir, args.n, args.reference, args.segments, args.dragon_xacro,
+                                         modes=args.modes):
         print("%s: random motion %d, segments %d-%d (largest settled free-end gap %.0f mm at segment %d)"
               % (path, run, a, b, gap, k))
 

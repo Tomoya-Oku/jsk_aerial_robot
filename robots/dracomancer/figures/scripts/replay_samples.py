@@ -4,7 +4,8 @@
 """Closed-loop replay of random human-arm motion for each sample count N (move-and-wait).
 
 Offline companion of plot_samples.py. The Dracomancer input is smooth random
-motion inside the human-arm range of motion (arm_motion.py) at human speed.
+motion within the per-joint human ROM, using the calibrated device directions
+and wrist order in shape.yaml (arm_motion.py).
 DRAGON's rate limit (safety.yaml max_joint_velocity 0.1 rad/s) is 10-25x
 slower than that motion, so the input is played in segments: each segment
 (--segment s) is replayed at its own speed, then the input is held until the
@@ -25,12 +26,14 @@ every segment (the timelines differ because the waits differ):
   end   : free-end displacement (both arms: larger of the two ends) [% of length]
   dq    : max_i |q_N - q_ref| [deg]
 
-Outputs: figures/CSV/summary, replay_motion.bag (Dracomancer input and DRAGON
+Outputs: figures/CSV/summary including bimanual sample-count selection,
+replay_motion.bag (Dracomancer input and DRAGON
 command of the N_REF and the selected-N runs, each on its own timeline) and
 one top-down VTK video per arm configuration (shape_video.py: one segment per
 2 s, --segments segments around the largest settled free-end gap).
 
-  ./replay_samples.py [--tolerance 1.0] [--duration 120] [--seeds 0 1 2]
+  ./replay_samples.py [--modes dual_shape] [--tolerance 1.0] [--duration 120] [--seeds 0 1 2]
+  ./replay_samples.py --plot-only REPLAY_DIR/replay_raw.npz --modes dual_shape --formats png svg pdf
 """
 
 import argparse
@@ -54,11 +57,13 @@ METRICS = ["shift", "end", "dq"]
 
 def parse_args():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--plot-only", metavar="NPZ", help="plot an existing replay_raw.npz without rerunning ROS or VTK")
     parser.add_argument("--tolerance", type=float, default=1.0,
                         help="allowed p95 centerline shift and free-end displacement [%% of length]")
     parser.add_argument("--reference", type=int, default=1000, help="reference sample count")
     parser.add_argument("--duration", type=float, default=120.0, help="seconds of input motion per seed")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2], help="one random motion per seed")
+    parser.add_argument("--modes", nargs="+", choices=P.MODES, default=P.MODES, help="arm configurations to evaluate")
     parser.add_argument("--segment", type=float, default=2.0, help="input motion per segment [s]")
     parser.add_argument("--settle-window", type=float, default=1.0, help="shape must hold this long [s]")
     parser.add_argument("--settle-tol", type=float, default=0.05,
@@ -81,25 +86,29 @@ def safety():
     return float(cfg["max_joint_velocity"]), float(cfg["max_step"])
 
 
-def replay(mapper, probe, values, velocity, max_step, args):
+def replay(mapper, probe, values, velocity, max_step, args, record=True):
     """Move-and-wait replay. Returns settled commands and the 10 Hz timeline."""
     per_segment = int(round(args.segment * INPUT_RATE))
     window = int(round(args.settle_window * INPUT_RATE))
     timeout = int(round(args.timeout * INPUT_RATE))
     current, goal = P.STARTUP.copy(), P.STARTUP.copy()
     timeline = dict(input=[], command=[], goal=[], segment=[], waiting=[])
-    settled, waits, timeouts = [], [], 0
+    targets = [mapper.human_shape(value) for value in values]
+    settled, waits, timeouts, rejected = [], [], 0, 0
 
     def instant(index, segment, waiting):
-        nonlocal current, goal
-        result = mapper.solve(mapper.human_shape(values[index]), current)
+        nonlocal current, goal, rejected
+        result = mapper.solve(targets[index], current)
         # An over-budget or failed solve keeps the previous command (control_shape.py).
         goal = np.asarray(result["q"]) if result["ok"] else current.copy()
-        for key, value in (("input", index), ("command", current.copy()), ("goal", goal.copy()),
-                           ("segment", segment), ("waiting", waiting)):
-            timeline[key].append(value)
+        rejected += not result["ok"]
         for _ in range(SOLVE_EVERY):
             current = np.asarray(S.limit_step(current, goal, velocity, 1.0 / RATE, max_step))
+        if record:
+            # Use the completed 10 Hz interval so the final recorded frame is the evaluated pose.
+            for key, value in (("input", index), ("command", current.copy()), ("goal", goal.copy()),
+                               ("segment", segment), ("waiting", waiting)):
+                timeline[key].append(value)
 
     for segment, start in enumerate(range(0, len(values), per_segment)):
         last = min(start + per_segment, len(values)) - 1
@@ -118,7 +127,8 @@ def replay(mapper, probe, values, velocity, max_step, args):
         settled.append(current.copy())
         waits.append((count + 1) / INPUT_RATE)
     timeline = {k: np.asarray(v) for k, v in timeline.items()}
-    return dict(settled=np.asarray(settled), waits=np.asarray(waits), timeouts=timeouts, timeline=timeline)
+    return dict(settled=np.asarray(settled), waits=np.asarray(waits), timeouts=timeouts,
+                rejected=rejected, timeline=timeline)
 
 
 def shapes(ref, dragon, q, mode):
@@ -135,10 +145,108 @@ def compare(ref, dragon, q_n, q_ref, mode):
     return shift, end, np.degrees(np.abs(q_n - q_ref).max(1))
 
 
+def plot_selection(result, args, length, configured, out_dir):
+    """Compare settled DRAGON shapes to the dense solution at matched input poses."""
+    import matplotlib.pyplot as plt
+
+    ns = np.asarray(P.SAMPLES)
+    center, end = [np.percentile(result[key], 95, axis=0) for key in ("shift", "end")]
+    # The acceptance test applies to each p95 separately and to the whole suffix.
+    passes = (center <= args.tolerance) & (end <= args.tolerance)
+    accepted = np.logical_and.accumulate(passes[::-1])[::-1]
+    minimum = ns[accepted][0] if accepted.any() else None
+    path = os.path.join(out_dir, "selection.csv")
+    with open(path, "w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["N", "centerline_p95_pct", "endpoint_p95_pct", "centerline_p95_mm",
+                         "endpoint_p95_mm", "passes_at_N", "passes_from_N"])
+        writer.writerows(zip(ns, center, end, center * length / 100, end * length / 100, passes, accepted))
+    paths = [path]
+
+    # Show the entire sweep on a log scale and the decision region on a linear scale.
+    pivot = minimum if minimum is not None else configured
+    lo, hi = max(ns[0], min(pivot, configured) - 4), min(ns[-1], max(pivot, configured) + 3)
+    region = (ns >= lo) & (ns <= hi)
+    ink, blue, orange = "#192d40", "#007889", "#bf4d20"
+    fig, (full, detail) = plt.subplots(1, 2, figsize=(11, 5.4))
+    fig.subplots_adjust(left=.082, right=.975, bottom=.205, top=.722, wspace=.22)
+    fig.text(.038, .923, "Selecting the centerline sample count $N$", color=ink, fontsize=19, weight="bold")
+    fig.text(.04, .854, "Bimanual replay   /   %d settled poses   /   DRAGON reference $N = %d$"
+             % (len(result["shift"]), args.reference), color="#43586b", fontsize=12)
+    for ax in (full, detail):
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color="#dae2e9", lw=.6)
+        for edge in ("top", "right"):
+            ax.spines[edge].set_visible(False)
+        ax.tick_params(colors=ink)
+        ax.set_xlabel("Number of sample points $N$", color=ink)
+        ix = slice(None) if ax is full else region
+        ax.plot(ns[ix], center[ix], "o-", color=blue, label="Centerline RMS shift", lw=1.6,
+                ms=3.2 if ax is full else 5)
+        ax.plot(ns[ix], end[ix], "s-", color=orange, label="Larger endpoint shift", lw=1.6,
+                ms=3 if ax is full else 5)
+        ax.axhline(args.tolerance, color=ink, ls="--", lw=1.1,
+                   label="Limit  %g%%  (%.1f mm)" % (args.tolerance, args.tolerance * length / 100))
+    full.set_title("All tested sample counts", loc="left", color=ink, weight="bold", pad=10)
+    full.set_ylabel("95th percentile [% of DRAGON length]", color=ink)
+    full.set_xlim(ns[0] - 1, ns[-1] + 1)
+    full.set_xticks([2, 10, 20, 30, 40, 50])
+    full.set_yscale("log")
+    full.set_yticks([.02, .05, .1, .2, .5, 1, 2, 5, 10, 20])
+    full.yaxis.set_major_formatter(plt.FormatStrFormatter("%g"))
+    full.minorticks_off()
+    full.legend(loc="upper right", framealpha=1, edgecolor="none", fontsize=10.5)
+
+    detail.set_title("Near the acceptance threshold", loc="left", color=ink, weight="bold", pad=10)
+    detail.set_ylabel("95th percentile [% of DRAGON length]", color=ink)
+    detail.set_xlim(lo - .3, hi + .3)
+    detail.set_xticks(ns[region][::max(1, (hi - lo) // 10)])
+    detail.set_ylim(0, 1.18 * max(1.3 * args.tolerance, center[region].max(), end[region].max()))
+    for n, label, y in [(minimum, "Minimum", .90), (configured, "Configured", .75)]:
+        if n is None or n not in ns:
+            continue
+        detail.axvline(n, ls=":", lw=1, color="#6b7f90", zorder=0)
+        detail.text(n, y, "%s $N = %d$" % (label, n), transform=detail.get_xaxis_transform(), ha="center",
+                    va="center", fontsize=11, color=ink, bbox=dict(facecolor="white", edgecolor="none", pad=2))
+    fig.text(.04, .039, "Both 95th percentiles must stay within the limit at $N$ and every larger tested count.",
+             color=ink, fontsize=11.5)
+    for fmt in args.formats:
+        path = os.path.join(out_dir, "selection." + fmt)
+        fig.savefig(path, dpi=300)
+        paths.append(path)
+    plt.close(fig)
+    return paths
+
+
+def plot_results(results, args, length, configured, out_dir):
+    paths = []
+    for metric, ylabel in (("shift", "Settled centerline shift [% of length]"),
+                           ("end", "Settled free-end displacement [% of length]")):
+        paths += P.plot_shift({mode: result[metric] for mode, result in results.items()}, args.tolerance, length,
+                              os.path.join(out_dir, "replay_%s" % metric), args.formats, ylabel=ylabel)
+    if "dual_shape" in results:
+        paths += plot_selection(results["dual_shape"], args, length, configured, out_dir)
+    return paths
+
+
 def main():
     args = parse_args()
+    modes = tuple(dict.fromkeys(args.modes))
     config, human, dragon = P.load_models(args.dragon_xacro)
     length = P.dragon_length_mm(dragon)
+    if args.plot_only:
+        with np.load(args.plot_only) as raw:
+            if not np.array_equal(raw["samples"], P.SAMPLES):
+                raise ValueError("saved N grid does not match the replay")
+            results = {mode: {key: raw[mode + "__" + key] for key in ("shift", "end")}
+                       for mode in modes if mode + "__shift" in raw}
+        if not results:
+            raise ValueError("no requested arm configuration in the replay")
+        out_dir = args.out_dir or figure_dir("sampling")
+        os.makedirs(out_dir, exist_ok=True)
+        for path in plot_results(results, args, length, config["samples"], out_dir):
+            print(path)
+        return
     production = yaml.safe_load(open(os.path.join(P.ROBOT, "config", "control", "shape.yaml")))["shape"]
     max_velocity, max_step = safety()
     velocity = np.minimum(max_velocity, dragon.velocity)
@@ -150,48 +258,59 @@ def main():
                    max_iterations=production["max_iterations"], time_budget=production["time_budget"])
         return S.make_mapper(human, dragon, cfg, P.STARTUP, mode, simulation=True)
 
-    for mode in P.MODES:
-        motion = A.ArmMotion(human, config, mode)
+    for mode in modes:
+        motion = A.DeviceMotion(human, config, mode)
         inputs = [motion.trajectory(np.random.default_rng(seed), args.duration, INPUT_RATE)[1] for seed in args.seeds]
-        errors = np.asarray(motion.errors)
-        notes.append("[%s] random motion IK direction error median %.2f / p95 %.2f / max %.2f deg"
-                     % (P.LABELS[mode], np.median(errors), np.percentile(errors, 95), errors.max()))
+        angles = np.vstack([motion.coordinates.values(values) for run in inputs for values in run])
+        bounds = np.degrees(np.column_stack((angles.min(0), angles.max(0))))
+        notes.append("[%s] observed ROM [deg] in order %s: %s" %
+                     (P.LABELS[mode], motion.names, np.round(bounds, 2).tolist()))
         ref = mapper(mode, args.reference)
         probe = mapper(mode, 50)  # common settle check for every run
         reference = [replay(ref, probe, v, velocity, max_step, args) for v in inputs]
         data, runs = {m: [] for m in METRICS}, {args.reference: reference}
+        rejected = sum(run["rejected"] for run in reference)
+        timeouts = 0
         for n in P.SAMPLES:
-            runs[n] = [replay(mapper(mode, n), probe, v, velocity, max_step, args) for v in inputs]
+            candidate = mapper(mode, n)
+            candidate_runs = [replay(candidate, probe, v, velocity, max_step, args, record=n == args.video_n)
+                              for v in inputs]
+            if n == args.video_n:
+                runs[n] = candidate_runs
             per_n = [compare(ref, dragon, run["settled"], base["settled"], mode)
-                     for run, base in zip(runs[n], reference)]
+                     for run, base in zip(candidate_runs, reference)]
+            rejected += sum(run["rejected"] for run in candidate_runs)
+            timeouts += sum(run["timeouts"] for run in candidate_runs)
             for j, m in enumerate(METRICS):
                 data[m].append(np.concatenate([p[j] for p in per_n]))
+            if n == 2 or n % 10 == 0:
+                print("[%s] evaluated through N=%d" % (P.LABELS[mode], n), flush=True)
         results[mode] = {m: np.stack(v, axis=1) for m, v in data.items()}
         waits = np.concatenate([r["waits"] for r in reference])
         notes.append("[%s] N=%d run: %d segments, wait to settle median %.1f / p95 %.1f / max %.1f s, timeouts %d"
                      % (P.LABELS[mode], args.reference, len(waits), np.median(waits), np.percentile(waits, 95),
                         waits.max(), sum(r["timeouts"] for r in reference)))
-        runs_all[mode] = dict(inputs=inputs, runs=runs, motion=motion, ref=ref)
+        notes.append("[%s] N sweep: %d settle timeouts, %d rejected solves (including reference)"
+                     % (P.LABELS[mode], timeouts, rejected))
+        runs_all[mode] = dict(inputs=inputs, runs=runs, probe=probe)
 
     picks = {}
-    for mode in P.MODES:
-        r = results[mode]
-        picks[mode] = max(P.chosen(r["shift"], args.tolerance) or P.SAMPLES[-1],
-                          P.chosen(r["end"], args.tolerance) or P.SAMPLES[-1])
-    video_n = args.video_n or max(picks.values())
+    for mode in modes:
+        thresholds = [P.chosen(results[mode][metric], args.tolerance) for metric in ("shift", "end")]
+        picks[mode] = None if None in thresholds else max(thresholds)
+    video_n = args.video_n or (P.SAMPLES[-1] if None in picks.values() else max(picks.values()))
 
     out_dir = args.out_dir or figure_dir("shape_replay")
     os.makedirs(out_dir, exist_ok=True)
-    paths = []
-    for metric, ylabel in (("shift", "Settled centerline shift [% of length]"),
-                           ("end", "Settled free-end displacement [% of length]")):
-        paths += P.plot_shift({mode: results[mode][metric] for mode in P.MODES}, args.tolerance, length,
-                              os.path.join(out_dir, "replay_%s" % metric), args.formats, ylabel=ylabel)
+    paths = plot_results(results, args, length, config["samples"], out_dir)
 
     # Bag: the N_REF and selected-N runs, each on its own timeline (runs separated by 10 s).
     streams = {}
-    for mode in P.MODES:
+    for mode in modes:
         m = runs_all[mode]
+        if video_n not in m["runs"]:
+            candidate = mapper(mode, video_n)
+            m["runs"][video_n] = [replay(candidate, m["probe"], v, velocity, max_step, args) for v in m["inputs"]]
         for n in (args.reference, video_n):
             times, inputs_rows, commands, offset = [], [], [], 0.0
             for values, run in zip(m["inputs"], m["runs"][n]):
@@ -208,7 +327,7 @@ def main():
 
     # Videos: top-down VTK rendering of the bag (one segment per 2 s).
     for path, run, first, last, worst, gap in shape_video.render(out_dir, video_n, args.reference,
-                                                                   args.segments, args.dragon_xacro):
+                                                               args.segments, args.dragon_xacro, modes=modes):
         paths.append(path)
         notes.append("[video] %s: random motion %d, segments %d-%d (largest settled free-end gap %.0f mm"
                      " at segment %d, N = %d)" % (os.path.basename(path), run, first, last, gap, worst, video_n))
@@ -217,7 +336,7 @@ def main():
     with open(table, "w", newline="") as fp:
         writer = csv.writer(fp)
         writer.writerow(["mode", "N"] + ["%s_%s" % (m, s) for m in METRICS for s in ("median", "p95", "max")])
-        for mode in P.MODES:
+        for mode in modes:
             for j, n in enumerate(P.SAMPLES):
                 row = [mode, n]
                 for m in METRICS:
@@ -225,11 +344,13 @@ def main():
                     row += ["%.4f" % x for x in (np.median(v), np.percentile(v, 95), np.max(v))]
                 writer.writerow(row)
     np.savez_compressed(os.path.join(out_dir, "replay_raw.npz"), samples=P.SAMPLES,
-                        **{"%s__%s" % (mode, m): results[mode][m] for mode in P.MODES for m in METRICS})
+                        **{"%s__%s" % (mode, m): results[mode][m] for mode in modes for m in METRICS})
     summary = os.path.join(out_dir, "summary.txt")
     with open(summary, "w") as fp:
-        fp.write("input: random human-arm ROM motion, seeds %s, %g s each, %g Hz, segments of %g s\n"
+        fp.write("input: calibrated device angles within per-joint ROM, seeds %s, %g s each, %g Hz, segments of %g s\n"
                  % (args.seeds, args.duration, INPUT_RATE, args.segment))
+        fp.write("ROM [deg] in %s order: %s; 2 s ramp from URDF zero; no coupled ROM or collision model\n"
+                 % (S.HUMAN_COORDINATES, A.DEVICE_ROM_DEG.tolist()))
         fp.write("settled: centerline change < %g %% of length over %g s (timeout %g s)\n"
                  % (args.settle_tol, args.settle_window, args.timeout))
         fp.write("loop %g Hz, velocity limit %s rad/s, max_step %g; feasibility gate and haptics: not simulated\n"
@@ -238,10 +359,11 @@ def main():
         fp.write("criterion: p95 settled shift AND free-end displacement <= %g %% (%.1f mm)"
                  " for N and all larger scanned N\n" % (args.tolerance, args.tolerance * length / 100))
         j20 = P.SAMPLES.index(20)
-        for mode in P.MODES:
+        for mode in modes:
             r = results[mode]
-            fp.write("\n[%s] N >= %d (shift: %s, free end: %s)\n" % (
-                P.LABELS[mode], picks[mode], P.chosen(r["shift"], args.tolerance),
+            selection = "N >= %d" % picks[mode] if picks[mode] is not None else "no scanned N passes"
+            fp.write("\n[%s] %s (shift: %s, free end: %s)\n" % (
+                P.LABELS[mode], selection, P.chosen(r["shift"], args.tolerance),
                 P.chosen(r["end"], args.tolerance)))
             fp.write("  N=20: shift p95 %.3f %% (%.1f mm) max %.3f %%, end p95 %.1f mm, dq p95 %.2f deg / max %.2f deg\n"
                      % (np.percentile(r["shift"][:, j20], 95), np.percentile(r["shift"][:, j20], 95) * length / 100,
