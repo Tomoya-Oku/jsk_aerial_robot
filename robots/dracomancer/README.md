@@ -88,6 +88,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - DRAGON への形状指令は `/dracomancer/enabled`（`std_msgs/Bool`）で有効化する。
 - 力覚は、実機ではパネルの HOLD を押している間だけ出力する。モードは `/dracomancer/haptic_feedback` に従い、`haptics.launch` 終了後も残るので、手動トルクに戻すには `teleop.launch` を起動するか `rosparam set /dracomancer/haptic_feedback false` を実行する。
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
+- 本研究では、URDF の 0 rad を基準に符号をそろえたデバイス関節角を人体の関節角とみなし、装着誤差はモデル化しない。[関節対応](config/control/shape.yaml)では、ID 6・16 の負回転を尺屈、ID 7・17 の負回転を掌屈とする。実機の `joint` / `dual_joint` を有効にするには全体の校正が必要。
 - サーボの監視と校正は rqt の `Plugins → aerial robot → Servo Monitor` で行う（Wayland では `QT_QPA_PLATFORM=xcb rqt`）。
 - bringup はどの backend でも `/dracomancer` を使うため、1 つだけ起動する。記録は `rosbag record` で行う。
 
@@ -233,6 +234,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - Enable DRAGON shape commands with `/dracomancer/enabled` (`std_msgs/Bool`).
 - On hardware, force feedback is output only while the panel HOLD is pressed. The mode follows `/dracomancer/haptic_feedback`, which remains after `haptics.launch` exits; to return to manual torque, start `teleop.launch` or run `rosparam set /dracomancer/haptic_feedback false`.
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
+- The study treats signed device joint angles relative to URDF 0 rad as human joint angles and omits fitting error. In the [joint mapping](config/control/shape.yaml), negative URDF rotation corresponds to ulnar deviation for IDs 6 and 16 and palmar flexion for IDs 7 and 17. Using `joint` / `dual_joint` on hardware requires full calibration.
 - Monitor and calibrate the servos with `Plugins → aerial robot → Servo Monitor` in rqt (`QT_QPA_PLATFORM=xcb rqt` on Wayland).
 - Every bringup backend uses `/dracomancer`, so run only one bringup. Record with `rosbag record`.
 

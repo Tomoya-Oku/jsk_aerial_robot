@@ -16,23 +16,26 @@ shape:
     - {link: left_link4_lower_arm_upper, xyz: [0, 0, 0]}
     - {link: left_link6_wrist_upper, xyz: [0, 0, 0]}
     - {link: left_link7_wrist_lower, xyz: [0.0606160647, -0.0146671960, 0.0442306802]}
-  # Anatomical order: shoulder abd/flex/rot, elbow flex, forearm pron,
-  # wrist flex/dev. Identity scales and zero neutral are simulation proxies.
-  # Outside sim time, joint/dual_joint require explicit measured calibration.
+  # Positive directions in anatomical order: shoulder abduction, forward flexion,
+  # internal rotation, elbow flexion, pronation, palmar flexion, ulnar deviation.
+  # Directions come from right-arm motion trials and the URDF mirror for the left.
+  # The human/CAD comparison corrected the ulnar-deviation signs for IDs 6 and 16.
+  # The study equates signed device angles with human joint angles and omits fitting error.
+  # The signed angles use URDF 0 rad. Full calibration is required outside simulation.
   joint_mapping:
     calibrated: false
     single_gains: [1, 1, 1, 1, 1]
     right:
-      names: [right_joint_1, right_joint_2, right_joint_3, right_joint_4, right_joint_5, right_joint_6, right_joint_7]
+      names: [right_joint_1, right_joint_2, right_joint_3, right_joint_4, right_joint_5, right_joint_7, right_joint_6]
       zero: [0, 0, 0, 0, 0, 0, 0]
-      scale: [1, 1, 1, 1, 1, 1, 1]
+      scale: [1, 1, -1, 1, 1, -1, -1]
       neutral: [0, 0, 0, 0, 0, 0, 0]
       elbow_gain: [1, 1]
       shoulder_gain: [1, 1]
     left:
-      names: [left_joint_1, left_joint_2, left_joint_3, left_joint_4, left_joint_5, left_joint_6, left_joint_7]
+      names: [left_joint_1, left_joint_2, left_joint_3, left_joint_4, left_joint_5, left_joint_7, left_joint_6]
       zero: [0, 0, 0, 0, 0, 0, 0]
-      scale: [1, 1, 1, 1, 1, 1, 1]
+      scale: [1, 1, -1, 1, 1, -1, -1]
       neutral: [0, 0, 0, 0, 0, 0, 0]
       elbow_gain: [1, 1]
       shoulder_gain: [1, 1]
