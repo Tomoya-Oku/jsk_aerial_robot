@@ -1,0 +1,4 @@
+N,run,seed,segments,timeouts,rejected,duration_s,segment_frames
+20,1,0,60,0,0,120.0,20
+20,2,1,60,0,0,120.0,20
+20,3,2,60,0,0,120.0,20
