@@ -158,7 +158,6 @@ class ControlJoints:
     def make_joint_msg(self):
         start = time.perf_counter()
         self.feasibility_context = None
-        self.cycle_previous = list(self.current_target)
         self.shape_cached = None
         target = self.desired_target()
         desired = self.mapped_target() if self.enabled else target
@@ -323,10 +322,7 @@ class ControlJoints:
             raise ValueError("shape_input_timeout must be positive")
         self.shape_cached = None
         self.shape_solution = None
-        self.shape_solution_human = None
-        self.shape_solution_stamp = None
         self.shape_solution_clock = None
-        self.shape_solution_previous = None
         self.shape_solve_stamp = None
         self.shape_validated_candidate = None
         self.shape_result = dict(ok=False, status="waiting")
@@ -436,7 +432,7 @@ class ControlJoints:
             robot_age = (rospy.Time.now()-self.latest_robot_joint_stamp).to_sec()
             if not self.shape_robot_valid or not 0 <= robot_age <= self.shape_timeout:
                 raise ValueError("robot JointState unavailable")
-            stamp, _, values = sample
+            values = sample[2]
             self.shape_human = self.shape_mapper.human_shape(values)
             now = rospy.Time.now()
             elapsed = None if self.shape_solve_stamp is None else (now-self.shape_solve_stamp).to_sec()
@@ -451,10 +447,7 @@ class ControlJoints:
                         result["rmse"] = float(np.linalg.norm((self.shape_mapper.dragon_shape(previous)
                             - self.shape_human).ravel() * self.shape_mapper.sqrt_w))
                 self.shape_solution = dict(result)
-                self.shape_solution_human = values
-                self.shape_solution_stamp = stamp.to_sec()
                 self.shape_solution_clock = input_clock
-                self.shape_solution_previous = list(previous)
                 self.shape_solve_stamp = now
             else:
                 result = dict(self.shape_solution)
@@ -521,15 +514,9 @@ class ControlJoints:
 
     def publish_shape_diagnostics(self):
         sample = self.shape_input
-        stamp, _, joints = sample
         data = {k: v for k, v in self.shape_result.items() if k != "q"}
         data.update(q_command=list(self.current_target), stamp=rospy.Time.now().to_sec(),
-                    enabled=self.enabled)
-        # One immutable nominal packet for the feedback/anchor consumers.
-        data.update(q_previous=self.shape_solution_previous or getattr(self, 'cycle_previous', list(self.current_target)),
-                    human=self.shape_solution_human or joints, robot=dict(self.latest_robot_joints),
-                    input_stamp=self.shape_solution_stamp or stamp.to_sec(),
-                    input_clock=self.shape_solution_clock)
+                    enabled=self.enabled, robot=dict(self.latest_robot_joints))
         data['fc_to_cog'] = getattr(self, 'fc_to_cog', None)
         context=getattr(self,'feasibility_context',None)
         data['evaluation_gimbals']=context[0] if context else []

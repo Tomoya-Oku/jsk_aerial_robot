@@ -5,7 +5,7 @@ All FK is in a fixed mounting frame. Alignment is a calibration constant;
 in particular it never cancels a moving shoulder rotation.
 
 Python parses the URDF and validates the configuration; the per-cycle FK,
-centerline sampling, shape solve and mapping Jacobian run in the C++
+centerline sampling and shape solve run in the C++
 module retarget._kernel (src/kinematics/retarget.cpp).
 """
 import xml.etree.ElementTree as ET
@@ -24,35 +24,6 @@ def vector(value, size):
     result = np.asarray(value, dtype=float)
     if result.shape != (size,) or not np.all(np.isfinite(result)):
         raise ValueError("expected %d finite values" % size)
-    return result
-
-
-def finite_jacobian(function, position, step=1e-6):
-    """Differentiate the actual mapping, including its angle saturation.
-
-    At a nonsmooth switching boundary this gives the symmetric derivative.
-    Callers must freeze neutral references and other mapping state first.
-    """
-    position = np.asarray(position, dtype=float)
-    if position.ndim != 1 or not np.all(np.isfinite(position)):
-        raise ValueError("position must be a finite vector")
-    if not np.isfinite(step) or step <= 0:
-        raise ValueError("step must be positive and finite")
-    base = np.asarray(function(position.copy()), dtype=float)
-    if base.ndim != 1 or not np.all(np.isfinite(base)):
-        raise ValueError("mapping must return a finite vector")
-    result = np.empty((base.size, position.size))
-    for column in range(position.size):
-        plus, minus = position.copy(), position.copy()
-        plus[column] += step
-        minus[column] -= step
-        high = np.asarray(function(plus), dtype=float)
-        low = np.asarray(function(minus), dtype=float)
-        if high.shape != base.shape or low.shape != base.shape:
-            raise ValueError("mapping output size changed")
-        result[:, column] = (high - low) / (2.0 * step)
-    if not np.all(np.isfinite(result)):
-        raise ValueError("mapping derivative is not finite")
     return result
 
 
@@ -277,7 +248,7 @@ class ShapeMapper:
         if np.any(self.rest < dragon.lower) or np.any(self.rest > dragon.upper):
             raise ValueError("rest pose outside DRAGON limits")
 
-        # Per-cycle solve and Jacobian run natively with the validated settings.
+        # The per-cycle solve runs natively with the validated settings.
         self.native = _kernel.ShapeMapping(
             human.native_shape(self.human_alignment, self.samples), dragon.native, self.samples,
             self.dragon_alignment, self.sqrt_w, self.rest, self.lam, self.rho, self.damping,
@@ -295,11 +266,6 @@ class ShapeMapper:
         if target.shape != (self.samples, 3) or not np.all(np.isfinite(target)):
             raise ValueError("invalid target shape")
         return self.native.solve(target, vector(previous, 6), None if initial is None else vector(initial, 6))
-
-    def mapping_jacobian(self, values, previous, nominal=None):
-        """Freeze history/rest and warm-start both perturbations at one branch."""
-        return self.native.mapping_jacobian(self.human.q(values), vector(previous, 6),
-                                            None if nominal is None else vector(nominal, 6))
 
 
 class BimanualHumanChain:
@@ -419,13 +385,9 @@ class JointMapper:
     def solve(self, target, previous):
         return dict(q=self.reference(target), ok=True, status='success', iterations=0)
 
-    def mapping_jacobian(self, values, previous, nominal=None):
-        # Differentiate the saturated map in calibrated anatomical coordinates.
-        return finite_jacobian(self.reference, self.human.values(values))
-
 
 def make_mapper(human, dragon, config, rest, mode, *, simulation):
-    """Build the same mapping for shape commands and their force feedback."""
+    """Build the selected arm-to-robot mapping for shape commands."""
     dual = mode.startswith('dual_')
     if mode in ('joint', 'dual_joint'):
         if config.get('joint_mapping', {}).get('calibrated') is not True and not simulation:

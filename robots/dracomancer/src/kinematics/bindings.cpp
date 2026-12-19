@@ -30,7 +30,7 @@ std::optional<std::pair<Chain, Chain>> readFrames(const std::optional<std::pair<
 
 PYBIND11_MODULE(_kernel, m)
 {
-  m.doc() = "Dracomancer retargeting kernels: centerlines, shape solve, and contact Jacobians.";
+  m.doc() = "Dracomancer retargeting kernels: centerlines, shape solve, and contact geometry.";
 
   m.def("limit_step", &dracomancer::limitStep, py::arg("current"), py::arg("target"), py::arg("velocity"),
         py::arg("dt"), py::arg("max_step"), "Limit each joint using elapsed time.");
@@ -113,9 +113,7 @@ PYBIND11_MODULE(_kernel, m)
             out["status"] = result.ok ? "success" : "timeout";
             return out;
           },
-          py::arg("target"), py::arg("previous"), py::arg("initial") = py::none())
-      .def("mapping_jacobian", &ShapeMapping::mappingJacobian, py::arg("human"), py::arg("previous"),
-           py::arg("nominal") = py::none());
+          py::arg("target"), py::arg("previous"), py::arg("initial") = py::none());
 
   py::class_<ContactTree>(m, "ContactTree")
       .def(py::init(
@@ -147,12 +145,5 @@ PYBIND11_MODULE(_kernel, m)
       .def(
           "point_pose", [](const ContactTree& tree, const VectorX& positions, int link, const Vector3& point)
           { return Eigen::Matrix4d(tree.pointPose(positions, link, point).matrix()); },
-          py::arg("positions"), py::arg("link"), py::arg("point"))
-      .def(
-          "jacobian",
-          [](const ContactTree& tree, const VectorX& positions, const std::vector<int>& columns, int link,
-             const Vector3& point, const std::optional<std::pair<int, Vector3>>& anchor)
-          { return tree.jacobian(positions, columns, link, point, anchor); },
-          py::arg("positions"), py::arg("columns"), py::arg("link"), py::arg("point"),
-          py::arg("anchor") = py::none());
+          py::arg("positions"), py::arg("link"), py::arg("point"));
 }

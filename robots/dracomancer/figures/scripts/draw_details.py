@@ -79,38 +79,7 @@ def pose():
     return fig
 
 
-def feedback():
-    fig = diagrams.Diagram(91)
-    fig.block(2, 3, 33, 15, "Shape State", kind="signal")
-    fig.block(2, 25, 33, 15, "Contact Wrench", kind="signal", dashed=True)
-    fig.block(41, 3, 34, 15, "Mapping Jacobian")
-    fig.block(41, 25, 34, 15, "Contact Geometry", detail="Frame and Jacobian", dashed=True)
-    fig.block(83, 3, 32, 15, "Constraint Torque", detail="Shape error and damping")
-    fig.block(83, 25, 32, 15, "Contact Torque", dashed=True)
-    fig.block(123, 3, 31, 37, "Sum and Limit", detail="Magnitude and slew rate")
-    fig.flow((33.7, 10.5), (41, 10.5))
-    fig.flow((33.7, 32.5), (41, 32.5), dashed=True)
-    fig.flow((75, 10.5), (83, 10.5))
-    fig.flow((75, 32.5), (83, 32.5), dashed=True)
-    fig.flow((78, 10.5), (78, 27.5), (83, 27.5), dashed=True)
-    fig.flow((115, 10.5), (123, 10.5))
-    fig.flow((115, 32.5), (123, 32.5), dashed=True)
-
-    fig.block(111, 47, 43, 29, "Output\nReady?", kind="decision")
-    fig.block(62, 54, 39, 15, "Current Conversion")
-    fig.block(2, 54, 45, 15, "Joint Actuators", kind="hardware", icon="arm", inline_icon=True)
-    fig.block(113, 81, 39, 9, "Torque Off")
-    fig.flow((138.5, 40), (138.5, 45), (132.5, 45), (132.5, 47))
-    fig.flow((111, 61.5), (101, 61.5))
-    fig.flow((62, 61.5), (47, 61.5))
-    fig.flow((132.5, 76), (132.5, 81))
-    fig.label(106, 57.5, "Yes", size=8.5)
-    fig.label(136, 78.5, "No", size=8.5, align="left")
-    fig.label(2, 81, "Dashed lines mark optional contact feedback.", size=8.5, align="left")
-    return fig
-
-
-FIGURES = {"direct_map": direct, "shape_map": shape, "pose_control": pose, "haptic_detail": feedback}
+FIGURES = {"direct_map": direct, "shape_map": shape, "pose_control": pose}
 
 
 def main():

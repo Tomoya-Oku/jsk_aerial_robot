@@ -1,7 +1,7 @@
 """Contact wrench inputs, reference-frame transformations and robot kinematics.
 
-URDF parsing stays here; the whole-robot FK, CoG-relative point pose and the
-finite-difference contact Jacobian run in retarget._kernel.ContactTree.
+URDF parsing stays here. Whole-robot FK and CoG-relative point poses
+run in retarget._kernel.ContactTree.
 """
 import xml.etree.ElementTree as ET
 from collections import deque
@@ -101,32 +101,6 @@ class ContactModel:
         if point.shape != (3,) or not np.all(np.isfinite(point)):
             raise ValueError("point must contain three finite coordinates")
         return self.native.point_pose(self.positions(positions), self.link_index[link], point)
-
-    def tip_pose(self, positions):
-        return self.point_pose(positions, self.tip)
-
-    def jacobian(self, positions, names, point=(0., 0., 0.), anchor=None, link=None):
-        """Internal or anchored contact Jacobian, at one nominal configuration.
-
-        Thesis eq:anchored-jacobian: fixed base orientation makes base
-        compensation a pure translation, so subtract the anchor's linear
-        Jacobian. The angular contact rows are unchanged.
-        """
-        missing = self.required_joints - positions.keys()
-        if missing:
-            raise ValueError("missing robot joints: " + ", ".join(sorted(missing)))
-        link = self.tip if link is None else link
-        absent = [name for name in names if name not in positions]
-        if absent:
-            raise KeyError(absent[0])
-        point = np.asarray(point, dtype=float)
-        if point.shape != (3,) or not np.all(np.isfinite(point)):
-            raise ValueError("point must contain three finite coordinates")
-        native_anchor = None
-        if anchor is not None:
-            native_anchor = (self.link_index[anchor['link']], vector(anchor['xyz'], 3))
-        return self.native.jacobian(self.positions(positions), [self.movable_index[n] for n in names],
-                                    self.link_index[link], point, native_anchor)
 
     def wrench_in_fc(self, positions, wrench, link=None):
         rotation_fc_tip = self.point_pose(positions,self.tip if link is None else link)[:3, :3]

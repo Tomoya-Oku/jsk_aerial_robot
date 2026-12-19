@@ -1,7 +1,6 @@
 // Heavy numerical parts of the Python retarget package (scripts/retarget/).
 // Python parses URDF/YAML and validates configuration; these classes run the
-// per-cycle FK, centerline sampling, shape solve, and finite-difference
-// Jacobians that dominate the shape controller and haptic feedback budgets.
+// per-cycle FK, centerline sampling, and shape solve.
 #pragma once
 
 #include <Eigen/Geometry>
@@ -42,34 +41,6 @@ Eigen::Isometry3d forward(const Chain& chain, const double* q, Points* points = 
 
 // Equal arc-length samples of a polyline, (p - reference) / length rotated by `rotation`.
 Shape sampleCenterline(const Points& points, const Matrix3& rotation, const Vector3& reference, int samples);
-
-// Central finite differences of a vector function, with the same checks as
-// retarget.shape.finite_jacobian (the base value is evaluated and validated).
-template <typename Function>
-Eigen::MatrixXd finiteJacobian(Function function, const VectorX& position, double step)
-{
-  if (!position.allFinite())
-    throw std::invalid_argument("position must be a finite vector");
-  if (!std::isfinite(step) || step <= 0.)
-    throw std::invalid_argument("step must be positive and finite");
-  const VectorX base = function(position);
-  if (!base.allFinite())
-    throw std::invalid_argument("mapping must return a finite vector");
-  Eigen::MatrixXd result(base.size(), position.size());
-  for (Eigen::Index column = 0; column < position.size(); ++column)
-  {
-    VectorX plus = position, minus = position;
-    plus[column] += step;
-    minus[column] -= step;
-    const VectorX high = function(plus), low = function(minus);
-    if (high.size() != base.size() || low.size() != base.size())
-      throw std::invalid_argument("mapping output size changed");
-    result.col(column) = (high - low) / (2. * step);
-  }
-  if (!result.allFinite())
-    throw std::invalid_argument("mapping derivative is not finite");
-  return result;
-}
 
 // Operator arm(s): torso + shoulder/elbow/wrist/hand (single) or
 // first hand -> shoulders -> second hand (bimanual; Python passes right, left).
@@ -145,9 +116,6 @@ public:
   Shape humanShape(const VectorX& q) const { return human_.shape(q); }
   Shape dragonShape(const Vector6& q) const;
   SolveResult solve(const Shape& target, const Vector6& previous, const std::optional<Vector6>& initial) const;
-  // d(q_robot)/d(q_human) with frozen history and a common warm start.
-  Eigen::MatrixXd mappingJacobian(const VectorX& human, const Vector6& previous,
-                                  std::optional<Vector6> nominal) const;
   const HumanShape& human() const { return human_; }
 
 private:
@@ -182,10 +150,6 @@ public:
   ContactTree(int links, int fc, std::vector<TreeJoint> joints, std::vector<Mass> masses, int movable);
   std::vector<Eigen::Isometry3d> transforms(const VectorX& positions) const;
   Eigen::Isometry3d pointPose(const VectorX& positions, int link, const Vector3& point) const;
-  // Rows: FC-axis linear displacement relative to the CoG (minus the anchor
-  // point when anchored), then the infinitesimal rotation.
-  Eigen::MatrixXd jacobian(const VectorX& positions, const std::vector<int>& columns, int link, const Vector3& point,
-                           std::optional<std::pair<int, Vector3>> anchor) const;
 
 private:
   int links_, fc_, movable_;

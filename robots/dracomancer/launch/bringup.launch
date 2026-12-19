@@ -96,6 +96,5 @@
           args="-d $(find dracomancer)/config/visualization/dracomancer.rviz"/>
   </group>
 
-  <!-- Control runs separately: shape.launch (shape), pose.launch (sticks), haptics.launch (force feedback).
-       teleop.launch starts the three together. The driver and the panel follow /<robot_ns>/haptic_feedback. -->
+  <!-- teleop.launch starts shape.launch (shape) and pose.launch (sticks) together. -->
 </launch>

@@ -55,9 +55,8 @@ class Diagram:
         self.axes.text(x, y, text, fontsize=size, color="black", ha=align, va="center",
                        fontweight="bold" if bold else "normal", linespacing=1.15, zorder=4)
 
-    def frame(self, x, y, width, height, *, kind="process", dashed=False, line_width=0.8):
-        style = dict(linewidth=line_width, edgecolor="black", facecolor="white",
-                     linestyle="--" if dashed else "-")
+    def frame(self, x, y, width, height, *, kind="process", line_width=0.8):
+        style = dict(linewidth=line_width, edgecolor="black", facecolor="white")
         if kind == "hardware":
             patch = FancyBboxPatch((x, y), width, height, boxstyle="round,pad=0,rounding_size=2", **style)
         elif kind == "signal":
@@ -83,9 +82,9 @@ class Diagram:
             self.axes.add_patch(Circle((x + scale * px, y + scale * py), scale * radius,
                                        edgecolor="black", facecolor="white", linewidth=0.85, zorder=5))
 
-    def block(self, x, y, width, height, title, *, detail="", kind="process", dashed=False,
+    def block(self, x, y, width, height, title, *, detail="", kind="process",
               icon=None, inline_icon=False):
-        self.frame(x, y, width, height, kind=kind, dashed=dashed)
+        self.frame(x, y, width, height, kind=kind)
         center_x, center_y = x + width / 2, y + height / 2
         if inline_icon:
             self.icon(icon, x + 6, center_y, scale=0.8)
@@ -98,10 +97,10 @@ class Diagram:
             if detail:
                 self.label(center_x, center_y + 2.6, detail, size=8.5)
 
-    def flow(self, *points, dashed=False, both=False):
+    def flow(self, *points, both=False):
         self.axes.add_patch(FancyArrowPatch(
             path=PlotPath(points), arrowstyle="<|-|>" if both else "-|>",
-            mutation_scale=8, linewidth=1.05, linestyle="--" if dashed else "-",
+            mutation_scale=8, linewidth=1.05,
             color="black", joinstyle="round", zorder=3,
         ))
 
@@ -111,20 +110,17 @@ class Diagram:
 
 
 def overview():
-    fig = Diagram(52)
+    fig = Diagram(42)
     fig.block(2, 3, 28, 23, "Operator", kind="actor", icon="operator")
     fig.block(39, 3, 32, 23, "Device", kind="hardware", icon="device")
     fig.block(80, 3, 36, 23, "Teleoperation\nControl")
     fig.block(125, 3, 29, 23, "Robot", kind="hardware", icon="robot")
-    fig.flow((29.6, 12), (39, 12))
-    fig.flow((39, 19), (28.9, 19), dashed=True)
+    fig.flow((29.6, 14.5), (39, 14.5))
     for start in (71, 116):
         fig.flow((start, 14.5), (start + 9, 14.5))
 
-    fig.flow((98, 26), (98, 36), (55, 36), (55, 26), dashed=True)
-    fig.label(76.5, 32, "Optional haptic feedback")
-    fig.flow((139.5, 26), (139.5, 48), (16, 48), (16, 26))
-    fig.label(77, 44, "Visual feedback")
+    fig.flow((139.5, 26), (139.5, 38), (16, 38), (16, 26))
+    fig.label(77, 34, "Visual feedback")
     return fig
 
 
@@ -183,30 +179,6 @@ def forward():
     return fig
 
 
-def haptics():
-    fig = Diagram(72)
-    fig.block(2, 3, 38, 15, "Shape State", kind="signal")
-    fig.block(2, 24, 38, 15, "Contact Wrench", kind="signal", dashed=True)
-    fig.block(50, 3, 48, 15, "Constraint Feedback")
-    fig.block(50, 24, 48, 15, "Contact Feedback", dashed=True)
-    fig.block(108, 3, 46, 36, "Sum and Limit Torque")
-    fig.flow((38.7, 10.5), (50, 10.5))
-    fig.flow((98, 10.5), (108, 10.5))
-    fig.flow((44, 10.5), (44, 27), (50, 27), dashed=True)
-    fig.flow((38.7, 31.5), (50, 31.5), dashed=True)
-    fig.flow((98, 31.5), (108, 31.5), dashed=True)
-
-    fig.block(108, 47, 46, 16, "Device Driver")
-    fig.block(50, 47, 48, 16, "Joint Actuators", kind="hardware", icon="arm", inline_icon=True)
-    fig.block(5, 44, 30, 22, "Operator", kind="actor", icon="operator")
-    fig.flow((131, 39), (131, 47))
-    fig.flow((108, 55), (98, 55))
-    fig.flow((50, 55), (35, 55))
-    fig.label(42.5, 51.5, "Torque", size=8.5)
-    fig.label(2, 69.5, "The dashed contact path is disabled by default.", size=8.5, align="left")
-    return fig
-
-
 def configure_fonts():
     for weight in ("normal", "bold"):
         findfont(FontProperties(family=FONT, weight=weight), fallback_to_default=False)
@@ -222,7 +194,7 @@ def main():
     configure_fonts()
     args.output.mkdir(parents=True, exist_ok=True)
     for name, draw in (("overview", overview), ("hardware", hardware),
-                       ("forward", forward), ("haptics", haptics)):
+                       ("forward", forward)):
         draw().save(args.output / f"{name}.svg")
 
 

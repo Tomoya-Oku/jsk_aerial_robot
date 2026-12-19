@@ -1,6 +1,4 @@
 // Ports of the per-cycle computations in scripts/retarget/{shape,contacts}.py.
-// Each function keeps the Python semantics (checks, tolerances, iteration
-// order) so the shape controller and haptic feedback behave the same.
 #include "retarget.h"
 
 #include <Eigen/LU>
@@ -310,26 +308,6 @@ SolveResult ShapeMapping::solve(const Shape& target, const Vector6& previous,
   return SolveResult{q, r.norm(), seconds, n, ok};
 }
 
-Eigen::MatrixXd ShapeMapping::mappingJacobian(const VectorX& human, const Vector6& previous,
-                                              std::optional<Vector6> nominal) const
-{
-  if (!nominal)
-  {
-    const auto result = solve(humanShape(human), previous, std::nullopt);
-    if (!result.ok)
-      throw std::invalid_argument("nominal shape mapping unavailable");
-    nominal = result.q;
-  }
-  const auto reference = [&](const VectorX& value) -> VectorX
-  {
-    const auto result = solve(humanShape(value), previous, nominal);
-    if (!result.ok)
-      throw std::invalid_argument("perturbed shape mapping unavailable");
-    return result.q;
-  };
-  return finiteJacobian(reference, human, config_.difference_step);
-}
-
 ContactTree::ContactTree(int links, int fc, std::vector<TreeJoint> joints, std::vector<Mass> masses, int movable)
   : links_(links), fc_(fc), movable_(movable), joints_(std::move(joints)), masses_(std::move(masses)), total_mass_(0.)
 {
@@ -378,37 +356,5 @@ Eigen::Isometry3d ContactTree::pointPose(const VectorX& positions, int link, con
   pose.translation() += pose.linear() * point;
   pose.translation() -= fc_inverse * cog;
   return pose;
-}
-
-Eigen::MatrixXd ContactTree::jacobian(const VectorX& positions, const std::vector<int>& columns, int link,
-                                      const Vector3& point, std::optional<std::pair<int, Vector3>> anchor) const
-{
-  // Thesis eq:anchored-jacobian: fixed base orientation makes base
-  // compensation a pure translation, so subtract the anchor's linear
-  // Jacobian. The angular contact rows are unchanged.
-  const Matrix3 base_rotation = pointPose(positions, link, point).linear();
-  VectorX position(columns.size());
-  for (std::size_t k = 0; k < columns.size(); ++k)
-  {
-    if (columns[k] < 0 || columns[k] >= movable_)
-      throw std::invalid_argument("invalid Jacobian joint");
-    position[k] = positions[columns[k]];
-  }
-  const auto displacement = [&](const VectorX& value) -> VectorX
-  {
-    VectorX values = positions;
-    for (std::size_t k = 0; k < columns.size(); ++k)
-      values[columns[k]] = value[k];
-    Eigen::Isometry3d pose = pointPose(values, link, point);
-    if (anchor)
-      pose.translation() -= pointPose(values, anchor->first, anchor->second).translation();
-    const Matrix3 delta = pose.linear() * base_rotation.transpose();
-    // Infinitesimal spatial rotation expressed in the FC orientation.
-    VectorX result(6);
-    result << pose.translation(), .5 * (delta(2, 1) - delta(1, 2)), .5 * (delta(0, 2) - delta(2, 0)),
-        .5 * (delta(1, 0) - delta(0, 1));
-    return result;
-  };
-  return finiteJacobian(displacement, position, 1e-6);
 }
 }  // namespace dracomancer::retarget

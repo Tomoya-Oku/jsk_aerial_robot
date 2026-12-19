@@ -33,7 +33,7 @@ catkin_package(CATKIN_DEPENDS roscpp roslib rospy rosgraph_msgs std_msgs sensor_
   geometry_msgs nav_msgs std_srvs controller_manager_msgs aerial_robot_model
   aerial_robot_msgs dragon message_runtime pluginlib)
 include_directories(${catkin_INCLUDE_DIRS} ${EIGEN3_INCLUDE_DIRS} ${GAZEBO_INCLUDE_DIRS})
-# Actuator output lock for the direct driver; Python uses scripts/retarget/output_lock.py.
+# Actuator output lock for the direct driver.
 add_library(output_lock STATIC src/control/output_lock.cpp)
 target_link_libraries(output_lock OpenSSL::Crypto)
 # Heavy retargeting numerics for scripts/retarget/, imported as retarget._kernel.
@@ -75,7 +75,6 @@ catkin_install_python(PROGRAMS
   scripts/device/centerline.py
   scripts/device/joystick_view.py
   scripts/device/panel.py
-  scripts/haptics/feedback.py
   scripts/simulation/scenario.py
   scripts/teleop/control_shape.py scripts/teleop/control_position.py scripts/teleop/control_attitude.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

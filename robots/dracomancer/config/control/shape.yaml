@@ -69,16 +69,6 @@ shape:
   max_iterations: 1
   time_budget: 0.020
 
-# Output is opt-in via enable_haptics. These are simulation tuning values,
-# not measured safe torque limits. direct.py still requires explicit per-axis ARM.
-haptics:
-  contact_gain: 0.0
-  safety_gain: 1.0
-  stiffness: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
-  damping: 0.01
-  max_torque: 0.1
-  max_torque_rate: 0.5
-
 navigation:
   linear_scale: [0.3, 0.3]
   angular_scale: [0.3, 0.3]

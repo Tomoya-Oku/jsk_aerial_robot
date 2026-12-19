@@ -22,7 +22,7 @@ OutputLock::OutputLock(const std::vector<std::string>& topics, std::string maste
   {
     for (const auto& topic : unique)
     {
-      // Use the same lock identity for the native driver and Python haptics.
+      // Lock each actuator endpoint independently for this ROS master.
       const std::string key = master + '\n' + topic;
       unsigned char hash[SHA256_DIGEST_LENGTH];
       SHA256(reinterpret_cast<const unsigned char*>(key.data()), key.size(), hash);
@@ -35,7 +35,7 @@ OutputLock::OutputLock(const std::vector<std::string>& topics, std::string maste
       if (fd >= 0)
         descriptors_.push_back(fd);
       if (fd < 0 || flock(fd, LOCK_EX | LOCK_NB) != 0)
-        throw std::runtime_error("Haptic output already owned or unavailable: " + topic);
+        throw std::runtime_error("Actuator output already owned or unavailable: " + topic);
     }
   }
   catch (...)

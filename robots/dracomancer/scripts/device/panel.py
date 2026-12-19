@@ -12,7 +12,7 @@ from python_qt_binding.QtCore import QTimer, Signal
 from python_qt_binding.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QTabWidget, QTableWidget, QTableWidgetItem, QCheckBox, QDoubleSpinBox)
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool, String
+from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 
 
@@ -36,10 +36,6 @@ class Panel(QWidget):
         self.last_status = 0.0
         self.torque_backend = False
         self.available = dict.fromkeys(self.names, True)
-        # The hardware driver reports its torque source (haptic_feedback) in control/status,
-        # and the panel follows it at runtime: HOLD for haptic torque or manual torque.
-        self.haptic_feedback = False
-        self.hold_pub = rospy.Publisher('control/haptics_hold', Bool, queue_size=1)
         self.torque_pub = rospy.Publisher('torque_cmd', JointState, queue_size=1)
         self.status_sub = rospy.Subscriber('control/status', String, lambda m: self.feedback.emit(m.data), queue_size=1)
         self.feedback.connect(self.status)
@@ -52,9 +48,11 @@ class Panel(QWidget):
         tabs.addTab(self.angles, 'Angles [rad]')
         torque = QWidget()
         torque_layout = QVBoxLayout(torque)
-        self.operation = QLabel()
-        torque_layout.addWidget(self.operation)
+        torque_layout.addWidget(QLabel(
+            'Select torque mode, enter Nm, then HOLD Apply. Release sends zero.\n'
+            'Zero torque does not hold the arm against gravity.'))
         self.table = QTableWidget(len(self.names), 3)
+        self.table.setHorizontalHeaderLabels(['Joint', 'Torque mode', 'Command [Nm]'])
         self.checks, self.values = {}, {}
         limit = float(rospy.get_param('max_torque', 2.0))
         for row, name in enumerate(self.names):
@@ -71,7 +69,7 @@ class Panel(QWidget):
             self.checks[name], self.values[name] = check, value
         self.table.resizeColumnsToContents()
         torque_layout.addWidget(self.table)
-        self.apply = QPushButton()
+        self.apply = QPushButton('HOLD to apply selected torque')
         self.apply.setEnabled(False)
         self.apply.released.connect(self.zero)
         torque_layout.addWidget(self.apply)
@@ -79,7 +77,6 @@ class Panel(QWidget):
         self.stop_button.clicked.connect(self.zero)
         torque_layout.addWidget(self.stop_button)
         tabs.addTab(torque, 'Torque [Nm]')
-        self.set_haptic(False)
         layout.addWidget(tabs)
         self.resize(950, 760)
         self.timer = QTimer(self)
@@ -87,20 +84,6 @@ class Panel(QWidget):
         self.timer.start(50)
         # Reuse the existing ROS angle publisher without blocking the Qt event loop.
         threading.Thread(target=self.publish_angles, daemon=True).start()
-
-    def set_haptic(self, haptic):
-        """Switch the torque tab between manual torque and haptic feedback."""
-        if haptic != self.haptic_feedback:
-            self.zero(request_stop=False)
-        self.haptic_feedback = haptic
-        operation = ('Select the joints and HOLD for force feedback. Release to stop.'
-                     if haptic else
-                     'Select torque mode, enter Nm, then HOLD Apply. Release sends zero.')
-        self.operation.setText(operation + '\nZero torque does not hold the arm against gravity.')
-        self.table.setHorizontalHeaderLabels(['Joint', 'Torque mode', 'Feedback [Nm]' if haptic else 'Command [Nm]'])
-        for value in self.values.values():
-            value.setReadOnly(haptic)
-        self.apply.setText('HOLD for force feedback' if haptic else 'HOLD to apply selected torque')
 
     def publish_angles(self):
         try:
@@ -138,12 +121,9 @@ class Panel(QWidget):
         hardware = data['backend'] == 'spinal_direct'
         self.torque_backend = data['backend'] in ('gazebo', 'spinal_direct')
         self.available = data.get('available', dict.fromkeys(self.names, True))
-        if hardware and bool(data.get('haptic_feedback', False)) != self.haptic_feedback:
-            self.set_haptic(bool(data.get('haptic_feedback', False)))
         if hardware:
-            source = 'computed force feedback' if self.haptic_feedback else 'manual torque'
             self.notice.setText('Spinal direct UART: angles read-only. Checkbox prepares mode 0.\n'
-                                f'HOLD enables {source}. Release/zero requests torque OFF.')
+                                'HOLD enables manual torque. Release/zero requests torque OFF.')
         elif self.torque_backend:
             self.notice.setText('Gazebo: simulated joint torque [Nm].')
         else:
@@ -163,8 +143,6 @@ class Panel(QWidget):
             if hardware and name in data.get('max_torque_by_joint', {}):
                 limit = data['max_torque_by_joint'][name]
                 self.values[name].setRange(-limit, limit)
-                if self.haptic_feedback:
-                    self.values[name].setValue(data['commanded_torque'][name])
         self.angles.update_sliders()
 
     def tick(self):
@@ -174,9 +152,7 @@ class Panel(QWidget):
         self.apply.setEnabled(healthy and self.torque_backend and not self.pending)
         if not healthy:
             self.notice.setText('Controller status missing; torque commands stopped.')
-        if self.apply.isEnabled() and self.apply.isDown() and self.haptic_feedback:
-            self.hold_pub.publish(True)
-        elif self.apply.isEnabled() and self.apply.isDown():
+        if self.apply.isEnabled() and self.apply.isDown():
             msg = JointState()
             msg.header.stamp = rospy.Time.now()
             msg.name = [n for n in self.names if self.mode[n]]
@@ -186,14 +162,11 @@ class Panel(QWidget):
             self.close()
 
     def zero(self, _checked=False, request_stop=True):
-        if self.haptic_feedback:
-            self.hold_pub.publish(False)
-        else:
-            msg = JointState()
-            msg.header.stamp = rospy.Time.now()
-            msg.name = [n for n in self.names if self.mode[n]]
-            msg.effort = [0.0]*len(msg.name)
-            self.torque_pub.publish(msg)
+        msg = JointState()
+        msg.header.stamp = rospy.Time.now()
+        msg.name = [n for n in self.names if self.mode[n]]
+        msg.effort = [0.0]*len(msg.name)
+        self.torque_pub.publish(msg)
         # Works even if a different ROS client issued the previous effort command.
         def call():
             try:

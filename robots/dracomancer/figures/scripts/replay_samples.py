@@ -25,8 +25,7 @@ The shape command path of control_shape.py is reproduced without ROS:
 40 Hz loop; every 4th cycle (10 Hz) one production solve (shape.yaml:
 max_iterations, time_budget) from the previous rate-limited command; every
 cycle limit_step() with min(max_joint_velocity, URDF velocity) and max_step;
-start at the startup pose [0, pi/2] * 3. The feasibility gate (ROS service)
-and haptics are NOT simulated.
+start at the startup pose [0, pi/2] * 3. The feasibility gate (ROS service) is not simulated.
 
 Each N run is compared with the N_REF run (~ continuous) at the settled end of
 every segment (the timelines differ because the waits differ):
@@ -494,7 +493,7 @@ def main():
                  % (S.HUMAN_COORDINATES, A.DEVICE_ROM_DEG.tolist()))
         fp.write("settled: centerline change < %g %% of length over %g s (timeout %g s)\n"
                  % (args.settle_tol, args.settle_window, args.timeout))
-        fp.write("loop %g Hz, velocity limit %s rad/s, max_step %g; feasibility gate and haptics: not simulated\n"
+        fp.write("loop %g Hz, velocity limit %s rad/s, max_step %g; feasibility gate: not simulated\n"
                  % (RATE, np.round(velocity, 3).tolist(), max_step))
         fp.write("".join(line + "\n" for line in notes))
         fp.write("criterion: p95 settled shift AND free-end displacement <= %g %% (%.1f mm)"

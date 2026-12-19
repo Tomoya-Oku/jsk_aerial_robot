@@ -1,1 +1,1 @@
-"""Human-to-DRAGON retargeting: shape mapping, contacts, rotations, and output ownership."""
+"""Human-to-DRAGON retargeting: shape mapping, contacts, and rotations."""
