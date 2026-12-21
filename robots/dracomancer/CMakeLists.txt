@@ -75,6 +75,7 @@ catkin_install_python(PROGRAMS
   scripts/device/centerline.py
   scripts/device/joystick_view.py
   scripts/device/panel.py
+  scripts/simulation/haptics.py
   scripts/simulation/scenario.py
   scripts/teleop/control_shape.py scripts/teleop/control_position.py scripts/teleop/control_attitude.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

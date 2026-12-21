@@ -20,7 +20,7 @@
 | `config/control/` | 形状写像・操作の設定（`shape.yaml`）、DRAGON 依存の可行性・安全閾値（`safety.yaml`） |
 | `config/simulation/` | Gazebo のコントローラ設定 |
 | `config/visualization/` | RViz・PlotJuggler の表示設定 |
-| `launch/` | 起動ファイル（機器側の `bringup`、操作一式の `teleop`、形状写像の `shape`、スティック操作の `pose`、地上デモの `shape_demo`、別 PC 表示の `view`）と起動構成図 `system.svg` |
+| `launch/` | 起動ファイル（機器側の `bringup`、力覚テストの `haptics`、操作一式の `teleop`、形状写像の `shape`、スティック操作の `pose`、地上デモの `shape_demo`、別 PC 表示の `view`）と起動構成図 `system.svg` |
 | `src/device/` | Spinal 直結制御、計測プレビュー、サーボ監視、ジョイスティック入力・校正の C++ ノード |
 | `src/control/` | 出力排他と角速度制限の C++ 基礎機能 |
 | `src/feasibility/` | 候補形状の可行性を評価する ROS サービス |
@@ -29,7 +29,7 @@
 | `src/simulation/` | viewer／Gazebo の関節制御と壁接触プラグイン |
 | `scripts/device/` | 関節操作 GUI、中心線と左右スティック入力の表示 |
 | `scripts/teleop/` | DRAGON の関節角・位置・姿勢の操作 |
-| `scripts/simulation/` | 地上デモの軌道、フラフープの RViz 表示と接触ログ |
+| `scripts/simulation/` | 力覚テスト画面（`haptics.py`）、地上デモの軌道、フラフープの RViz 表示と接触ログ |
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・回転変換） |
 | `srv/` | 形状可行性サービスの定義 |
 | `figures/scripts/` | オフラインの作図と `launch/system.svg` の生成。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成。`--poses 234 648 400` で `static.npz` の指定行（1始まり）を設定中の N で描画し、姿勢間は表示用に補間。`--flight flight.csv` で飛行中の計測値を使用 |
@@ -57,6 +57,8 @@ source devel/setup.bash
 ```bash
 # RViz と角度スライダ（Gazebo 上で操作する場合は backend:=gazebo）
 roslaunch dracomancer bringup.launch
+# 力覚テスト単独起動（静力学計算のみ、bringup 不要）
+roslaunch dracomancer haptics.launch simulation:=true
 # DRAGON の地上形状操作デモ
 roslaunch dracomancer shape_demo.launch
 # DRAGON の遠隔操作：DRAGON（ワールドは worldtype で選ぶ）、Dracomancer（viewer）、操作一式
@@ -70,6 +72,9 @@ rosrun dracomancer scenario.py hoops _world:=hula_hoop
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false tps_mode:=true
 roslaunch dracomancer teleop.launch hardware:=false tps_mode:=true
 ```
+
+- 力覚テストは左右の腕ごとに入力方式を選ぶ。`Hand wrench` では手先（`shape.yaml` の各腕の末端点）に作用する力とモーメントを world 座標（+X 右、+Y 前、+Z 上）で入力し、関節角（°）に応じたトルクを Jᵀw で計算する。`Servo torque` では各軸のトルクを数値またはバーのドラッグで指定する。
+- 各軸の上限は `joints.yaml` の `max_torque`（既定 ±2 N·m）。超過時はバーを赤で表示する。`Zero all loads` で両腕の負荷をゼロにする。角度と制限後のトルクは変更時に `/dracomancer/haptics/joint_states` にのみ配信する。実機や Gazebo への指令は送らない。
 
 実機:
 
@@ -114,6 +119,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | 引数 | Launch | 既定値 | 用途 |
 | --- | --- | --- | --- |
 | `backend` | bringup | `viewer` | 機器側の構成（`viewer` / `gazebo` / `hardware` / `preview`） |
+| `simulation` | haptics | `true` | 力覚テスト画面を起動。`false` では何も起動しない |
 | `robot_ns` | bringup・shape・view | `dracomancer` | Dracomancer の名前空間 |
 | `device_ns` | pose | `dracomancer` | Dracomancer の名前空間 |
 | `target_ns` | shape | `dragon` | DRAGON の名前空間（pose では `robot_ns`） |
@@ -166,7 +172,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `config/control/` | Shape mapping and teleoperation settings (`shape.yaml`), DRAGON-dependent feasibility and safety thresholds (`safety.yaml`) |
 | `config/simulation/` | Gazebo controller settings |
 | `config/visualization/` | RViz and PlotJuggler layouts |
-| `launch/` | Launch files (`bringup` for the device, `teleop` for the control set, `shape` for shape mapping, `pose` for stick control, `shape_demo` for the ground demo, `view` for a remote display) and the launch diagram `system.svg` |
+| `launch/` | Launch files (`bringup` for the device, `haptics` for static tests, `teleop` for the control set, `shape` for shape mapping, `pose` for stick control, `shape_demo` for the ground demo, `view` for a remote display) and the launch diagram `system.svg` |
 | `src/device/` | C++ nodes for direct Spinal control, measurement preview, servo monitoring, and joystick input and calibration |
 | `src/control/` | C++ core: output ownership and joint rate limits |
 | `src/feasibility/` | ROS service that evaluates the feasibility of candidate shapes |
@@ -175,7 +181,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
 | `scripts/device/` | Joint panel GUI, centerline and dual-stick displays |
 | `scripts/teleop/` | DRAGON joint, position, and attitude control |
-| `scripts/simulation/` | Ground demo trajectories, and hula-hoop RViz display and contact logs |
+| `scripts/simulation/` | Haptics test window (`haptics.py`), ground demo trajectories, hula-hoop RViz display and contact logs |
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, rotations) |
 | `srv/` | Shape feasibility service definition |
 | `figures/scripts/` | Offline plots and the `launch/system.svg` generator. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--poses 234 648 400` for one-based rows from `static.npz` at the configured N with display-only transitions, or `--flight flight.csv` for simulated flight measurements. |
@@ -203,6 +209,8 @@ Simulation:
 ```bash
 # RViz and joint sliders (backend:=gazebo to operate in Gazebo)
 roslaunch dracomancer bringup.launch
+# Standalone static haptics test (no bringup required)
+roslaunch dracomancer haptics.launch simulation:=true
 # Ground-based DRAGON shape demo
 roslaunch dracomancer shape_demo.launch
 # DRAGON teleoperation: DRAGON (choose the world with worldtype), Dracomancer (viewer), and the control set
@@ -216,6 +224,9 @@ rosrun dracomancer scenario.py hoops _world:=hula_hoop
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false tps_mode:=true
 roslaunch dracomancer teleop.launch hardware:=false tps_mode:=true
 ```
+
+- Select each arm's input independently. In `Hand wrench`, enter the force and moment at the hand point (last point for that arm in `shape.yaml`) in world axes (+X right, +Y forward, +Z up). Joint angles (degrees) determine the torques via Jᵀw. In `Servo torque`, type individual torques or drag the bars.
+- Each joint is clipped to `max_torque` in `joints.yaml` (default ±2 N·m). Red bars indicate clipping. `Zero all loads` clears both arms. Changes publish angles and bounded torques only on `/dracomancer/haptics/joint_states`. No commands are sent to hardware or Gazebo.
 
 Hardware:
 
@@ -260,6 +271,7 @@ Configuration paths are relative to the package.
 | Argument | Launch | Default | Use |
 | --- | --- | --- | --- |
 | `backend` | bringup | `viewer` | Device setup (`viewer` / `gazebo` / `hardware` / `preview`) |
+| `simulation` | haptics | `true` | Open the haptics test window. `false` starts no nodes |
 | `robot_ns` | bringup, shape, view | `dracomancer` | Dracomancer namespace |
 | `device_ns` | pose | `dracomancer` | Dracomancer namespace |
 | `target_ns` | shape | `dragon` | DRAGON namespace (`robot_ns` in pose) |

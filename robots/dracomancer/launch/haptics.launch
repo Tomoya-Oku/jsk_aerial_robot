@@ -1,0 +1,10 @@
+<launch>
+  <arg name="simulation" default="true" doc="Open the static haptics simulator. False starts no nodes."/>
+  <node if="$(arg simulation)" pkg="dracomancer" type="haptics.py" ns="dracomancer"
+        name="haptics" required="true" output="screen">
+    <param name="robot_description" command="$(find xacro)/xacro '$(find dracomancer)/urdf/dracomancer.urdf.xacro'"/>
+    <rosparam command="load" file="$(find dracomancer)/config/model/joints.yaml"/>
+    <rosparam command="load" file="$(find dracomancer)/config/device/hardware.yaml"/>
+    <rosparam command="load" file="$(find dracomancer)/config/control/shape.yaml"/>
+  </node>
+</launch>
