@@ -28,8 +28,11 @@ class GripperControl:
                 or min(self.maximum, self.max_vertical) <= 0):
             raise ValueError('positive gripper translation scales and speed limits required')
 
-    def velocity(self, orientation, axes):
+    def velocity(self, orientation, axes, vertical=None):
         velocity = orientation @ self.axes @ (self.linear * np.clip(axes, -1., 1.))
+        # A tilted gripper must never reverse a requested ascent or descent.
+        if vertical is not None:
+            velocity[2] = vertical
         velocity[np.abs(velocity) < 1e-9] = 0.
         # Uniform scaling keeps the command parallel to the stick direction.
         ratio = max(1., np.linalg.norm(velocity) / self.maximum, abs(velocity[2]) / self.max_vertical)
@@ -37,7 +40,7 @@ class GripperControl:
 
 
 class ControlPose:
-    """Convert the right Dracomancer joystick into a DRAGON FlightNav velocity command.
+    """Convert the right stick and both buttons into a DRAGON FlightNav velocity command.
 
     navigation_mode:
         gripper : stick directions follow the right gripper frame (TF).
@@ -57,7 +60,8 @@ class ControlPose:
         self.wait_after_hover = rospy.get_param("~wait_after_hover", 3.0)
         # Stop on stale joystick input by default, matching control_attitude.py.
         self.joy_timeout = float(rospy.get_param("~joy_timeout", 0.1))
-        self.last_joy_time = None
+        self.right_input = None
+        self.left_press = None
 
         self.enabled = self.parse_bool_param(rospy.get_param("~enabled", False), False)
         self.mode_topic = rospy.get_param("~mode_topic", self.device_ns + "/enabled")
@@ -108,8 +112,6 @@ class ControlPose:
             self.xy_vel = self.z_vel = self.linear_speed
         ## Deadzone for Joystick
         self.deadzone = rospy.get_param("~deadzone", 0.05)
-        ## Buffer for latest joystick axes
-        self.latest_axes = None
         self.warned_missing_z_axis = False
         self.robot_pose = None
         self.robot_hovering = False
@@ -156,6 +158,9 @@ class ControlPose:
                                         rospy.get_param('~gripper_tf_timeout', .25))
             self.stick_mode_pub.publish(Bool(False))
         self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Joy, self.joystick_calib_cb, queue_size=1)
+        if self.navigation_mode != 'tps' and self.allow_joystick:
+            left_topic = rospy.get_param('~left_joy_topic', self.device_ns + '/joystick/scaled/left')
+            rospy.Subscriber(left_topic, Joy, self.left_joystick, queue_size=1)
 
         # Logger
         rospy.loginfo("robot_name: %s", self.robot_name)
@@ -185,7 +190,7 @@ class ControlPose:
             self.enabled = enabled
             if not enabled:
                 self.publish_zero_nav()
-            self.latest_axes = None
+            self.right_input = self.left_press = None
 
     def robot_flight_state_cb(self, msg):
         # Only HOVER permits joystick motion; landing must not accept motion.
@@ -216,11 +221,10 @@ class ControlPose:
         return 0.0 if abs(v) < self.deadzone else v
 
     def joystick_calib_cb(self, msg):
-        self.latest_axes = list(msg.axes)
-        self.last_joy_time = time.monotonic()
+        pressed = bool(msg.buttons) and msg.buttons[0] == 1
+        self.right_input = msg.axes, pressed, time.monotonic()
         if self.navigation_mode == 'tps':
             # Toggle on the rising edge so that holding the press switches only once.
-            pressed = bool(msg.buttons) and msg.buttons[0] == 1
             centered = all(math.isfinite(v) and abs(v) < self.press_tilt for v in msg.axes[:2])
             if pressed and not self.stick_pressed and centered:
                 self.stick_attitude = not self.stick_attitude
@@ -228,21 +232,27 @@ class ControlPose:
                 rospy.loginfo("right stick: %s control", "attitude" if self.stick_attitude else "position")
             self.stick_pressed = pressed
 
-    def gripper_velocity(self, axes):
+    def left_joystick(self, msg):
+        self.left_press = time.monotonic() if msg.buttons and msg.buttons[0] == 1 else None
+
+    def gripper_velocity(self, axes, vertical=None):
         zero = np.zeros(3)
         indices = [self.axis_x, self.axis_y]
         if any(index < 0 or index >= len(axes) or not math.isfinite(axes[index]) for index in indices):
             return zero
         command = [self.get_axis(axes, index) for index in indices]
-        if not any(command):
-            return zero
-
         now = rospy.Time.now()
-        try:
-            velocity = self.gripper.velocity(self.gripper_tf.orientation(now), command)
-        except ValueError as error:
-            rospy.logwarn_throttle(3., '%s input held: %s', self.navigation_mode, str(error))
+        # The buttons always move along world Z, independent of gripper TF.
+        orientation = np.eye(3)
+        if any(command):
+            try:
+                orientation = self.gripper_tf.orientation(now)
+            except ValueError as error:
+                rospy.logwarn_throttle(3., '%s input held: %s', self.navigation_mode, str(error))
+                command = [0., 0.]
+        if not any(command) and not vertical:
             return zero
+        velocity = self.gripper.velocity(orientation, command, vertical)
 
         if self.pos_limit:
             odom = self.anchor_odom
@@ -262,21 +272,32 @@ class ControlPose:
         return velocity
 
     def make_nav_msg(self):
-        axes, received = self.latest_axes, self.last_joy_time
+        right, left_press = self.right_input, self.left_press
+        now = time.monotonic()
+        # Each stick expires independently so a lost right stream cannot latch
+        # ascent or prevent a fresh left press from commanding descent.
+        right_fresh = right is not None and (self.joy_timeout <= 0 or now - right[2] <= self.joy_timeout)
+        down = left_press is not None and (self.joy_timeout <= 0 or now - left_press <= self.joy_timeout)
         # In attitude mode the right stick belongs to control_attitude.py.
-        if (not self.allow_joystick or axes is None or self.stick_attitude or
-                (self.joy_timeout > 0 and (received is None or time.monotonic() - received > self.joy_timeout))):
+        if not self.allow_joystick or self.stick_attitude or not (right_fresh or down):
             self.flight_nav.target_vel_x = 0.0
             self.flight_nav.target_vel_y = 0.0
             self.flight_nav.target_vel_z = 0.0
             return self.flight_nav
 
+        axes = right[0] if right_fresh else (0., 0.)
+        up = right_fresh and right[1]
+        vertical = None
+        if self.navigation_mode != 'tps' and (up or down):
+            vertical = self.z_vel * (int(up) - int(down))
         if self.navigation_mode in ('gripper', 'tps'):
-            world_vec = self.gripper_velocity(axes)
+            world_vec = self.gripper_velocity(axes, vertical)
         else:
+            if vertical is None:
+                vertical = self.get_axis(axes, self.axis_z) * self.z_vel
             body_vec = np.array([self.get_axis(axes, self.axis_x) * self.xy_vel,
                                  self.get_axis(axes, self.axis_y) * self.xy_vel,
-                                 self.get_axis(axes, self.axis_z) * self.z_vel])
+                                 vertical])
             # Use the same total speed limit for diagonal commands in every mode.
             if self.linear_speed is not None:
                 speed = np.linalg.norm(body_vec)
@@ -332,7 +353,7 @@ class ControlPose:
                 self.anchor_reference = self.anchor_last = None
                 if self.pose_active_prev:
                     self.publish_zero_nav()
-                self.latest_axes = None
+                self.right_input = self.left_press = None
                 if not self.enabled:
                     self.wait_flag = False
             self.pose_active_prev = pose_active

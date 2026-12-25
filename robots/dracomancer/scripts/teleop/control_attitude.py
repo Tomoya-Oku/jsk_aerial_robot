@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Integrate stick tilt (and, outside tps, both stick buttons for yaw) into a DRAGON CoG target.
+"""Combine stick tilt and optional operator heading into a DRAGON CoG target.
 
-gripper/legacy: the left stick tilts and the stick presses rotate yaw.
+gripper/legacy: the left stick controls roll and pitch.
 tps: the right stick tilts toward its direction seen from the camera while it is
 switched to attitude control; the left stick and presses belong to the camera.
 """
@@ -13,6 +13,7 @@ import numpy as np
 import rospy
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Joy
+from spinal.msg import Imu
 from std_msgs.msg import Bool, UInt8
 
 from retarget.gripper import GripperTF, joystick_axes
@@ -36,6 +37,7 @@ class ControlAttitude:
         if attitude_mode not in ('gripper', 'tps', 'legacy'):
             raise ValueError('attitude_mode must be gripper, tps or legacy')
         self.tps = attitude_mode == 'tps'
+        self.enable_imu_yaw = not self.tps and rospy.get_param('~enable_imu_yaw', False) is True
         self.gripper_tf = self.camera_tf = None
         if self.tps:
             self.camera_tf = GripperTF(rospy.get_param('~tps_frame', 'tps_camera'),
@@ -65,9 +67,10 @@ class ControlAttitude:
         self.hovering = False
         self.ready_at = None
         self.odom = None
-        self.left_input = None, None
-        self.right_input = None, None
-        self.right_press = None
+        self.joy = None
+        # Capture the first valid samples independently, even before HOVER.
+        # Only restarting this node changes the operator's zero heading.
+        self.imu = self.initial_imu = self.initial_yaw = None
         # Set by control_position.py when the right stick press switches to attitude control.
         self.stick_attitude = False
         self.last_step = self.target = None
@@ -76,10 +79,13 @@ class ControlAttitude:
         self.publisher = rospy.Publisher(robot + '/target_rotation_motion', Odometry, queue_size=1)
         rospy.Subscriber(robot + '/flight_state', UInt8, self.flight_state, queue_size=1)
         rospy.Subscriber(robot + '/uav/cog/odom', Odometry, self.cog_odom, queue_size=1)
-        joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
-        right_joy_topic = rospy.get_param('~right_joy_topic', device + '/joystick/scaled/right')
+        if self.tps:
+            joy_topic = rospy.get_param('~right_joy_topic', device + '/joystick/scaled/right')
+        else:
+            joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
+        if self.enable_imu_yaw:
+            rospy.Subscriber(rospy.get_param('~imu_topic', device + '/imu'), Imu, self.imu_cb, queue_size=1)
         rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
-        rospy.Subscriber(right_joy_topic, Joy, self.right_joystick, queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
         if self.tps:
             rospy.Subscriber(device + '/right_stick_attitude', Bool, self.set_stick_attitude, queue_size=1)
@@ -104,29 +110,69 @@ class ControlAttitude:
                 self.hovering = hovering
                 self.ready_at = None
 
-    def stick(self, msg):
-        """Return ((axes, receipt) or None, press receipt or None) for a Joy message."""
-        received = time.monotonic()
-        pressed = received if msg.buttons and msg.buttons[0] == 1 else None
+    def joystick(self, msg):
         try:
             axes = np.clip(vector(msg.axes[:2], 2), -1., 1.)
         except ValueError:
-            return None, pressed
+            self.joy = None
+            return
         axes[np.abs(axes) < self.deadzone] = 0.
-        return (axes, received), pressed
-
-    def joystick(self, msg):
-        self.left_input = self.stick(msg)
-
-    def right_joystick(self, msg):
-        self.right_input = self.stick(msg)
-        self.right_press = self.right_input[1]
-
-    def pressed(self, sample, received):
-        return int(sample is not None and 0. <= received - sample <= self.joy_timeout)
+        self.joy = axes, time.monotonic()
 
     def cog_odom(self, msg):
-        self.odom = msg, time.monotonic()
+        receipt = time.monotonic()
+        sample = msg, receipt
+        with self.state_lock:
+            self.odom = sample
+            if self.enable_imu_yaw and self.initial_yaw is None and self.fresh(sample, rospy.Time.now(), receipt, .25):
+                try:
+                    self.initial_yaw = matrix_rpy(self.orientation(msg.pose.pose.orientation))[2]
+                except ValueError:
+                    return
+
+    def imu_cb(self, msg):
+        receipt = time.monotonic()
+        with self.state_lock:
+            self.imu = msg, receipt
+            if self.initial_imu is None:
+                self.initial_imu = self.imu_orientation(rospy.Time.now(), receipt)
+                if self.initial_imu is not None:
+                    rospy.loginfo('Captured operator IMU yaw reference')
+
+    def imu_orientation(self, now, received):
+        sample = self.imu
+        if sample is None:
+            return None
+        msg, receipt = sample
+        # Spinal may use wall time alongside Gazebo. Allow small clock skew,
+        # but never continue a pending turn after the stream stops.
+        age = (now - msg.stamp).to_sec()
+        fresh = -.05 <= age <= .25
+        if not rospy.rostime.is_wallclock():
+            fresh = fresh or -.05 <= time.time() - msg.stamp.to_sec() <= .25
+        if not msg.stamp or not fresh or received - receipt > .25:
+            return None
+        try:
+            return quaternion_matrix(msg.quaternion)
+        except ValueError:
+            return None
+
+    def yaw_rate(self, now, received, heading, dt):
+        """Track world-Z rotation from the launch reference with a bounded rate."""
+        if not dt or self.initial_imu is None or self.initial_yaw is None:
+            return 0.
+        orientation = self.imu_orientation(now, received)
+        if orientation is None:
+            return 0.
+
+        # Cancel the fixed IMU mounting rotation before extracting the
+        # vertical twist. Even a vertically mounted board can track yaw.
+        delta = orientation @ self.initial_imu.T
+        sine, cosine = delta[1, 0] - delta[0, 1], delta[0, 0] + delta[1, 1]
+        if np.hypot(sine, cosine) < 1e-6:
+            return 0.
+        error = (self.initial_yaw + np.arctan2(sine, cosine) - heading + np.pi) % (2. * np.pi) - np.pi
+        return np.clip(error / dt, -self.maximum, self.maximum)
 
     @staticmethod
     def fresh(sample, now, received, timeout):
@@ -168,22 +214,21 @@ class ControlAttitude:
             return None
 
         odom = self.odom
-        joy, left_press = self.left_input
-        if self.tps:
-            # The left stick and both presses steer the camera; only the right stick tilts.
-            joy = self.right_input[0] if self.stick_attitude else None
-            left_press = None
+        joy = self.joy if not self.tps or self.stick_attitude else None
         if not self.fresh(odom, now, received, .25):
             self.last_step = None
             return None
 
         dt = 0. if self.last_step is None else max(0., min((now - self.last_step).to_sec(), 1. / self.rate_hz))
         self.last_step = now
+        target = self.target if self.target is not None else self.orientation(odom[0].pose.pose.orientation)
+        previous = matrix_rpy(target)
+        yaw = self.yaw_rate(now, received, previous[2], dt) if self.enable_imu_yaw else 0.
+        if self.initial_imu is not None and self.initial_yaw is not None:
+            # Use the same starting attitude even if odometry fluctuates before the first turn.
+            self.target = target
         if not dt:
             return None
-        # Presses rotate about world Z. Opposite simultaneous inputs cancel.
-        yaw = 0. if self.tps else self.maximum * (self.pressed(left_press, received)
-                                                  - self.pressed(self.right_press, received))
         try:
             omega = self.tilt_rate(joy, now, received)
         except ValueError as error:
@@ -197,13 +242,10 @@ class ControlAttitude:
         if speed < 1e-12:
             return None
         step = min(1., self.maximum / speed) * dt
-        if self.target is None:
-            self.target = self.orientation(odom[0].pose.pose.orientation)
-        previous = matrix_rpy(self.target)
         angles = previous.copy()
         if tilt_speed >= 1e-12:
-            angles[:2] = matrix_rpy(rotation(omega, tilt_speed * step) @ self.target)[:2]
-        # Only the buttons change heading, independently of the tilt decomposition.
+            angles[:2] = matrix_rpy(rotation(omega, tilt_speed * step) @ target)[:2]
+        # Tilt must not change the commanded heading.
         if yaw:
             angles[2] = (previous[2] + yaw * step + np.pi) % (2. * np.pi) - np.pi
         # A measured attitude outside the limits may move toward them without a jump.
