@@ -122,6 +122,12 @@ logs/
 bags/
 *.bag
 
+# Large Dracomancer recordings and experiment data
+/robots/dracomancer/figures/**/*.mp4
+/robots/dracomancer/figures/**/*.npz
+/robots/dracomancer/figures/**/metrics.csv
+/robots/dracomancer/figures/**/errors.csv
+
 __pycache__/
 *.py[cod]
 .pytest_cache/
