@@ -22,6 +22,8 @@ from retarget.shape import rotation, rpy_matrix, vector
 
 
 class ControlAttitude:
+    YAW_RESET_HOLD = 1.0  # seconds of continuous overlap
+
     def __init__(self):
         rospy.init_node('control_attitude')
         robot = '/' + rospy.get_param('~robot_name', 'dragon')
@@ -69,8 +71,10 @@ class ControlAttitude:
         self.odom = None
         self.joy = None
         # Capture the first valid samples independently, even before HOVER.
-        # Only restarting this node changes the operator's zero heading.
         self.imu = self.initial_imu = self.initial_yaw = None
+        self.pressed_at = {}
+        self.both_since = None
+        self.resetting_yaw = False
         # Set by control_position.py when the right stick press switches to attitude control.
         self.stick_attitude = False
         self.last_step = self.target = None
@@ -79,14 +83,13 @@ class ControlAttitude:
         self.publisher = rospy.Publisher(robot + '/target_rotation_motion', Odometry, queue_size=1)
         rospy.Subscriber(robot + '/flight_state', UInt8, self.flight_state, queue_size=1)
         rospy.Subscriber(robot + '/uav/cog/odom', Odometry, self.cog_odom, queue_size=1)
-        if self.tps:
-            joy_topic = rospy.get_param('~right_joy_topic', device + '/joystick/scaled/right')
-        else:
-            joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
+        right_topic = rospy.get_param('~right_joy_topic', device + '/joystick/scaled/right')
+        joy_topic = right_topic if self.tps else rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
         if self.enable_imu_yaw:
             self.imu_yaw_pub = rospy.Publisher(device + '/imu/yaw', Float64, queue_size=1)
             rospy.Subscriber(rospy.get_param('~imu_topic', device + '/imu'), Imu, self.imu_cb, queue_size=1)
-        rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
+            rospy.Subscriber(right_topic, Joy, self.joystick, callback_args='right', queue_size=1)
+        rospy.Subscriber(joy_topic, Joy, self.joystick, callback_args='right' if self.tps else 'left', queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
         if self.tps:
             rospy.Subscriber(device + '/right_stick_attitude', Bool, self.set_stick_attitude, queue_size=1)
@@ -97,6 +100,9 @@ class ControlAttitude:
             if enabled != self.enabled:
                 self.enabled = enabled
                 self.ready_at = None
+                self.pressed_at.clear()
+                self.both_since = None
+                self.resetting_yaw = False
 
     def set_stick_attitude(self, msg):
         with self.state_lock:
@@ -111,14 +117,32 @@ class ControlAttitude:
                 self.hovering = hovering
                 self.ready_at = None
 
-    def joystick(self, msg):
+    def joystick(self, msg, side='left'):
         try:
             axes = np.clip(vector(msg.axes[:2], 2), -1., 1.)
+            axes[np.abs(axes) < self.deadzone] = 0.
         except ValueError:
-            self.joy = None
-            return
-        axes[np.abs(axes) < self.deadzone] = 0.
-        self.joy = axes, time.monotonic()
+            axes = None
+        with self.state_lock:
+            receipt = time.monotonic()
+            if self.tps or side == 'left':
+                self.joy = None if axes is None else (axes, receipt)
+            if not self.enable_imu_yaw or not self.enabled:
+                return
+            # A gap in either stream breaks the hold, even if the next sample is pressed.
+            was_pressed = self.both_pressed(receipt)
+            if (axes is not None and msg.buttons and msg.buttons[0] == 1
+                    and self.sensor_fresh(msg.header.stamp, rospy.Time.now(), self.joy_timeout)):
+                self.pressed_at[side] = receipt
+            else:
+                self.pressed_at.pop(side, None)
+            pressed = self.both_pressed(receipt)
+            if not (was_pressed and pressed):
+                self.both_since = receipt if pressed else None
+                self.resetting_yaw = False
+
+    def both_pressed(self, receipt):
+        return len(self.pressed_at) == 2 and receipt - min(self.pressed_at.values()) <= self.joy_timeout
 
     def cog_odom(self, msg):
         receipt = time.monotonic()
@@ -132,32 +156,55 @@ class ControlAttitude:
                     return
 
     def imu_cb(self, msg):
-        receipt = time.monotonic()
         with self.state_lock:
+            receipt = time.monotonic()
+            now = rospy.Time.now()
             self.imu = msg, receipt
-            orientation = self.imu_orientation(rospy.Time.now(), receipt)
+            orientation = self.imu_orientation(now, receipt)
             if orientation is None:
                 return
             if self.initial_imu is None:
                 self.initial_imu = orientation
                 rospy.loginfo('Captured operator IMU yaw reference')
+            self.update_yaw_reference(orientation, now, receipt)
             yaw = self.relative_imu_yaw(orientation)
         # Record operator input even before HOVER and while the target is stationary.
         if yaw is not None:
             self.imu_yaw_pub.publish(Float64(data=yaw))
+
+    def update_yaw_reference(self, orientation, now, receipt):
+        if (self.both_since is None or receipt - self.both_since < self.YAW_RESET_HOLD
+                or not self.both_pressed(receipt) or not self.fresh(self.odom, now, receipt, .25)):
+            return
+        # Hold the commanded heading while the operator turns back. Using
+        # measured yaw during tracking would pull the target backwards.
+        if not self.resetting_yaw:
+            reference = self.target
+            if reference is None:
+                try:
+                    reference = self.orientation(self.odom[0].pose.pose.orientation)
+                except ValueError:
+                    return
+            self.initial_yaw = matrix_rpy(reference)[2]
+            self.resetting_yaw = True
+            rospy.loginfo('IMU yaw reset: holding heading until stick release')
+        self.initial_imu = orientation
+
+    @staticmethod
+    def sensor_fresh(stamp, now, timeout):
+        # Spinal may use wall time alongside Gazebo. Allow small clock skew.
+        if not stamp:
+            return False
+        if -.05 <= (now - stamp).to_sec() <= timeout:
+            return True
+        return not rospy.rostime.is_wallclock() and -.05 <= time.time() - stamp.to_sec() <= timeout
 
     def imu_orientation(self, now, received):
         sample = self.imu
         if sample is None:
             return None
         msg, receipt = sample
-        # Spinal may use wall time alongside Gazebo. Allow small clock skew,
-        # but never continue a pending turn after the stream stops.
-        age = (now - msg.stamp).to_sec()
-        fresh = -.05 <= age <= .25
-        if not rospy.rostime.is_wallclock():
-            fresh = fresh or -.05 <= time.time() - msg.stamp.to_sec() <= .25
-        if not msg.stamp or not fresh or received - receipt > .25:
+        if not self.sensor_fresh(msg.stamp, now, .25) or received - receipt > .25:
             return None
         try:
             return quaternion_matrix(msg.quaternion)
@@ -174,7 +221,7 @@ class ControlAttitude:
         return np.arctan2(sine, cosine)
 
     def yaw_rate(self, now, received, heading, dt):
-        """Track world-Z rotation from the launch reference with a bounded rate."""
+        """Track world-Z rotation from the current reference with a bounded rate."""
         if not dt or self.initial_imu is None or self.initial_yaw is None:
             return 0.
         orientation = self.imu_orientation(now, received)

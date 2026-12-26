@@ -5,11 +5,13 @@
 
   ./replay_samples.py --static 500
   ./replay_samples.py --selection STATIC_DIR/selection.csv --samples 20
+  ./replay_samples.py --hands 500
 
 The first command fits independent postures using FK only. The second builds
 flight inputs at the selected N, updating the goal at every input sample
 without waiting for convergence. Use --wait-for-settle for the old flight
-schedule. Neither command launches Gazebo.
+schedule. The third compares hand tracking with identical ROM inputs, both
+static and rate-limited. None of these commands launches Gazebo.
 
 Offline companion of plot_samples.py. The Dracomancer input is smooth random
 motion within the per-joint human ROM, using the calibrated device directions
@@ -66,6 +68,8 @@ def parse_args():
     parser = argparse.ArgumentParser()
     task = parser.add_mutually_exclusive_group()
     task.add_argument("--static", type=int, metavar="COUNT", help="independent bimanual device ROM poses per seed")
+    task.add_argument("--hands", type=int, metavar="COUNT",
+                      help="compare hand errors on COUNT poses, 30 s holds and continuous motion per seed")
     task.add_argument("--selection", metavar="CSV", help="build only the bimanual flight inputs at the static selection")
     parser.add_argument("--samples", type=int, metavar="N",
                         help="use this accepted N with --selection (default: smallest accepted N)")
@@ -135,7 +139,7 @@ def replay(mapper, probe, values, velocity, max_step, args, record=True):
         last = min(start + per_segment, len(values)) - 1
         for index in range(start, last + 1):
             instant(index, segment, False)
-        if args.selection and not args.wait_for_settle:
+        if args.hands or (args.selection and not args.wait_for_settle):
             # The segment boundary is only a reporting marker. The next solve
             # replaces the old goal from the current rate-limited command.
             settled.append(current.copy())
@@ -257,6 +261,76 @@ def plot_results(results, args, length, configured, out_dir):
     return paths
 
 
+def hand_errors(args, solver, probe, batches, kind, length):
+    """Evaluate all candidates on the same arc-length grid, without hand weighting."""
+    speed, step = safety()
+    velocity = np.minimum(speed, solver.dragon.velocity)
+    errors = []
+    for values in batches:
+        if kind == "static":
+            results = [solver.solve(solver.human_shape(v), P.STARTUP) for v in values]
+            if any(not r["ok"] or r["iterations"] >= solver.iterations for r in results):
+                raise RuntimeError("incomplete static solve")
+            q = [r["q"] for r in results]
+        else:
+            # Carry the limited command across poses. Measure only the last
+            # frame of each hold, or every frame of a continuously moving input.
+            frames = round(30 * INPUT_RATE) if kind == "hold" else 1
+            inputs = [v for v in values for _ in range(frames)]
+            run = replay(solver, probe, inputs, velocity, step, args)
+            if run["rejected"]:
+                raise RuntimeError("replay exceeded solver budget")
+            q = run["timeline"]["command"][frames - 1::frames]
+        actual = solver.dragon.centerlines(q, probe.samples, probe.dragon_alignment, probe.centered)
+        target = np.array([probe.human_shape(v) for v in values])
+        errors.append(np.linalg.norm(actual - target, axis=2) * length)
+    dist = np.concatenate(errors)
+    metrics = {"centerline_rms": np.sqrt((dist ** 2) @ (probe.sqrt_w[::3] ** 2))}
+    if probe.centered:
+        metrics.update(right=dist[:, 0], left=dist[:, -1], hands=dist[:, [0, -1]].ravel())
+    else:
+        metrics.update(right=dist[:, -1])
+    return metrics
+
+
+def hand_study(args, config, human, dragon, length):
+    """Compare actual hand-to-tip distances, independent of the solver's weighted RMSE."""
+    if args.hands < 1 or args.duration <= 0:
+        raise ValueError("positive pose count and duration required")
+    out = args.out_dir or figure_dir("hands")
+    os.makedirs(out, exist_ok=False)
+    print(out, flush=True)
+    n = config["samples"]
+    candidates = {"baseline": P.trapezoid(n), "configured": config["weights"]}
+    for w in (2, 4, 8):
+        candidates[f"end{w}"] = [w] + [1.] * (n - 2) + [w]
+    with open(os.path.join(out, "hands.csv"), "x", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["mode", "input", "variant", "first_weight", "last_weight", "metric",
+                         "count", "mean_mm", "median_mm", "p95_mm", "max_mm", "improved_pct"])
+        for mode in dict.fromkeys(args.modes):
+            motion = A.DeviceMotion(human, config, mode)
+            poses = [motion.postures(np.random.default_rng(s), args.hands) for s in args.seeds]
+            trajectories = [motion.trajectory(np.random.default_rng(s), args.duration, INPUT_RATE)[1]
+                            for s in args.seeds]
+            grid = dict(config, samples=201, weights=P.trapezoid(201))
+            probe = S.make_mapper(human, dragon, grid, P.STARTUP, mode, simulation=True)
+            for kind, batches in (("static", poses), ("hold", [p[:10] for p in poses]), ("motion", trajectories)):
+                baseline = {}
+                for name, weights in candidates.items():
+                    cfg = dict(config, weights=weights)
+                    if kind == "static":
+                        cfg.update(max_iterations=5000, time_budget=30., tolerance=1e-12)
+                    solver = S.make_mapper(human, dragon, cfg, P.STARTUP, mode, simulation=True)
+                    metrics = hand_errors(args, solver, probe, batches, kind, length)
+                    if name == "baseline":
+                        baseline = metrics
+                    for key, error in metrics.items():
+                        writer.writerow([mode, kind, name, weights[0], weights[-1], key, error.size,
+                                         error.mean(), *np.percentile(error, [50, 95, 100]),
+                                         100 * np.mean(error < baseline[key])])
+
+
 def static_study(args, config, human, dragon, length):
     """Select N without a clock, a floor, joint speed limits or a flight controller."""
     if args.static < 1 or args.reference <= max(P.SAMPLES):
@@ -363,6 +437,8 @@ def main():
     modes = tuple(dict.fromkeys(args.modes))
     config, human, dragon = P.load_models(args.dragon_xacro)
     length = P.dragon_length_mm(dragon)
+    if args.hands is not None:
+        return hand_study(args, config, human, dragon, length)
     if args.static is not None:
         return static_study(args, config, human, dragon, length)
     if args.plot_only:

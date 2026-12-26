@@ -54,11 +54,10 @@ shape:
   # v1.5 link4 tail, from dragon_common.xacro. Explicit model-dependent endpoint.
   dragon_tail: [0.474, 0, 0]
   samples: 20
-  # Trapezoidal-rule arc-length weights (ends 0.5): the weighted sum approximates
-  # the continuous centerline L2 error with O(1/N^2) error, whereas uniform
-  # weights double-count the ends and leave an O(1/N) bias. Length must equal
-  # samples; total weight is normalized to one.
-  weights: [0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.5]
+  # Prioritize right hand / link4 tail and left hand / link1 origin.
+  # In single-arm mode the first point is fixed and the last is the hand.
+  # Normalized to sum to one. Restore both ends to 0.5 for trapezoidal L2.
+  weights: [3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3]
   continuity: 0.002
   rest_weight: 0.0002
   damping: 0.00001

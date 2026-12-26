@@ -33,7 +33,7 @@
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・回転変換） |
 | `srv/` | 形状可行性とジョイスティック校正のサービス定義 |
 | `figures/scripts/` | オフラインの作図と `launch/system.svg` の生成。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成。`--poses 234 648 400` で `static.npz` の指定行（1始まり）を設定中の N で描画し、姿勢間は表示用に補間。`--flight flight.csv` で飛行中の計測値を使用 |
-| `figures/scripts/replay_samples.py` | `--static 500` で両腕の校正済み ROM から各シード500姿勢を独立に生成し、順運動学による形状比較で最小 N を選定。`--selection <結果ディレクトリ>/selection.csv --samples 20` で N=20 の飛行用指令列を生成（省略時は合格した最小 N）。収束を待たず10 Hzで最新入力に切り替え、`--wait-for-settle` で従来の収束待ちを再現。`runs.csv` を指令bagと一緒に保存する。Gazebo は起動しない |
+| `figures/scripts/replay_samples.py` | `--static 500` で両腕の校正済み ROM から各シード500姿勢を独立に生成し、順運動学による形状比較で最小 N を選定。`--selection <結果ディレクトリ>/selection.csv --samples 20` で N=20 の飛行用指令列を台形則で生成（省略時は合格した最小 N）。収束を待たず10 Hzで最新入力に切り替え、`--wait-for-settle` で従来の収束待ちを再現。`runs.csv` を指令bagと一緒に保存する。`--hands 500` で片腕・両腕の静止姿勢、30 秒保持、連続動作について手先の重みを比較し、`hands.csv` に保存。Gazebo は起動しない |
 | `figures/scripts/hover_replay.py` | 隔離した Gazebo で両腕の指令を再生。`--samples` で記録済みの N、`--run` で入力系列番号（1始まり）を選択。HOVER 解除または重心高度 0.30 m 未満で中断 |
 | `figures/scripts/hover_report.py` | FullVectoring 試験に従い、HOVER 中の水平・高度・Yaw の PID 誤差がそれぞれ 0.10 m・0.10 m・0.10 rad のいずれかを超えた時点で不合格。重心高度 0.30 m 未満は墜落として別に記録。制御余裕は計測値がある場合のみ表示 |
 | `figures/scripts/hover_study.py` | `hover_study.py <結果ディレクトリ>` で `runs.csv` と各 `seed番号/flight.bag`（抽出済みなら `telemetry.npz`）を集計。従来のPID・飛行判定に加え、ジンバルの1秒間の回転幅と角度・速度上限、重心の姿勢・位置振動を事後判定し、区間別の結果と逸脱時の姿勢を保存。`-o <新規ディレクトリ>` で過去のNPZを元の結果を残して再集計 |
@@ -95,7 +95,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - 通常モードでは右押し込みで上昇（+Z）、左押し込みで下降（−Z）、同時押しで上下入力を 0 にする。上下速度の既定上限は 0.2 m/s。
 - 正面を向いて `pose.launch` または `teleop.launch` を起動する。Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。yaw 追従を無効にするには `enable_imu_yaw:=false` を指定する。
 - IMU yaw 追従が有効な姿勢ノードは、操作者の鉛直軸周りの相対角を `/dracomancer/imu/yaw`（`std_msgs/Float64`、−π〜π rad、左回りが正）に配信する。角速度制限前の値で、HOVER 前や静止中も有効な IMU 入力ごとに更新する。
-- HOVER 後の待機（既定 3 秒）が終わると、起動時からの体の回転角を DRAGON の初期 yaw に加えて追従する（既定の回転速度上限 0.3 rad/s）。IMU 途絶中は yaw 指令を保持する。通信復帰・操作再開時も起動時の基準を使うため、離陸前や途絶中に回った分も反映される。基準の取り直しには再起動する。
+- HOVER 後の待機（既定 3 秒）が終わると、基準からの体の回転角を DRAGON の基準 yaw に加えて追従する（既定上限 0.3 rad/s）。IMU 途絶中は指令を保持する。通信復帰・操作再開時も直近の基準を使う。
+- さらに旋回するには、通常モードで左右のスティックを同時に 1 秒以上押し込み、`/dracomancer/imu/yaw` が 0 になったら押したまま体を戻す。機体の yaw 指令はその間維持され、片方でも離すとその向きが新しい基準になる。操作と IMU yaw 追従が有効で、左右入力・IMU・重心姿勢を受信中に使用する。
 - 実機飛行前に、地上で左右に回って静止し、Spinal の推定姿勢から求めた相対 yaw が左で正、右で負になり、正面で 0 付近に戻ることを確認する。静止後に符号が反転する場合は飛行操作に使わない。
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
 - `teleop.launch` は既定で位置・姿勢・形状の操作が無効。位置・姿勢も使う場合は `enabled:=true` で起動し、起動後は `/dracomancer/enabled`（`std_msgs/Bool`）で一括切り替えする。
@@ -104,6 +105,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - 監視ノードは外部の `/dragon/debug/fc_f_min` と `/dragon/debug/fc_t_min` を平滑化し、`/dracomancer/dragon_shape_safety_scale` に係数を配信する。形状制御はこの係数で減速・停止しない。
 - 係数は両入力が揃う前と両方が 0.5 秒を超えて途絶えたときも既定で 1 になる。片方だけ途絶えると直前の値を使い続けるため、両入力の更新も確認する。
 - `dual_shape` では操作者の右・前・上を DRAGON の機体座標系（`fc`）の +X・+Y・+Z に対応させる。床と平行な形状は XY 平面、胸の前に立てた輪は XZ 平面に対応する。
+- `shape.yaml` の `shape.weights` は両端 3、内点 1。両腕では右手を link4 尾端、左手を link1 原点に合わせる。片腕では先頭が固定で末尾が手先。従来の台形則に戻すには両端を 0.5 にする。
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
 - 本研究では、URDF の 0 rad を基準に符号をそろえたデバイス関節角を人体の関節角とみなし、装着誤差はモデル化しない。[関節対応](config/control/shape.yaml)では、ID 6・16 の負回転を尺屈、ID 7・17 の負回転を掌屈とする。実機の `joint` / `dual_joint` を有効にするには全体の校正が必要。
 - サーボの監視と校正は rqt の `Plugins → aerial robot → Servo Monitor` で行う（Wayland では `QT_QPA_PLATFORM=xcb rqt`）。
@@ -206,7 +208,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, rotations) |
 | `srv/` | Shape feasibility and joystick calibration service definitions |
 | `figures/scripts/` | Offline plots and the `launch/system.svg` generator. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--poses 234 648 400` for one-based rows from `static.npz` at the configured N with display-only transitions, or `--flight flight.csv` for simulated flight measurements. |
-| `figures/scripts/replay_samples.py` | `--static 500` finds the minimum N using forward kinematics on 500 independent bimanual ROM poses per seed with calibrated directions. `--selection <output>/selection.csv --samples 20` generates flight inputs at N=20, updating the target at 10 Hz without waiting for convergence. Omit `--samples` for the smallest accepted N. Use `--wait-for-settle` to reproduce the previous schedule. Keep `runs.csv` with the bag. Neither command launches Gazebo. |
+| `figures/scripts/replay_samples.py` | `--static 500` finds the minimum N using forward kinematics on 500 independent bimanual ROM poses per seed with calibrated directions. `--selection <output>/selection.csv --samples 20` generates flight inputs with trapezoidal weights at N=20, updating the target at 10 Hz without waiting for convergence. Omit `--samples` for the smallest accepted N. Use `--wait-for-settle` to reproduce the previous schedule. Keep `runs.csv` with the bag. `--hands 500` compares endpoint weights for single and dual arms on static poses, 30 s holds and continuous motion in `hands.csv`. These commands run without Gazebo. |
 | `figures/scripts/hover_replay.py` | Replay bimanual commands in isolated Gazebo. Select the recorded N with `--samples` and the one-based motion index with `--run`. Replay stops on loss of HOVER or CoG height below 0.30 m. |
 | `figures/scripts/hover_report.py` | The FullVectoring check fails on any HOVER PID error exceeding 0.10 m in XY, 0.10 m in altitude or 0.10 rad in yaw. A CoG height below 0.30 m counts separately as a fall. Control margins are shown when recorded. |
 | `figures/scripts/hover_study.py` | `hover_study.py <output>` reads `runs.csv` and each `seed<number>/flight.bag` or extracted `telemetry.npz`. Exports the original flight verdict alongside offline checks of one-second gimbal span, joint angle and speed limits, CoG orientation and position vibration, and event postures. Use `-o <new directory>` to rescore archived NPZ data separately. |
@@ -268,7 +270,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - Outside TPS mode, hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
 - Face forward when starting `pose.launch` or `teleop.launch`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference. Pass `enable_imu_yaw:=false` to disable yaw tracking.
 - With IMU yaw tracking enabled, the attitude node publishes the operator's relative rotation about world Z on `/dracomancer/imu/yaw` (`std_msgs/Float64`, −π to π rad, positive to the left). It reports the angle before rate limiting for each valid IMU sample, including before HOVER and at rest.
-- After the HOVER delay (default 3 s), DRAGON tracks its initial yaw plus the operator's turn since launch. The default rotation speed limit is 0.3 rad/s. Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves both references, so turns before takeoff or during an outage also count. Restart the launch to reset the references.
+- After the HOVER delay (default 3 s), DRAGON tracks the reference heading plus the operator's relative turn (default limit 0.3 rad/s). Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves the latest references.
+- To turn farther in normal mode, press both sticks for at least 1 s. Once `/dracomancer/imu/yaw` reads zero, keep both pressed and turn your body back. The yaw command holds steady. Releasing either stick resumes tracking from that orientation. This requires enabled controls, IMU yaw tracking and fresh data from both sticks, the IMU and CoG odometry.
 - Before flight, turn left and right on the ground and pause at each heading. Check that relative yaw from the Spinal orientation stays positive on the left, negative on the right and returns near zero when facing forward. Do not fly with this input if its sign reverses after you stop.
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).
 - `teleop.launch` disables position, attitude and shape input by default. To use all three, launch with `enabled:=true`. You can then switch them together on `/dracomancer/enabled` (`std_msgs/Bool`).
@@ -277,6 +280,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - The monitor filters external `/dragon/debug/fc_f_min` and `/dragon/debug/fc_t_min` messages and publishes `/dracomancer/dragon_shape_safety_scale`. The shape controller does not use this scale to slow or stop motion.
 - Check that both inputs are updating. By default, the scale also reads 1 before the first pair arrives and after both streams stop for over 0.5 s. If only one stream stops, its last value remains in use.
 - In `dual_shape`, the operator's right, forward and up directions map to +X, +Y and +Z in DRAGON's body frame (`fc`). A horizontal ring maps to XY and an upright ring parallel to the chest maps to XZ.
+- In `shape.yaml`, `shape.weights` assigns 3 to each endpoint and 1 to interior samples. The right and left hands map to the link4 tail and link1 origin respectively. In single-arm mode the first point is fixed and the last is the hand. Set both endpoints to 0.5 to restore trapezoidal weights.
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
 - The study treats signed device joint angles relative to URDF 0 rad as human joint angles and omits fitting error. In the [joint mapping](config/control/shape.yaml), negative URDF rotation corresponds to ulnar deviation for IDs 6 and 16 and palmar flexion for IDs 7 and 17. Using `joint` / `dual_joint` on hardware requires full calibration.
 - Monitor and calibrate the servos with `Plugins → aerial robot → Servo Monitor` in rqt (`QT_QPA_PLATFORM=xcb rqt` on Wayland).
