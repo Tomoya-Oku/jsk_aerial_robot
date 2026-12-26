@@ -6,13 +6,12 @@
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="enable_feasibility_gate" default="false" doc="Hold shape commands that fail the force or torque margin checks."/>
-  <arg name="enable_volume_radius_monitor" default="false" doc="Filter external debug/fc_f_min and debug/fc_t_min and report margins without gating commands."/>
+  <arg name="enable_feasibility_gate" default="false" doc="Check shape commands for feasibility and monitor external force and torque margins."/>
   <arg name="only_hovering" default="true" doc="Publish joint commands only in HOVER."/>
   <arg name="sim" default="false" doc="Alias for simulation. An explicit simulation value takes precedence."/>
   <arg name="simulation" default="$(arg sim)" doc="Use simulated Dracomancer input (viewer or Gazebo)."/>
 
-  <node pkg="dracomancer" type="volume_radius_monitor" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_volume_radius_monitor)">
+  <node pkg="dracomancer" type="volume_radius_monitor" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_feasibility_gate)">
     <param name="robot_name" value="$(arg target_ns)" />
     <param name="device_ns" value="/$(arg robot_ns)" />
     <param name="force_inradius_topic" value="/$(arg target_ns)/debug/fc_f_min_filtered" />
@@ -20,7 +19,7 @@
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />
   </node>
 
-  <node pkg="dracomancer" type="volume_radius_monitor" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_volume_radius_monitor)">
+  <node pkg="dracomancer" type="volume_radius_monitor" args="--filter" name="teleop_fc_min_lowpass" ns="$(arg target_ns)" output="screen" if="$(arg enable_feasibility_gate)">
     <param name="robot_name" value="$(arg target_ns)" />
   </node>
 

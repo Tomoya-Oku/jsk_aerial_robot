@@ -215,6 +215,9 @@ class ControlJoints:
         hard_name, recover_name = kind + '_radius_threshold', kind + '_radius_recover_threshold'
         hard = float(msg.data[0]) if msg.data else getattr(self, hard_name)
         recover = float(msg.data[1]) if len(msg.data) > 1 else getattr(self, recover_name)
+        # The monitor republishes both thresholds at 40 Hz, even between gate evaluations.
+        if hard == getattr(self, hard_name) and recover == getattr(self, recover_name):
+            return
         try:
             self.valid_thresholds(hard, recover)
         except ValueError as error:

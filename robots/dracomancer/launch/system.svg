@@ -304,7 +304,7 @@
 <!-- shape.launch&#45;&gt;src/safety/volume_radius_monitor.cpp -->
 <g id="edge15" class="edge">
 <title>shape.launch&#45;&gt;src/safety/volume_radius_monitor.cpp</title>
-<g id="a_edge15"><a xlink:title="$(arg robot_ns)_volume_radius_monitor &#160;if=$(arg enable_volume_radius_monitor) | teleop_fc_min_lowpass &#45;&#45;filter if=$(arg enable_volume_radius_monitor)">
+<g id="a_edge15"><a xlink:title="$(arg robot_ns)_volume_radius_monitor &#160;if=$(arg enable_feasibility_gate) | teleop_fc_min_lowpass &#45;&#45;filter if=$(arg enable_feasibility_gate)">
 <path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M462.88,-620.93C526.17,-620.93 632.69,-620.93 719.91,-620.93"/>
 <polygon fill="#718396" stroke="#718396" points="720.15,-623.31 726.95,-620.93 720.15,-618.55 720.15,-623.31"/>
 </a>

@@ -97,8 +97,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
 - `teleop.launch` は既定で位置・姿勢・形状の操作が無効。位置・姿勢も使う場合は `enabled:=true` で起動し、起動後は `/dracomancer/enabled`（`std_msgs/Bool`）で一括切り替えする。
 - 起動中の操作を有効にするには `rostopic pub -1 /dracomancer/enabled std_msgs/Bool 'data: true'` を実行する。無効にするには `true` を `false` に変える。
-- `shape.launch` と `teleop.launch` は既定で変形の可行性判定を行わない。上の実機例では `enable_feasibility_gate:=true` で判定を有効にしている。
-- `shape.launch enable_volume_radius_monitor:=true` は外部の `/dragon/debug/fc_f_min` と `/dragon/debug/fc_t_min` を平滑化し、`/dracomancer/dragon_shape_safety_scale` に係数を配信する。形状制御はこの係数で減速・停止しない。
+- `shape.launch` と `teleop.launch` は `enable_feasibility_gate:=true` で形状指令の可行性判定と現在の力・トルク余裕の監視を同時に有効にする。既定では両方とも無効。
+- 監視ノードは外部の `/dragon/debug/fc_f_min` と `/dragon/debug/fc_t_min` を平滑化し、`/dracomancer/dragon_shape_safety_scale` に係数を配信する。形状制御はこの係数で減速・停止しない。
 - 係数は両入力が揃う前と両方が 0.5 秒を超えて途絶えたときも既定で 1 になる。片方だけ途絶えると直前の値を使い続けるため、両入力の更新も確認する。
 - `dual_shape` では操作者の右・前・上を DRAGON の機体座標系（`fc`）の +X・+Y・+Z に対応させる。床と平行な形状は XY 平面、胸の前に立てた輪は XZ 平面に対応する。
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
@@ -147,8 +147,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `mapping_mode` | shape・teleop・shape_demo | `dual_shape` | 腕から DRAGON への写像（`shape` / `joint` / `dual_shape` / `dual_joint`） |
 | `shape_config` | shape・pose・teleop・shape_demo | `config/control/shape.yaml` | 写像と操作の設定 |
 | `enabled` | shape | `false` | 起動時に形状操作を有効にする |
-| `enable_feasibility_gate` | shape・teleop | `false` | 候補形状と速度制限後の指令について力・トルクの余裕を判定し、不足時は直前の指令を保持する |
-| `enable_volume_radius_monitor` | shape | `false` | 外部から `debug/fc_f_min` と `debug/fc_t_min` を配信する場合にフィルタと監視を起動する |
+| `enable_feasibility_gate` | shape・teleop | `false` | 力・トルク余裕の監視を起動し、候補形状または速度制限後の指令で余裕が不足すると直前の指令を保持する |
 | `only_hovering` | shape・teleop | `true` | HOVER 中だけ関節指令を出す。位置・姿勢操作の条件は変わらない |
 | `anchor_mode` | pose | `mid` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックと IMU の名前空間 |
@@ -160,7 +159,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `tps_mode` | pose・teleop | `false` | 三人称視点（カメラ基準のスティックと三人称カメラ）。DRAGON の bringup の `tps_mode` と組み合わせる |
 | `linear_speed`・`angular_speed` | pose | 空（設定値を使用） | 並進（上下を含む）[m/s]・回転（yaw を含む）[rad/s] の上限 |
 | `motion` | shape_demo | `false` | デモの軌道（`false` 手動、`true`・`sine` 正弦波、`natural` 固定シード） |
-| `geometry_only` | shape_demo | `false` | 可行性判定なしで幾何写像だけを確認する |
+| `geometry_only` | shape_demo | `false` | 可行性判定と余裕の監視を無効にして幾何写像だけを確認する |
 
 ## English
 
@@ -259,8 +258,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).
 - `teleop.launch` disables position, attitude and shape input by default. To use all three, launch with `enabled:=true`. You can then switch them together on `/dracomancer/enabled` (`std_msgs/Bool`).
 - Run `rostopic pub -1 /dracomancer/enabled std_msgs/Bool 'data: true'` to enable the running controllers. Replace `true` with `false` to disable them.
-- Shape feasibility checks are off by default in `shape.launch` and `teleop.launch`. The hardware example above turns them on with `enable_feasibility_gate:=true`.
-- `shape.launch enable_volume_radius_monitor:=true` filters external `/dragon/debug/fc_f_min` and `/dragon/debug/fc_t_min` messages and publishes `/dracomancer/dragon_shape_safety_scale`. The shape controller does not use this scale to slow or stop motion.
+- In `shape.launch` and `teleop.launch`, set `enable_feasibility_gate:=true` to check shape commands and monitor current force and torque margins together. Both are off by default.
+- The monitor filters external `/dragon/debug/fc_f_min` and `/dragon/debug/fc_t_min` messages and publishes `/dracomancer/dragon_shape_safety_scale`. The shape controller does not use this scale to slow or stop motion.
 - Check that both inputs are updating. By default, the scale also reads 1 before the first pair arrives and after both streams stop for over 0.5 s. If only one stream stops, its last value remains in use.
 - In `dual_shape`, the operator's right, forward and up directions map to +X, +Y and +Z in DRAGON's body frame (`fc`). A horizontal ring maps to XY and an upright ring parallel to the chest maps to XZ.
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
@@ -309,8 +308,7 @@ Configuration paths are relative to the package.
 | `mapping_mode` | shape, teleop, shape_demo | `dual_shape` | Arm-to-DRAGON mapping (`shape` / `joint` / `dual_shape` / `dual_joint`) |
 | `shape_config` | shape, pose, teleop, shape_demo | `config/control/shape.yaml` | Mapping and teleoperation settings |
 | `enabled` | shape | `false` | Enable shape tracking at startup |
-| `enable_feasibility_gate` | shape, teleop | `false` | Hold the last command if the candidate shape or rate-limited command fails the force or torque margin checks |
-| `enable_volume_radius_monitor` | shape | `false` | Filter and monitor externally supplied `debug/fc_f_min` and `debug/fc_t_min` |
+| `enable_feasibility_gate` | shape, teleop | `false` | Monitor force and torque margins and hold the last command if the candidate shape or rate-limited command fails the margin checks |
 | `only_hovering` | shape, teleop | `true` | Send joint commands only in HOVER. Position and attitude conditions stay unchanged |
 | `anchor_mode` | pose | `mid` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick and IMU namespace |
@@ -322,4 +320,4 @@ Configuration paths are relative to the package.
 | `tps_mode` | pose, teleop | `false` | Third-person view (camera-relative sticks and the third-person camera); combine with `tps_mode` of DRAGON's bringup |
 | `linear_speed`, `angular_speed` | pose | Empty (configured speeds) | Translation including vertical motion [m/s] and rotation including yaw [rad/s] limits |
 | `motion` | shape_demo | `false` | Demo trajectory (`false` manual, `true` or `sine` sine wave, `natural` seeded) |
-| `geometry_only` | shape_demo | `false` | Check the geometric mapping without feasibility gating |
+| `geometry_only` | shape_demo | `false` | Check the geometric mapping with feasibility checks and margin monitoring disabled |

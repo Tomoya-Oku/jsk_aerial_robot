@@ -2,7 +2,7 @@
   <!-- Shape mapping, sticks and IMU. Start the device and DRAGON with their own bringup files. -->
   <arg name="sim" default="false" doc="Alias for simulation. An explicit simulation value takes precedence."/>
   <arg name="simulation" default="$(arg sim)" doc="Use simulated Dracomancer input (viewer or Gazebo)."/>
-  <arg name="enable_feasibility_gate" default="false" doc="Hold shape commands that fail the force or torque margin checks."/>
+  <arg name="enable_feasibility_gate" default="false" doc="Check shape commands for feasibility and monitor external force and torque margins."/>
   <arg name="only_hovering" default="true" doc="Publish joint commands only in HOVER."/>
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
