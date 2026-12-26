@@ -4,9 +4,8 @@
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="shape_config" default="$(arg stock_shape_config)"/>
-  <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
+  <arg name="enabled" default="false" doc="Enable position, attitude and shape input together at startup."/>
   <arg name="joystick_view" default="false" doc="Show both calibrated sticks in a separate window."/>
-  <arg name="enable_position_control" default="true" doc="Enable position and attitude control."/>
   <arg name="enable_imu_yaw" default="true" doc="Follow operator yaw from the Spinal IMU outside TPS mode."/>
   <arg name="tps_mode" default="false" doc="Camera-relative sticks with the Gazebo third-person camera (DRAGON bringup tps_mode:=true)."/>
   <arg name="anchor_mode" value="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
@@ -22,7 +21,7 @@
     <arg name="shape_config" value="$(arg shape_config)"/>
     <arg name="tps_mode" value="$(arg tps_mode)"/>
     <arg name="joystick_view" value="$(arg joystick_view)"/>
-    <arg name="enable_position_control" value="$(arg enable_position_control)"/>
+    <arg name="enabled" value="$(arg enabled)"/>
     <arg name="enable_imu_yaw" value="$(arg enable_imu_yaw)"/>
   </include>
 

@@ -222,7 +222,7 @@
 <!-- pose.launch&#45;&gt;src/device/joystick.cpp -->
 <g id="edge11" class="edge">
 <title>pose.launch&#45;&gt;src/device/joystick.cpp</title>
-<g id="a_edge11"><a xlink:title="$(arg device_ns)_calibrate_joystick &#160;if=$(arg calibrate_joysticks) | $(arg device_ns)_left_joystick &#160;if=$(arg calibrate_joysticks) if=$(arg enable_position_control)">
+<g id="a_edge11"><a xlink:title="$(arg device_ns)_calibrate_joystick &#160;if=$(arg calibrate_joysticks) | $(arg device_ns)_left_joystick &#160;if=$(arg calibrate_joysticks) if=$(arg enabled)">
 <path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M458.6,-728.22C520.08,-719.93 623.47,-697.41 687,-636.93 721.67,-603.92 690.29,-567.64 727,-536.93 739.46,-526.5 754.78,-519.63 770.59,-515.15"/>
 <polygon fill="#718396" stroke="#718396" points="771.41,-517.4 777.39,-513.38 770.21,-512.79 771.41,-517.4"/>
 </a>
@@ -259,7 +259,7 @@
 <!-- pose.launch&#45;&gt;scripts/teleop/control_position.py -->
 <g id="edge13" class="edge">
 <title>pose.launch&#45;&gt;scripts/teleop/control_position.py</title>
-<g id="a_edge13"><a xlink:title="$(arg device_ns)_control_position &#160;if=$(eval arg(&#39;enable_position_control&#39;) or arg(&#39;anchor_mode&#39;) != &#39;none&#39;)">
+<g id="a_edge13"><a xlink:title="$(arg device_ns)_control_position &#160;if=$(eval arg(&#39;enabled&#39;) or arg(&#39;anchor_mode&#39;) != &#39;none&#39;)">
 <path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M458.87,-739.19C525.27,-747.36 643.8,-761.95 735.38,-773.22"/>
 <polygon fill="#718396" stroke="#718396" points="735.16,-775.59 742.2,-774.06 735.74,-770.87 735.16,-775.59"/>
 </a>
@@ -277,7 +277,7 @@
 <!-- pose.launch&#45;&gt;scripts/teleop/control_attitude.py -->
 <g id="edge14" class="edge">
 <title>pose.launch&#45;&gt;scripts/teleop/control_attitude.py</title>
-<g id="a_edge14"><a xlink:title="$(arg device_ns)_control_attitude &#160;if=$(arg enable_position_control)">
+<g id="a_edge14"><a xlink:title="$(arg device_ns)_control_attitude &#160;if=$(arg enabled)">
 <path fill="none" stroke="#718396" stroke-dasharray="5,2" d="M458.87,-732.93C525.27,-732.93 643.8,-732.93 735.38,-732.93"/>
 <polygon fill="#718396" stroke="#718396" points="735.4,-735.31 742.2,-732.93 735.4,-730.55 735.4,-735.31"/>
 </a>
