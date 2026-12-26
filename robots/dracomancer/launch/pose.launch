@@ -9,7 +9,7 @@
   <arg name="tps_mode" default="false" doc="Use the Gazebo third-person camera controls. Default controls use gripper-relative sticks and buttons for altitude." />
   <!-- Set both modes on every launch so a previous TPS session cannot override the default. -->
   <arg name="stick_frame" value="$(eval 'tps' if arg('tps_mode') else 'gripper')" />
-  <arg name="joystick_view" default="false" doc="Show both calibrated sticks in a separate window."/>
+  <arg name="joystick_view" default="false" doc="Show both sticks and allow stick tilt to command vertical motion. Otherwise tilt controls world XY only."/>
   <arg name="enabled" default="true" doc="Enable position and attitude input. Anchor compensation is independent." />
   <arg name="enable_imu_yaw" default="true" doc="Follow operator yaw from the Spinal IMU outside TPS mode." />
   <arg name="linear_speed" default="" doc="Maximum joystick translation speed in m/s. Empty uses the configured speeds." />
@@ -42,6 +42,7 @@
     <param name="navigation_mode" value="$(arg stick_frame)" />
     <rosparam command="load" file="$(find dracomancer)/config/device/gripper.yaml" ns="navigation/gripper" />
     <rosparam command="load" file="$(arg shape_config)" />
+    <param name="allow_stick_z" type="bool" value="$(arg joystick_view)" />
     <param name="robot_name" value="$(arg robot_ns)" />
     <param name="enabled" type="bool" value="true" />
     <param name="linear_speed" type="str" value="$(arg linear_speed)" />

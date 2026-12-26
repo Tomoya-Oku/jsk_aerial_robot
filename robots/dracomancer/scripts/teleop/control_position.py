@@ -32,12 +32,22 @@ class GripperControl:
                 or min(self.maximum, self.max_vertical) <= 0):
             raise ValueError('positive gripper translation scales and speed limits required')
 
-    def velocity(self, orientation, axes, vertical=None):
+    def velocity(self, orientation, axes, vertical=None, *, allow_stick_z=True):
         velocity = orientation @ self.axes @ (self.linear * np.clip(axes, -1., 1.))
+        velocity[np.abs(velocity) < 1e-9] = 0.
+        if not allow_stick_z:
+            # Remove tilt only after transforming into world coordinates. Reserve
+            # the button speed first so diagonal input cannot slow an ascent.
+            limit = min(self.maximum, self.max_vertical)
+            velocity[2] = np.clip(vertical if vertical is not None else 0., -limit, limit)
+            xy_limit = math.sqrt(max(0., self.maximum**2 - velocity[2]**2))
+            xy_speed = np.linalg.norm(velocity[:2])
+            if xy_speed > xy_limit:
+                velocity[:2] *= xy_limit / xy_speed
+            return velocity
         # A tilted gripper must never reverse a requested ascent or descent.
         if vertical is not None:
             velocity[2] = vertical
-        velocity[np.abs(velocity) < 1e-9] = 0.
         # Uniform scaling keeps the command parallel to the stick direction.
         ratio = max(1., np.linalg.norm(velocity) / self.maximum, abs(velocity[2]) / self.max_vertical)
         return velocity / ratio
@@ -134,6 +144,7 @@ class ControlPose:
         self.init_anchor()
         default_mode = rospy.get_param('~default_navigation_mode', 'gripper')
         self.navigation_mode = rospy.get_param('~navigation_mode', default_mode)
+        self.allow_stick_z = rospy.get_param('~allow_stick_z', True)
         if self.navigation_mode not in ('gripper', 'tps', 'legacy'):
             raise ValueError('navigation_mode must be gripper, tps or legacy')
         self.navigation_config = rospy.get_param('~navigation', {})
@@ -287,7 +298,7 @@ class ControlPose:
                 command = [0., 0.]
         if not any(command) and not vertical:
             return zero
-        velocity = self.gripper.velocity(orientation, command, vertical)
+        velocity = self.gripper.velocity(orientation, command, vertical, allow_stick_z=self.allow_stick_z)
 
         if self.pos_limit:
             odom = self.anchor_odom

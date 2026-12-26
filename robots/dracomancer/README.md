@@ -91,8 +91,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 - DRAGON の `bringup.launch` が `/dragon/is_simulation` を `true` にすると、実機の Dracomancer を使う場合も実験室の XYZ 位置制限を外す。実機 DRAGON や設定未取得時は既定の制限を維持する。Dracomancer 側の `sim` は入力機器の指定に使う。
 - `worldtype:=hula_hoop` の Gazebo では既定で機体追従・最寄りの輪の正面・側面の3視点を表示する。単一画面に戻すには DRAGON 側に `multi_view:=false` を指定する。IMU yaw を使う場合は `tps_mode:=false` のままにする。
-- 既定では右グリッパの姿勢に合わせて右スティックの移動方向が回転する。グリッパを傾けると上下にも移動できる。左スティックは左グリッパ基準で roll・pitch を操作する。
-- 押し込み中は上下成分を右で上昇（+Z）、左で下降（−Z）、同時押しで 0 にする。上下速度の既定上限は 0.2 m/s。
+- 既定の `joystick_view:=false` では、右スティックの移動方向を右グリッパ基準から世界座標へ変換し、水平面（XY）に投影する。左スティックは左グリッパ基準で roll・pitch を操作する。形状や姿勢に応じた基準点の補正は継続する。
+- 通常モードでは右押し込みで上昇（+Z）、左押し込みで下降（−Z）、同時押しで上下入力を 0 にする。上下速度の既定上限は 0.2 m/s。
 - 正面を向いて `pose.launch` または `teleop.launch` を起動する。Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。yaw 追従を無効にするには `enable_imu_yaw:=false` を指定する。
 - IMU yaw 追従が有効な姿勢ノードは、操作者の鉛直軸周りの相対角を `/dracomancer/imu/yaw`（`std_msgs/Float64`、−π〜π rad、左回りが正）に配信する。角速度制限前の値で、HOVER 前や静止中も有効な IMU 入力ごとに更新する。
 - HOVER 後の待機（既定 3 秒）が終わると、起動時からの体の回転角を DRAGON の初期 yaw に加えて追従する（既定の回転速度上限 0.3 rad/s）。IMU 途絶中は yaw 指令を保持する。通信復帰・操作再開時も起動時の基準を使うため、離陸前や途絶中に回った分も反映される。基準の取り直しには再起動する。
@@ -111,7 +111,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### 左右スティックの表示
 
-- `pose.launch` と `teleop.launch` では既定で非表示。表示するには `joystick_view:=true` を指定する。
+- `pose.launch` と `teleop.launch` で **`joystick_view:=true` を指定すると、表示と同時にスティックの傾きによる上下移動も有効になる**。TPS でも既定は水平移動のみで、押し込みは視点リセットと操作切り替えに使う。
 - `enabled:=true` で起動すると、左右の `/dracomancer/joystick/scaled/{right,left}` を個別に監視する。起動後 3 秒間有効な入力がない場合、または受信が 1 秒間途絶えた場合に、該当の側とトピック名を `ERROR` で表示する。ノードは終了せず、受信再開時に `INFO` を表示する。
 
 ```bash
@@ -156,7 +156,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `anchor_mode` | pose | `mid` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックと IMU の名前空間 |
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
-| `joystick_view` | pose・teleop | `false` | 左右のスティック入力を別ウィンドウに表示する |
+| `joystick_view` | pose・teleop | `false` | `false` は傾きによる並進を XY に限定。 `true` は入力表示と傾きによる Z 移動を有効化 |
 | `enabled` | pose | `true` | 位置・姿勢操作を有効にする。`false` でも `anchor_mode` による位置補償は残る |
 | `enabled` | teleop | `false` | 起動時に位置・姿勢・形状操作をまとめて有効にする。`false` でも両腕モードの位置補償は残る |
 | `enable_imu_yaw` | pose・teleop | `true` | 通常モードで IMU による yaw 追従を有効にする。TPS では無効 |
@@ -256,8 +256,8 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 - When DRAGON's `bringup.launch` sets `/dragon/is_simulation` to `true`, the room's XYZ limits are disabled even with a physical Dracomancer. Hardware and unknown targets retain the default limits. Dracomancer's own `sim` flag selects the input device mode.
 - Gazebo shows a tracking view and front and side views of the nearest hoop by default for `worldtype:=hula_hoop`. Pass `multi_view:=false` to DRAGON for a single view. Keep `tps_mode:=false` for IMU yaw tracking.
-- By default, the direction of travel follows the right gripper as it rotates. Tilting the gripper lets the right stick move DRAGON vertically as well. The left stick controls roll and pitch in the left gripper frame.
-- Holding a button overrides vertical motion. Hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
+- With the default `joystick_view:=false`, right stick translation follows the right gripper and is projected onto the world XY plane. The left stick controls roll and pitch in the left gripper frame. Anchor compensation for shape and attitude changes remains active.
+- Outside TPS mode, hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
 - Face forward when starting `pose.launch` or `teleop.launch`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference. Pass `enable_imu_yaw:=false` to disable yaw tracking.
 - With IMU yaw tracking enabled, the attitude node publishes the operator's relative rotation about world Z on `/dracomancer/imu/yaw` (`std_msgs/Float64`, −π to π rad, positive to the left). It reports the angle before rate limiting for each valid IMU sample, including before HOVER and at rest.
 - After the HOVER delay (default 3 s), DRAGON tracks its initial yaw plus the operator's turn since launch. The default rotation speed limit is 0.3 rad/s. Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves both references, so turns before takeoff or during an outage also count. Restart the launch to reset the references.
@@ -276,7 +276,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### Dual-stick display
 
-- The viewer is off by default in `pose.launch` and `teleop.launch`. Set `joystick_view:=true` to open it.
+- In `pose.launch` and `teleop.launch`, **`joystick_view:=true` opens the viewer and enables vertical motion from stick tilt**. TPS also defaults to horizontal translation only and keeps its buttons for camera reset and mode switching.
 - With `enabled:=true` at launch, the position node monitors `/dracomancer/joystick/scaled/{right,left}` separately. It logs an `ERROR` with the side and topic after 3 s without an initial valid sample or a 1 s interruption. The node stays running and logs an `INFO` on recovery.
 
 ```bash
@@ -321,7 +321,7 @@ Configuration paths are relative to the package.
 | `anchor_mode` | pose | `mid` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick and IMU namespace |
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
-| `joystick_view` | pose, teleop | `false` | Show both sticks in a separate window |
+| `joystick_view` | pose, teleop | `false` | `false` limits stick translation to world XY. `true` shows both sticks and allows tilt to command Z |
 | `enabled` | pose | `true` | Enable position and attitude input. Setting this to `false` preserves the selected anchor compensation |
 | `enabled` | teleop | `false` | Enable position, attitude and shape input together at startup. Dual-arm modes retain anchor compensation when `false` |
 | `enable_imu_yaw` | pose, teleop | `true` | Track operator yaw with the IMU in normal mode. Disabled in TPS mode |
