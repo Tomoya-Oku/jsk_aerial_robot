@@ -6,7 +6,7 @@
 
 - 多リンク飛行ロボット DRAGON を遠隔操作するための両腕型操作インタフェース。
 - 各腕は XM430-W350-R サーボ 7 軸。1 つの Spinal の 2 つの UART（RS485）で両腕の関節角の計測とトルク出力を行う。
-- 操作者の腕形状を DRAGON の形状へ写像し、可行性判定による形状ゲートを備える。左右のスティックで位置・姿勢を操作する。Spinal の IMU による yaw 追従は既定で無効。
+- 操作者の腕形状を DRAGON の形状へ写像し、可行性判定による形状ゲートを備える。左右のスティックで位置・姿勢を操作する。通常モードでは既定で Spinal の IMU を使い、操作者の体のひねりに DRAGON の yaw が追従する。
 - RViz プレビューと Gazebo シミュレーションに対応。標準名前空間は `/dracomancer`。制御理論は修士論文を正本とする。
 
 ### ディレクトリ構成
@@ -91,7 +91,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 - 既定では右グリッパの姿勢に合わせて右スティックの移動方向が回転する。グリッパを傾けると上下にも移動できる。左スティックは左グリッパ基準で roll・pitch を操作する。
 - 押し込み中は上下成分を右で上昇（+Z）、左で下降（−Z）、同時押しで 0 にする。上下速度の既定上限は 0.2 m/s。
-- IMU による yaw 追従を使う場合のみ、正面を向いて `pose.launch` または `teleop.launch` に `enable_imu_yaw:=true` を指定する。起動後、Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。
+- 正面を向いて `pose.launch` または `teleop.launch` を起動する。Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。yaw 追従を無効にするには `enable_imu_yaw:=false` を指定する。
 - HOVER 後の待機（既定 3 秒）が終わると、起動時からの体の回転角を DRAGON の初期 yaw に加えて追従する（既定の回転速度上限 0.3 rad/s）。IMU 途絶中は yaw 指令を保持する。通信復帰・操作再開時も起動時の基準を使うため、離陸前や途絶中に回った分も反映される。基準の取り直しには再起動する。
 - 実機飛行前に、地上で左右に回って静止し、Spinal の推定姿勢から求めた相対 yaw が左で正、右で負になり、正面で 0 付近に戻ることを確認する。静止後に符号が反転する場合は飛行操作に使わない。
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
@@ -151,7 +151,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
 | `joystick_view` | pose・teleop | `false` | 左右のスティック入力を別ウィンドウに表示する |
 | `enable_position_control` | pose・teleop | `true` | 位置・姿勢操作を有効にする |
-| `enable_imu_yaw` | pose・teleop | `false` | 通常モードで IMU による yaw 追従を有効にする。TPS では無効 |
+| `enable_imu_yaw` | pose・teleop | `true` | 通常モードで IMU による yaw 追従を有効にする。TPS では無効 |
 | `tps_mode` | pose・teleop | `false` | 三人称視点（カメラ基準のスティックと三人称カメラ）。DRAGON の bringup の `tps_mode` と組み合わせる |
 | `linear_speed`・`angular_speed` | pose | 空（設定値を使用） | 並進（上下を含む）[m/s]・回転（yaw を含む）[rad/s] の上限 |
 | `motion` | shape_demo | `false` | デモの軌道（`false` 手動、`true`・`sine` 正弦波、`natural` 固定シード） |
@@ -163,7 +163,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 
 - A dual-arm operator interface for teleoperating DRAGON, a multilinked aerial robot.
 - Each arm has seven XM430-W350-R servos. One Spinal measures joint angles and outputs torque for both arms through two UARTs (RS485).
-- It maps the operator's arm shape to DRAGON's shape, with a feasibility-based shape gate. The two sticks control position and attitude. Spinal IMU yaw tracking is off by default.
+- It maps the operator's arm shape to DRAGON's shape, with a feasibility-based shape gate. The two sticks control position and attitude. In normal mode, DRAGON uses the Spinal IMU to follow the operator's torso rotation by default.
 - It supports an RViz preview and Gazebo simulation. The default namespace is `/dracomancer`. The master's thesis is the reference for the control theory.
 
 ### Directory structure
@@ -248,7 +248,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 - By default, the direction of travel follows the right gripper as it rotates. Tilting the gripper lets the right stick move DRAGON vertically as well. The left stick controls roll and pitch in the left gripper frame.
 - Holding a button overrides vertical motion. Hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
-- To enable IMU yaw tracking, face forward and start `pose.launch` or `teleop.launch` with `enable_imu_yaw:=true`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference.
+- Face forward when starting `pose.launch` or `teleop.launch`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference. Pass `enable_imu_yaw:=false` to disable yaw tracking.
 - After the HOVER delay (default 3 s), DRAGON tracks its initial yaw plus the operator's turn since launch. The default rotation speed limit is 0.3 rad/s. Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves both references, so turns before takeoff or during an outage also count. Restart the launch to reset the references.
 - Before flight, turn left and right on the ground and pause at each heading. Check that relative yaw from the Spinal orientation stays positive on the left, negative on the right and returns near zero when facing forward. Do not fly with this input if its sign reverses after you stop.
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).
@@ -308,7 +308,7 @@ Configuration paths are relative to the package.
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
 | `joystick_view` | pose, teleop | `false` | Show both sticks in a separate window |
 | `enable_position_control` | pose, teleop | `true` | Enable position and attitude control |
-| `enable_imu_yaw` | pose, teleop | `false` | Track operator yaw with the IMU in normal mode. Disabled in TPS mode |
+| `enable_imu_yaw` | pose, teleop | `true` | Track operator yaw with the IMU in normal mode. Disabled in TPS mode |
 | `tps_mode` | pose, teleop | `false` | Third-person view (camera-relative sticks and the third-person camera); combine with `tps_mode` of DRAGON's bringup |
 | `linear_speed`, `angular_speed` | pose | Empty (configured speeds) | Translation including vertical motion [m/s] and rotation including yaw [rad/s] limits |
 | `motion` | shape_demo | `false` | Demo trajectory (`false` manual, `true` or `sine` sine wave, `natural` seeded) |

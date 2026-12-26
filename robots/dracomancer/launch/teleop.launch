@@ -7,7 +7,7 @@
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
   <arg name="joystick_view" default="false" doc="Show both calibrated sticks in a separate window."/>
   <arg name="enable_position_control" default="true" doc="Enable position and attitude control."/>
-  <arg name="enable_imu_yaw" default="false" doc="Follow operator yaw from the Spinal IMU outside TPS mode."/>
+  <arg name="enable_imu_yaw" default="true" doc="Follow operator yaw from the Spinal IMU outside TPS mode."/>
   <arg name="tps_mode" default="false" doc="Camera-relative sticks with the Gazebo third-person camera (DRAGON bringup tps_mode:=true)."/>
   <arg name="anchor_mode" value="$(eval 'mid' if arg('mapping_mode').startswith('dual_') else 'none')"/>
 

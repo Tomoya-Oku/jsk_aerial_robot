@@ -37,7 +37,7 @@ class ControlAttitude:
         if attitude_mode not in ('gripper', 'tps', 'legacy'):
             raise ValueError('attitude_mode must be gripper, tps or legacy')
         self.tps = attitude_mode == 'tps'
-        self.enable_imu_yaw = not self.tps and rospy.get_param('~enable_imu_yaw', False) is True
+        self.enable_imu_yaw = not self.tps and rospy.get_param('~enable_imu_yaw', True) is True
         self.gripper_tf = self.camera_tf = None
         if self.tps:
             self.camera_tf = GripperTF(rospy.get_param('~tps_frame', 'tps_camera'),
