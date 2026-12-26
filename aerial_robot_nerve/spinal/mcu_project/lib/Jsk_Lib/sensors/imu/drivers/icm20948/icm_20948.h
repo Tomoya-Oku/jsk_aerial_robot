@@ -229,6 +229,9 @@ public:
   enum{INTERNAL_MAG = 0, LIS3MDL = 1, HMC58X3 = 2,};
 
 private:
+  // Keep existing boards and firmware rollbacks compatible with the original Y bias.
+  float flashMagBiasY(float y) const override { return -y; }
+
   float gyro_scale_factor_;
   float accel_scale_factor_;
 

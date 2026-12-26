@@ -127,7 +127,7 @@ void IMU::process (void)
 
       if (mag_calib_duration_ > 0 && HAL_GetTick() - mag_calib_time_ >= mag_calib_duration_)
         {
-          mag_bias_ = (mag_min_ + mag_max_) / 2;
+          setMagBias((mag_min_ + mag_max_) / 2);
 
           Vector3f ellipsoid_rad = (mag_min_ - mag_max_) / 2;
           float avg_rad = (ellipsoid_rad[0] + ellipsoid_rad[1] + ellipsoid_rad[2])  / 3;
@@ -138,7 +138,7 @@ void IMU::process (void)
         }
     }
   /* transform coordinate */
-  raw_mag_ = raw_mag_adc_ - mag_bias_; //bias
+  raw_mag_ = raw_mag_adc_ - getMagBias(); //bias
   raw_mag_[0] *= mag_scale_[0];
   raw_mag_[1] *= mag_scale_[1];
   raw_mag_[2] *= mag_scale_[2];

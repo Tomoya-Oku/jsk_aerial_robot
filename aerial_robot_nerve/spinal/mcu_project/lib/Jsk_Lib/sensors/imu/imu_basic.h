@@ -40,6 +40,8 @@ private:
 
 protected:
 
+  // The same sign conversion maps sensor-frame biases to and from the Flash layout.
+  virtual float flashMagBiasY(float y) const { return y; }
   virtual void ledOutput() {}
   virtual void updateRawData() = 0;
   Vector3f raw_gyro_adc_, raw_acc_adc_, raw_mag_adc_;
@@ -62,11 +64,11 @@ public:
   void update();
   inline Vector3f getGyroBias() {return gyro_bias_;}
   inline Vector3f getAccBias() {return acc_bias_;}
-  inline Vector3f getMagBias() {return mag_bias_;}
+  inline Vector3f getMagBias() const { return Vector3f(mag_bias_.x, flashMagBiasY(mag_bias_.y), mag_bias_.z); }
   inline Vector3f getMagScale() {return mag_scale_;}
   inline void setGyroBias(Vector3f data) { gyro_bias_ = data;}
   inline void setAccBias(Vector3f data) { acc_bias_ = data;}
-  inline void setMagBias(Vector3f data) { mag_bias_ = data;}
+  inline void setMagBias(Vector3f data) { data.y = flashMagBiasY(data.y); mag_bias_ = data; }
   inline void setMagScale(Vector3f data) { mag_scale_ = data;}
   void gyroCalib(bool flag, float duration);
   void accCalib(bool flag, float duration);
