@@ -6,10 +6,11 @@
   <arg name="shape_config" default="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="mapping_mode" default="dual_shape" doc="shape, joint, dual_shape, dual_joint"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="enable_feasibility_gate" default="true" />
-  <arg name="enable_volume_radius_monitor" default="false" doc="Filter and monitor externally supplied debug/fc_f_min and debug/fc_t_min."/>
-  <arg name="publish_joints_only_when_hovering" default="true" />
-  <arg name="hardware" default="true" doc="Real Dracomancer input: require calibrated joint mapping."/>
+  <arg name="enable_feasibility_gate" default="false" doc="Hold shape commands that fail the force or torque margin checks."/>
+  <arg name="enable_volume_radius_monitor" default="false" doc="Filter external debug/fc_f_min and debug/fc_t_min and report margins without gating commands."/>
+  <arg name="only_hovering" default="true" doc="Publish joint commands only in HOVER."/>
+  <arg name="sim" default="false" doc="Alias for simulation. An explicit simulation value takes precedence."/>
+  <arg name="simulation" default="$(arg sim)" doc="Use simulated Dracomancer input (viewer or Gazebo)."/>
 
   <node pkg="dracomancer" type="volume_radius_monitor" name="$(arg robot_ns)_volume_radius_monitor" output="screen" if="$(arg enable_volume_radius_monitor)">
     <param name="robot_name" value="$(arg target_ns)" />
@@ -34,10 +35,11 @@
     <param name="device_joint_topic" value="/$(arg robot_ns)/measured_joint_states" />
     <param name="human_description" value="/$(arg robot_ns)/robot_description" />
     <param name="enabled" type="bool" value="$(arg enabled)" />
-    <param name="publish_only_when_hovering" value="$(arg publish_joints_only_when_hovering)" />
-    <param name="enable_feasibility_gate" value="$(arg enable_feasibility_gate)" />
+    <param name="publish_only_when_hovering" type="bool" value="$(arg only_hovering)" />
+    <param name="enable_feasibility_gate" type="bool" value="$(arg enable_feasibility_gate)" />
     <param name="feasibility_service" value="/$(arg target_ns)/shape_feasibility/check_shape" />
-    <param name="hardware" value="$(arg hardware)" />
+    <!-- Reject invalid modes before bypassing the hardware calibration check. -->
+    <param name="hardware" type="bool" value="$(eval {False: True, True: False}[arg('simulation')])" />
     <rosparam command="load" file="$(find dracomancer)/config/control/safety.yaml" />
     <rosparam command="load" file="$(arg shape_config)" />
     <env name="OPENBLAS_NUM_THREADS" value="1" />

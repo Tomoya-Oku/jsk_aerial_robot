@@ -64,13 +64,13 @@ roslaunch dracomancer shape_demo.launch
 # DRAGON の遠隔操作：DRAGON（ワールドは worldtype で選ぶ）、Dracomancer（viewer）、操作一式
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false
 roslaunch dracomancer bringup.launch
-roslaunch dracomancer teleop.launch hardware:=false enabled:=true
+roslaunch dracomancer teleop.launch simulation:=true enabled:=true
 # フラフープのコースと RViz 表示
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false worldtype:=hula_hoop
 rosrun dracomancer scenario.py hoops _world:=hula_hoop
 # 三人称（TPS）視点
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false tps_mode:=true
-roslaunch dracomancer teleop.launch hardware:=false tps_mode:=true enabled:=true
+roslaunch dracomancer teleop.launch sim:=true tps_mode:=true enabled:=true
 ```
 
 - 力覚テストは左右の腕ごとに入力方式を選ぶ。`Hand wrench` では手先（`shape.yaml` の各腕の末端点）に作用する力とモーメントを world 座標（+X 右、+Y 前、+Z 上）で入力し、関節角（°）に応じたトルクを Jᵀw で計算する。`Servo torque` では各軸のトルクを数値またはバーのドラッグで指定する。
@@ -84,7 +84,7 @@ roslaunch dracomancer bringup.launch backend:=preview   # Khadas
 roslaunch dracomancer view.launch                       # マスタ PC
 # 実機制御：機器側（Khadas）と操作一式
 roslaunch dracomancer bringup.launch backend:=hardware config:=<校正済みYAML>
-roslaunch dracomancer teleop.launch enabled:=true
+roslaunch dracomancer teleop.launch enabled:=true enable_feasibility_gate:=true
 # 左スティックの初回校正（ブリッジ起動中）
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
@@ -97,6 +97,9 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
 - `teleop.launch` は既定で位置・姿勢・形状の操作が無効。位置・姿勢も使う場合は `enabled:=true` で起動し、起動後は `/dracomancer/enabled`（`std_msgs/Bool`）で一括切り替えする。
 - 起動中の操作を有効にするには `rostopic pub -1 /dracomancer/enabled std_msgs/Bool 'data: true'` を実行する。無効にするには `true` を `false` に変える。
+- `shape.launch` と `teleop.launch` は既定で変形の可行性判定を行わない。上の実機例では `enable_feasibility_gate:=true` で判定を有効にしている。
+- `shape.launch enable_volume_radius_monitor:=true` は外部の `/dragon/debug/fc_f_min` と `/dragon/debug/fc_t_min` を平滑化し、`/dracomancer/dragon_shape_safety_scale` に係数を配信する。形状制御はこの係数で減速・停止しない。
+- 係数は両入力が揃う前と両方が 0.5 秒を超えて途絶えたときも既定で 1 になる。片方だけ途絶えると直前の値を使い続けるため、両入力の更新も確認する。
 - `dual_shape` では操作者の右・前・上を DRAGON の機体座標系（`fc`）の +X・+Y・+Z に対応させる。床と平行な形状は XY 平面、胸の前に立てた輪は XZ 平面に対応する。
 - 実機駆動には、[実機設定](config/device/hardware.yaml)を `calibrated: true` にして校正値と電流・トルク上限を設定する。
 - 本研究では、URDF の 0 rad を基準に符号をそろえたデバイス関節角を人体の関節角とみなし、装着誤差はモデル化しない。[関節対応](config/control/shape.yaml)では、ID 6・16 の負回転を尺屈、ID 7・17 の負回転を掌屈とする。実機の `joint` / `dual_joint` を有効にするには全体の校正が必要。
@@ -140,13 +143,13 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `bridge_config` | bringup | `config/device/bridge.yaml` | 通信速度とジョイスティック校正 YAML の場所 |
 | `both_arm` | bringup | `true` | `preview` で両腕を読む（`false` は右腕のみ） |
 | `publish_measured` | bringup | `true` | `preview` の実測角を `measured_joint_states` に配信（`false` は表示のみ） |
-| `hardware` | shape・teleop | `true` | 実機 Dracomancer の入力（`viewer`・`gazebo` では `false`） |
+| `simulation`・`sim` | shape・teleop | `false` | Dracomancer の入力が `viewer`・`gazebo` の場合は `true`。両方指定時は `simulation` を優先 |
 | `mapping_mode` | shape・teleop・shape_demo | `dual_shape` | 腕から DRAGON への写像（`shape` / `joint` / `dual_shape` / `dual_joint`） |
 | `shape_config` | shape・pose・teleop・shape_demo | `config/control/shape.yaml` | 写像と操作の設定 |
 | `enabled` | shape | `false` | 起動時に形状操作を有効にする |
-| `enable_feasibility_gate` | shape | `true` | 候補姿勢と速度制限後の指令について、力とトルクの余裕を個別に閾値と比較する |
+| `enable_feasibility_gate` | shape・teleop | `false` | 候補形状と速度制限後の指令について力・トルクの余裕を判定し、不足時は直前の指令を保持する |
 | `enable_volume_radius_monitor` | shape | `false` | 外部から `debug/fc_f_min` と `debug/fc_t_min` を配信する場合にフィルタと監視を起動する |
-| `publish_joints_only_when_hovering` | shape | `true` | ホバリング中だけ関節指令を出す |
+| `only_hovering` | shape・teleop | `true` | HOVER 中だけ関節指令を出す。位置・姿勢操作の条件は変わらない |
 | `anchor_mode` | pose | `mid` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックと IMU の名前空間 |
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
@@ -223,13 +226,13 @@ roslaunch dracomancer shape_demo.launch
 # DRAGON teleoperation: DRAGON (choose the world with worldtype), Dracomancer (viewer), and the control set
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false
 roslaunch dracomancer bringup.launch
-roslaunch dracomancer teleop.launch hardware:=false enabled:=true
+roslaunch dracomancer teleop.launch simulation:=true enabled:=true
 # Hula-hoop course with the RViz display
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false worldtype:=hula_hoop
 rosrun dracomancer scenario.py hoops _world:=hula_hoop
 # Third-person (TPS) view
 roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false tps_mode:=true
-roslaunch dracomancer teleop.launch hardware:=false tps_mode:=true enabled:=true
+roslaunch dracomancer teleop.launch sim:=true tps_mode:=true enabled:=true
 ```
 
 - Select each arm's input independently. In `Hand wrench`, enter the force and moment at the hand point (last point for that arm in `shape.yaml`) in world axes (+X right, +Y forward, +Z up). Joint angles (degrees) determine the torques via Jᵀw. In `Servo torque`, type individual torques or drag the bars.
@@ -243,7 +246,7 @@ roslaunch dracomancer bringup.launch backend:=preview   # Khadas
 roslaunch dracomancer view.launch                       # master PC
 # Hardware control: the device side (Khadas) and the control set
 roslaunch dracomancer bringup.launch backend:=hardware config:=<calibrated YAML>
-roslaunch dracomancer teleop.launch enabled:=true
+roslaunch dracomancer teleop.launch enabled:=true enable_feasibility_gate:=true
 # First-time left-stick calibration (with the bridge running)
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
@@ -256,6 +259,9 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).
 - `teleop.launch` disables position, attitude and shape input by default. To use all three, launch with `enabled:=true`. You can then switch them together on `/dracomancer/enabled` (`std_msgs/Bool`).
 - Run `rostopic pub -1 /dracomancer/enabled std_msgs/Bool 'data: true'` to enable the running controllers. Replace `true` with `false` to disable them.
+- Shape feasibility checks are off by default in `shape.launch` and `teleop.launch`. The hardware example above turns them on with `enable_feasibility_gate:=true`.
+- `shape.launch enable_volume_radius_monitor:=true` filters external `/dragon/debug/fc_f_min` and `/dragon/debug/fc_t_min` messages and publishes `/dracomancer/dragon_shape_safety_scale`. The shape controller does not use this scale to slow or stop motion.
+- Check that both inputs are updating. By default, the scale also reads 1 before the first pair arrives and after both streams stop for over 0.5 s. If only one stream stops, its last value remains in use.
 - In `dual_shape`, the operator's right, forward and up directions map to +X, +Y and +Z in DRAGON's body frame (`fc`). A horizontal ring maps to XY and an upright ring parallel to the chest maps to XZ.
 - To drive the servos, set `calibrated: true` in the [hardware configuration](config/device/hardware.yaml) with the calibration and current and torque limits.
 - The study treats signed device joint angles relative to URDF 0 rad as human joint angles and omits fitting error. In the [joint mapping](config/control/shape.yaml), negative URDF rotation corresponds to ulnar deviation for IDs 6 and 16 and palmar flexion for IDs 7 and 17. Using `joint` / `dual_joint` on hardware requires full calibration.
@@ -299,13 +305,13 @@ Configuration paths are relative to the package.
 | `bridge_config` | bringup | `config/device/bridge.yaml` | Baud and joystick calibration YAML paths |
 | `both_arm` | bringup | `true` | Read both arms in `preview` (`false`: right arm only) |
 | `publish_measured` | bringup | `true` | Publish the `preview` measurements on `measured_joint_states` (`false`: display only) |
-| `hardware` | shape, teleop | `true` | Real Dracomancer input (`false` for `viewer` and `gazebo`) |
+| `simulation`, `sim` | shape, teleop | `false` | Set to `true` for Dracomancer input from `viewer` or `gazebo`. Explicit `simulation` takes precedence over `sim` |
 | `mapping_mode` | shape, teleop, shape_demo | `dual_shape` | Arm-to-DRAGON mapping (`shape` / `joint` / `dual_shape` / `dual_joint`) |
 | `shape_config` | shape, pose, teleop, shape_demo | `config/control/shape.yaml` | Mapping and teleoperation settings |
 | `enabled` | shape | `false` | Enable shape tracking at startup |
-| `enable_feasibility_gate` | shape | `true` | Check separate force and torque margins for the candidate and the rate-limited command |
+| `enable_feasibility_gate` | shape, teleop | `false` | Hold the last command if the candidate shape or rate-limited command fails the force or torque margin checks |
 | `enable_volume_radius_monitor` | shape | `false` | Filter and monitor externally supplied `debug/fc_f_min` and `debug/fc_t_min` |
-| `publish_joints_only_when_hovering` | shape | `true` | Send joint commands only while hovering |
+| `only_hovering` | shape, teleop | `true` | Send joint commands only in HOVER. Position and attitude conditions stay unchanged |
 | `anchor_mode` | pose | `mid` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick and IMU namespace |
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
