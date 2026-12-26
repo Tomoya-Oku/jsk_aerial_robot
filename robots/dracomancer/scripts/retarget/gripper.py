@@ -8,6 +8,9 @@ import tf2_ros
 
 from retarget.pose import quaternion_matrix
 
+# Same future-stamp allowance as observe.cpp's servo state filter.
+FUTURE_SKEW = 0.1
+
 
 def joystick_axes(axes):
     axes = np.asarray(axes, dtype=float)
@@ -31,10 +34,13 @@ class GripperTF:
         except tf2_ros.TransformException as error:
             raise ValueError(str(error)) from error
         stamp = transform.header.stamp
-        fresh = 0 <= (now - stamp).to_sec() <= self.timeout
+        # Spinal servo stamps jitter about +-0.1 s around Gazebo time, and observe
+        # already accepts samples up to 0.1 s ahead. Rejecting every future stamp
+        # here drops about half of the arm TF, so allow the same skew.
+        fresh = -FUTURE_SKEW <= (now - stamp).to_sec() <= self.timeout
         # The physical arm can publish wall-time TF alongside a Gazebo DRAGON.
         if not rospy.rostime.is_wallclock():
-            fresh = fresh or 0 <= time.time() - stamp.to_sec() <= self.timeout
+            fresh = fresh or -FUTURE_SKEW <= time.time() - stamp.to_sec() <= self.timeout
         if not stamp or not now or not fresh:
             raise ValueError('stale gripper transform for ' + self.frame)
         q = transform.transform.rotation
