@@ -112,6 +112,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 #### 左右スティックの表示
 
 - `pose.launch` と `teleop.launch` では既定で非表示。表示するには `joystick_view:=true` を指定する。
+- `enabled:=true` で起動すると、左右の `/dracomancer/joystick/scaled/{right,left}` を個別に監視する。起動後 3 秒間有効な入力がない場合、または受信が 1 秒間途絶えた場合に、該当の側とトピック名を `ERROR` で表示する。ノードは終了せず、受信再開時に `INFO` を表示する。
 
 ```bash
 rosrun dracomancer joystick_view.py   # リアルタイム（rosbag play でも可）
@@ -276,6 +277,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 #### Dual-stick display
 
 - The viewer is off by default in `pose.launch` and `teleop.launch`. Set `joystick_view:=true` to open it.
+- With `enabled:=true` at launch, the position node monitors `/dracomancer/joystick/scaled/{right,left}` separately. It logs an `ERROR` with the side and topic after 3 s without an initial valid sample or a 1 s interruption. The node stays running and logs an `INFO` on recovery.
 
 ```bash
 rosrun dracomancer joystick_view.py   # Live or during rosbag play

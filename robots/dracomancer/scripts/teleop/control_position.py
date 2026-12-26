@@ -4,6 +4,7 @@ import json
 import math
 import time
 from pathlib import Path
+from threading import Thread
 
 import numpy as np
 import roslib.packages
@@ -165,10 +166,12 @@ class ControlPose:
             self.gripper_tf = GripperTF(rospy.get_param('~tps_frame', 'tps_camera'),
                                         rospy.get_param('~gripper_tf_timeout', .25))
             self.stick_mode_pub.publish(Bool(False))
+        # Track reception separately from stick commands, which are cleared outside HOVER.
+        self.joy_received = {'right': None, 'left': None}
         self.js_calibrated_sub = rospy.Subscriber(self.joy_topic, Joy, self.joystick_calib_cb, queue_size=1)
-        if self.navigation_mode != 'tps' and self.allow_joystick:
+        if self.allow_joystick:
             left_topic = rospy.get_param('~left_joy_topic', self.device_ns + '/joystick/scaled/left')
-            rospy.Subscriber(left_topic, Joy, self.left_joystick, queue_size=1)
+            self.left_sub = rospy.Subscriber(left_topic, Joy, self.left_joystick, queue_size=1)
 
         # Logger
         rospy.loginfo("robot_name: %s", self.robot_name)
@@ -228,7 +231,28 @@ class ControlPose:
             v *= self.scale_z
         return 0.0 if abs(v) < self.deadzone else v
 
+    def monitor_joysticks(self):
+        # Wall time also detects a missing bridge before Gazebo starts publishing /clock.
+        started = time.monotonic()
+        missing = set()
+        while not rospy.is_shutdown():
+            now = time.monotonic()
+            for side, sub in (('right', self.js_calibrated_sub), ('left', self.left_sub)):
+                last = self.joy_received[side]
+                stale = now - started >= 3. if last is None else now - last >= 1.
+                if stale and side not in missing:
+                    missing.add(side)
+                    reason = 'no connected publisher' if not sub.get_num_connections() else 'no valid Joy data'
+                    rospy.logerr('%s joystick unavailable on %s (%s). Check the joystick, Spinal bridge and calibration.',
+                                 side, sub.resolved_name, reason)
+                elif not stale and side in missing:
+                    missing.remove(side)
+                    rospy.loginfo('%s joystick input restored on %s', side, sub.resolved_name)
+            time.sleep(.1)
+
     def joystick_calib_cb(self, msg):
+        if len(msg.axes) >= 2 and all(math.isfinite(v) for v in msg.axes[:2]):
+            self.joy_received['right'] = time.monotonic()
         pressed = bool(msg.buttons) and msg.buttons[0] == 1
         self.right_input = msg.axes, pressed, time.monotonic()
         if self.navigation_mode == 'tps':
@@ -241,7 +265,10 @@ class ControlPose:
             self.stick_pressed = pressed
 
     def left_joystick(self, msg):
-        self.left_press = time.monotonic() if msg.buttons and msg.buttons[0] == 1 else None
+        if len(msg.axes) >= 2 and all(math.isfinite(v) for v in msg.axes[:2]):
+            self.joy_received['left'] = time.monotonic()
+        if self.navigation_mode != 'tps':
+            self.left_press = time.monotonic() if msg.buttons and msg.buttons[0] == 1 else None
 
     def gripper_velocity(self, axes, vertical=None):
         zero = np.zeros(3)
@@ -349,6 +376,8 @@ class ControlPose:
         return limited
 
     def main(self):
+        if self.allow_joystick:
+            Thread(target=self.monitor_joysticks, daemon=True).start()
         rate = rospy.Rate(self.rate_hz)
 
         while not rospy.is_shutdown():
