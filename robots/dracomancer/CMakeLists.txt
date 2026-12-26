@@ -27,7 +27,7 @@ if(NOT TARGET JsonCpp::JsonCpp)
   endif()
 endif()
 find_package(yaml-cpp REQUIRED)
-add_service_files(FILES ShapeFeasibility.srv)
+add_service_files(FILES ShapeFeasibility.srv CalibrateStick.srv)
 generate_messages(DEPENDENCIES std_msgs)
 catkin_package(CATKIN_DEPENDS roscpp roslib rospy rosgraph_msgs std_msgs sensor_msgs visualization_msgs spinal
   geometry_msgs nav_msgs std_srvs controller_manager_msgs aerial_robot_model
@@ -60,6 +60,7 @@ add_dependencies(shape_feasibility_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${ca
 target_link_libraries(shape_feasibility_node ${catkin_LIBRARIES} ${NLOPT_LIBRARIES})
 add_executable(direct src/device/direct.cpp)
 add_executable(joystick src/device/joystick.cpp)
+add_dependencies(joystick ${${PROJECT_NAME}_EXPORTED_TARGETS})
 add_executable(observe src/device/observe.cpp)
 add_executable(monitor src/device/monitor.cpp)
 add_executable(backend src/simulation/backend.cpp)

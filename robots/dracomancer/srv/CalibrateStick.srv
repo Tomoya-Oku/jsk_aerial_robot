@@ -1,0 +1,10 @@
+# The decoder owns the file path. Read settings first, then submit raw XY endpoints.
+bool apply
+float64[2] center
+int16[2] low
+int16[2] high
+---
+bool success
+string message
+string path
+float64 deadzone

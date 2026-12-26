@@ -27,11 +27,11 @@
 | `src/safety/` | 力・トルク余裕のフィルタと監視 |
 | `src/kinematics/` | 順運動学・中心線の標本化・形状写像の求解など計算負荷の大きい処理（pybind11 拡張 `retarget._kernel`） |
 | `src/simulation/` | viewer／Gazebo の関節制御と壁接触プラグイン |
-| `scripts/device/` | 関節操作 GUI、中心線と左右スティック入力の表示 |
+| `scripts/device/` | 関節操作 GUI、中心線表示、左右スティックの表示と校正 |
 | `scripts/teleop/` | DRAGON の関節角・位置・姿勢の操作 |
 | `scripts/simulation/` | 力覚テスト画面（`haptics.py`）、地上デモの軌道、フラフープの RViz 表示と接触ログ |
 | `scripts/retarget/` | 写像の共通 Python モジュール（URDF 読み込み・設定検証・関節写像・接触入力・回転変換） |
-| `srv/` | 形状可行性サービスの定義 |
+| `srv/` | 形状可行性とジョイスティック校正のサービス定義 |
 | `figures/scripts/` | オフラインの作図と `launch/system.svg` の生成。`panel_video.py` は中心線付き4画面動画（1姿勢2秒）と形状誤差 CSV を生成。`--poses 234 648 400` で `static.npz` の指定行（1始まり）を設定中の N で描画し、姿勢間は表示用に補間。`--flight flight.csv` で飛行中の計測値を使用 |
 | `figures/scripts/replay_samples.py` | `--static 500` で両腕の校正済み ROM から各シード500姿勢を独立に生成し、順運動学による形状比較で最小 N を選定。`--selection <結果ディレクトリ>/selection.csv --samples 20` で N=20 の飛行用指令列を生成（省略時は合格した最小 N）。収束を待たず10 Hzで最新入力に切り替え、`--wait-for-settle` で従来の収束待ちを再現。`runs.csv` を指令bagと一緒に保存する。Gazebo は起動しない |
 | `figures/scripts/hover_replay.py` | 隔離した Gazebo で両腕の指令を再生。`--samples` で記録済みの N、`--run` で入力系列番号（1始まり）を選択。HOVER 解除または重心高度 0.30 m 未満で中断 |
@@ -109,7 +109,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - サーボの監視と校正は rqt の `Plugins → aerial robot → Servo Monitor` で行う（Wayland では `QT_QPA_PLATFORM=xcb rqt`）。
 - bringup はどの backend でも `/dracomancer` を使うため、1 つだけ起動する。記録は `rosbag record` で行う。
 
-#### 左右スティックの表示
+#### 左右スティックの表示と校正
 
 - `pose.launch` と `teleop.launch` で **`joystick_view:=true` を指定すると、表示と同時にスティックの傾きによる上下移動も有効になる**。TPS でも既定は水平移動のみで、押し込みは視点リセットと操作切り替えに使う。
 - `enabled:=true` で起動すると、左右の `/dracomancer/joystick/scaled/{right,left}` を個別に監視する。起動後 3 秒間有効な入力がない場合、または受信が 1 秒間途絶えた場合に、該当の側とトピック名を `ERROR` で表示する。ノードは終了せず、受信再開時に `INFO` を表示する。
@@ -123,6 +123,14 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 - 校正済みの `sensor_msgs/Joy` を使用。名前空間を変える場合は表示コマンドに `--input-ns /別名` を追加する。
 - 右が +X、前が +Y。斜め入力は円の外まで各軸の値を保つ。押し込み中は黄色の二重丸と `PRESSED` を表示する。
 - 0.5 秒以上入力が途切れると `NO SIGNAL`、bag に記録のない側は `NOT RECORDED` と表示する。
+
+**校正**（PC と Khadas は同じ ROS マスターに接続）
+
+1. 操作ノードと bag 再生を停止する。Khadas で `roslaunch dracomancer bringup.launch backend:=preview publish_measured:=false` を起動し、PC で `rosrun dracomancer joystick_view.py` を実行する。GUI は操作指令を遮断しない。
+2. スティックから手を離し、`Calibrate left` または `Calibrate right` を選び、2 秒間静止する。四方向の端まで倒して外周を一周する。
+3. `Review` で新しい値を確認し、中央に戻して `Save and apply…` を選ぶ。確認すると `/dracomancer/joystick/raw/{left,right}/calibrate` 経由でデコーダ側の設定済み YAML に保存し、直ちに反映する。`Cancel` で破棄できる。
+
+- 標準の Joystick2（軸 0、1、反転なし）用。校正中は生入力を使い、0.5 秒を超える途絶で中止する。bag ファイルの再生画面では校正不可。
 
 #### Launch 引数
 
@@ -192,11 +200,11 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `src/safety/` | Force and torque margin filtering and monitoring |
 | `src/kinematics/` | Heavy numerics: forward kinematics, centerline sampling, and shape solving (pybind11 extension `retarget._kernel`) |
 | `src/simulation/` | Viewer/Gazebo joint control backend and wall contact plugin |
-| `scripts/device/` | Joint panel GUI, centerline and dual-stick displays |
+| `scripts/device/` | Joint panel, centerline display, dual-stick display and calibration |
 | `scripts/teleop/` | DRAGON joint, position, and attitude control |
 | `scripts/simulation/` | Haptics test window (`haptics.py`), ground demo trajectories, hula-hoop RViz display and contact logs |
 | `scripts/retarget/` | Shared Python retargeting module (URDF parsing, configuration checks, joint mapping, contact inputs, rotations) |
-| `srv/` | Shape feasibility service definition |
+| `srv/` | Shape feasibility and joystick calibration service definitions |
 | `figures/scripts/` | Offline plots and the `launch/system.svg` generator. `panel_video.py` produces a four-panel video with centerlines (2 s per pose) and a shape error CSV. Use `--poses 234 648 400` for one-based rows from `static.npz` at the configured N with display-only transitions, or `--flight flight.csv` for simulated flight measurements. |
 | `figures/scripts/replay_samples.py` | `--static 500` finds the minimum N using forward kinematics on 500 independent bimanual ROM poses per seed with calibrated directions. `--selection <output>/selection.csv --samples 20` generates flight inputs at N=20, updating the target at 10 Hz without waiting for convergence. Omit `--samples` for the smallest accepted N. Use `--wait-for-settle` to reproduce the previous schedule. Keep `runs.csv` with the bag. Neither command launches Gazebo. |
 | `figures/scripts/hover_replay.py` | Replay bimanual commands in isolated Gazebo. Select the recorded N with `--samples` and the one-based motion index with `--run`. Replay stops on loss of HOVER or CoG height below 0.30 m. |
@@ -274,7 +282,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - Monitor and calibrate the servos with `Plugins → aerial robot → Servo Monitor` in rqt (`QT_QPA_PLATFORM=xcb rqt` on Wayland).
 - Every bringup backend uses `/dracomancer`, so run only one bringup. Record with `rosbag record`.
 
-#### Dual-stick display
+#### Dual-stick display and calibration
 
 - In `pose.launch` and `teleop.launch`, **`joystick_view:=true` opens the viewer and enables vertical motion from stick tilt**. TPS also defaults to horizontal translation only and keeps its buttons for camera reset and mode switching.
 - With `enabled:=true` at launch, the position node monitors `/dracomancer/joystick/scaled/{right,left}` separately. It logs an `ERROR` with the side and topic after 3 s without an initial valid sample or a 1 s interruption. The node stays running and logs an `INFO` on recovery.
@@ -288,6 +296,14 @@ rosrun dracomancer joystick_view.py sticks.bag   # Play, pause, seek and adjust 
 - The viewer reads calibrated `sensor_msgs/Joy` messages. Append `--input-ns /other` to the viewer command for a different namespace.
 - Right is +X and forward is +Y. Diagonals retain both axis values even outside the circle. A yellow ring and `PRESSED` indicate a held button.
 - Each side shows `NO SIGNAL` after 0.5 s without input or `NOT RECORDED` if absent from the bag.
+
+**Calibration** (PC and Khadas on the same ROS master)
+
+1. Stop teleoperation and bag playback. Run `roslaunch dracomancer bringup.launch backend:=preview publish_measured:=false` on Khadas and `rosrun dracomancer joystick_view.py` on the PC. The GUI does not block control commands.
+2. Release the stick, select `Calibrate left` or `Calibrate right`, and keep it still for 2 seconds. Move to all four stops and sweep the rim.
+3. Select `Review` to preview the result, release the stick, then select `Save and apply…`. Confirm to write the decoder's configured YAML via `/dracomancer/joystick/raw/{left,right}/calibrate` and apply it immediately. Select `Cancel` to discard.
+
+- Requires standard Joystick2 axes 0 and 1 without inversion. Calibration uses raw samples and aborts on a gap longer than 0.5 s. Direct bag playback is read-only.
 
 #### Launch arguments
 

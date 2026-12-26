@@ -1,3 +1,4 @@
+#include <dracomancer/CalibrateStick.h>
 #include <ros/package.h>
 #include <ros/ros.h>
 #include <sensor_msgs/Joy.h>
@@ -74,11 +75,15 @@ public:
         calibrate();
       return;
     }
-    // Keep the input available for interactive calibration while the publisher waits for its YAML.
+    // Bind to the resolved input so a remote GUI can address either decoder,
+    // including during first-time setup when there is no YAML yet.
+    const auto service = nh.advertiseService(nh.resolveName(raw_topic_) + "/calibrate",
+                                             &Calibration::configure, this);
     while (ros::ok() && !loadCalibration())
     {
       ROS_WARN_STREAM_THROTTLE(5., "Waiting for joystick calibration: " << path_);
-      ros::WallDuration(1.).sleep();
+      ros::spinOnce();
+      ros::WallDuration(.025).sleep();
     }
     if (!ros::ok())
       return;
@@ -230,26 +235,81 @@ private:
     });
     validateCalibration(data_);
     if (save_)
-      saveCalibration();
+      saveCalibration(data_);
   }
 
-  void saveCalibration() const
+  bool configure(dracomancer::CalibrateStick::Request& request, dracomancer::CalibrateStick::Response& reply)
+  {
+    reply.path = path_;
+    reply.deadzone = data_.deadzone;
+    try
+    {
+      if (!save_ || path_.empty())
+        throw std::runtime_error("Saving is disabled on this decoder.");
+      if (data_.axes != std::vector<int>{0, 1} || !data_.invert.empty())
+        throw std::runtime_error("GUI calibration requires the standard Joystick2 XY mapping.");
+      if (request.apply)
+      {
+        if (!raw_ || (ros::SteadyTime::now() - received_).toSec() > .5 || *pressed(*raw_))
+          throw std::runtime_error("No fresh input or button pressed. Release the stick.");
+        Data next = data_;
+        next.center.assign(request.center.begin(), request.center.end());
+        next.low.assign(request.low.begin(), request.low.end());
+        next.high.assign(request.high.begin(), request.high.end());
+        validateCalibration(next);
+        for (size_t i = 0; i < 2; ++i)
+        {
+          const double negative = next.center[i] - next.low[i], positive = next.high[i] - next.center[i];
+          if (std::min(negative, positive) < 16000.)
+            throw std::runtime_error("Insufficient travel. Move the stick to all four stops.");
+          const double delta = raw_->data[i] - next.center[i];
+          if (std::abs(delta) > next.deadzone * (delta < 0. ? negative : positive))
+            throw std::runtime_error("Return the stick to center before saving.");
+        }
+        // spinOnce serializes this update with publishing. A failed save leaves
+        // both the current in-memory calibration and the previous YAML intact.
+        saveCalibration(next);
+        data_ = std::move(next);
+      }
+      reply.success = true;
+    }
+    catch (const std::exception& error)
+    {
+      reply.success = false;
+      reply.message = error.what();
+    }
+    return true;
+  }
+
+  void saveCalibration(const Data& data) const
   {
     const auto parent = std::filesystem::path(path_).parent_path();
     if (!parent.empty())
       std::filesystem::create_directories(parent);
     YAML::Node yaml;
     yaml["topic"] = raw_topic_;
-    yaml["axis_indices"] = data_.axes;
-    yaml["center"] = data_.center;
-    yaml["min"] = data_.low;
-    yaml["max"] = data_.high;
-    yaml["deadzone"] = data_.deadzone;
-    yaml["invert_axes"] = data_.invert;
-    std::ofstream file(path_);
-    file << yaml << '\n';
-    if (!file)
-      throw std::runtime_error("Failed to write joystick calibration " + path_);
+    yaml["axis_indices"] = data.axes;
+    yaml["center"] = data.center;
+    yaml["min"] = data.low;
+    yaml["max"] = data.high;
+    yaml["deadzone"] = data.deadzone;
+    yaml["invert_axes"] = data.invert;
+    const auto temporary = path_ + ".tmp." + std::to_string(ros::WallTime::now().toNSec());
+    try
+    {
+      std::ofstream file(temporary);
+      file << yaml << '\n';
+      file.close();
+      if (!file)
+        throw std::runtime_error("Failed to write joystick calibration " + path_);
+      std::filesystem::rename(temporary, path_);
+    }
+    catch (...)
+    {
+      std::error_code ignored;
+      std::filesystem::remove(temporary, ignored);
+      throw;
+    }
     ROS_INFO_STREAM("Saved calibration yaml: " << path_);
   }
 
