@@ -89,7 +89,8 @@ class ControlPose:
             self.flight_nav.pos_xy_nav_mode = FlightNav.VEL_MODE
             self.flight_nav.pos_z_nav_mode = FlightNav.VEL_MODE
 
-        # Robot position limits
+        # The physical input device can control a simulated DRAGON.
+        self.simulation_param = '/' + self.robot_name.strip('/') + '/is_simulation'
         self.pos_limit = rospy.get_param("~pos_limit", True)
         ## Position in Room-0066
         self.LIMIT_X = [-1.3, 2.0]
@@ -271,7 +272,9 @@ class ControlPose:
             position = [p.x, p.y, p.z]
             bounds = [self.LIMIT_X, self.LIMIT_Y, self.LIMIT_Z]
             # At a boundary, hold instead of redirecting a blocked command sideways.
-            if not np.all(np.isfinite(position)) or any(
+            if not np.all(np.isfinite(position)):
+                return zero
+            if self.room_limits_active() and any(
                 self.limit_velocity_axis(pos, speed, limits) != speed
                 for pos, speed, limits in zip(position, velocity, bounds)
             ):
@@ -323,6 +326,10 @@ class ControlPose:
         self.flight_nav.target_vel_z = 0.0
         self.nav_pub.publish(self.flight_nav)
 
+    def room_limits_active(self):
+        # DRAGON can start after this node. Unknown targets retain the room limits.
+        return self.pos_limit and rospy.get_param_cached(self.simulation_param, False) is not True
+
     def limit_velocity_axis(self, pos, vel, bounds):
         if pos <= bounds[0] and vel < 0.0:
             return 0.0
@@ -331,7 +338,7 @@ class ControlPose:
         return vel
 
     def limit_velocity_by_position(self, vel):
-        if not self.pos_limit or self.robot_pose is None:
+        if self.robot_pose is None or not self.room_limits_active():
             return vel
 
         pos = self.robot_pose.pose.position
@@ -440,8 +447,9 @@ class ControlPose:
                 positions[f'gimbal{i//2+1}_{"roll" if i%2==0 else "pitch"}']=angle
             relative = self.anchor_model.point_pose(positions,link,point)[:3,3]
             command = anchor_position(reference,rotation,relative)
-            if self.pos_limit and any(not low <= v <= high for v,(low,high) in
-                                     zip(command,[self.LIMIT_X,self.LIMIT_Y,self.LIMIT_Z])):
+            if not np.all(np.isfinite(command)) or (self.room_limits_active() and any(
+                    not low <= v <= high for v, (low, high) in
+                    zip(command, [self.LIMIT_X, self.LIMIT_Y, self.LIMIT_Z]))):
                 self.anchor_last = now
                 return False
             self.anchor_reference,self.anchor_last = reference,now

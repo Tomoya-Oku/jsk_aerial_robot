@@ -10,8 +10,8 @@
        anything else is passed to Gazebo unchanged for backward compatibility. -->
   <arg name="world_file" value="$(eval arg('worldtype') if ('/' in arg('worldtype') or arg('worldtype').endswith('.world')) else find('aerial_robot_simulation') + '/gazebo_model/world/' + arg('worldtype') + '.world')" />
   <arg name="tps_mode" default="false" doc="GUI camera follows the pose that the tps_camera node publishes (third-person view)." />
-  <!-- tps replaces the stock gzclient with one that loads the tps_view plugin. -->
-  <arg name="tps_gui" value="$(eval arg('tps_mode') and arg('gui') and arg('launch_gazebo'))" />
+  <arg name="multi_view" default="false" doc="Show two auxiliary views alongside the main Gazebo camera."/>
+  <arg name="custom_gui" value="$(eval (arg('tps_mode') or arg('multi_view')) and arg('gui') and arg('launch_gazebo'))" />
   <arg name="spawn_x" default="0.0"/>
   <arg name="spawn_y" default="0.0"/>
   <arg name="spawn_z" default="0.0"/>
@@ -21,7 +21,7 @@
   <include file="$(find gazebo_ros)/launch/empty_world.launch" if="$(arg launch_gazebo)">
     <arg name="world_name" value="$(arg world_file)"/>
     <arg name="debug" value="false" />
-    <arg name="gui" value="$(eval arg('gui') and not arg('tps_gui'))" />
+    <arg name="gui" value="$(eval arg('gui') and not arg('custom_gui'))" />
     <arg name="paused" value="false"/>
     <arg name="use_sim_time" value="true"/>
     <arg name="headless" value="false"/>
@@ -35,7 +35,10 @@
 
   <!-- Third-person view: the camera follows /<robot_ns>/tps_camera/pose. The tps_camera node
        (e.g. from dracomancer pose.launch tps_mode:=true) may run on another machine. -->
-  <node if="$(arg tps_gui)" name="gazebo_gui" pkg="gazebo_ros" type="gzclient" args="-g libtps_view.so" output="screen">
+  <node if="$(arg custom_gui)" name="gazebo_gui" pkg="gazebo_ros" type="gzclient" args="-g libtps_view.so" output="screen">
+    <param name="robot_ns" value="$(arg robot_ns)" />
+    <param name="multi_view" type="bool" value="$(arg multi_view)" />
+    <param name="tps_mode" type="bool" value="$(arg tps_mode)" />
     <param name="tps_camera_topic" value="/$(arg robot_ns)/tps_camera/pose" />
   </node>
 

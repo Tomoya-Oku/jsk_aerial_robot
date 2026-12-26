@@ -89,6 +89,8 @@ roslaunch dracomancer teleop.launch enabled:=true enable_feasibility_gate:=true
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
 
+- DRAGON の `bringup.launch` が `/dragon/is_simulation` を `true` にすると、実機の Dracomancer を使う場合も実験室の XYZ 位置制限を外す。実機 DRAGON や設定未取得時は既定の制限を維持する。Dracomancer 側の `sim` は入力機器の指定に使う。
+- `worldtype:=hula_hoop` の Gazebo では既定で機体追従・最寄りの輪の正面・側面の3視点を表示する。単一画面に戻すには DRAGON 側に `multi_view:=false` を指定する。IMU yaw を使う場合は `tps_mode:=false` のままにする。
 - 既定では右グリッパの姿勢に合わせて右スティックの移動方向が回転する。グリッパを傾けると上下にも移動できる。左スティックは左グリッパ基準で roll・pitch を操作する。
 - 押し込み中は上下成分を右で上昇（+Z）、左で下降（−Z）、同時押しで 0 にする。上下速度の既定上限は 0.2 m/s。
 - 正面を向いて `pose.launch` または `teleop.launch` を起動する。Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。yaw 追従を無効にするには `enable_imu_yaw:=false` を指定する。
@@ -251,6 +253,8 @@ roslaunch dracomancer teleop.launch enabled:=true enable_feasibility_gate:=true
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
 
+- When DRAGON's `bringup.launch` sets `/dragon/is_simulation` to `true`, the room's XYZ limits are disabled even with a physical Dracomancer. Hardware and unknown targets retain the default limits. Dracomancer's own `sim` flag selects the input device mode.
+- Gazebo shows a tracking view and front and side views of the nearest hoop by default for `worldtype:=hula_hoop`. Pass `multi_view:=false` to DRAGON for a single view. Keep `tps_mode:=false` for IMU yaw tracking.
 - By default, the direction of travel follows the right gripper as it rotates. Tilting the gripper lets the right stick move DRAGON vertically as well. The left stick controls roll and pitch in the left gripper frame.
 - Holding a button overrides vertical motion. Hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
 - Face forward when starting `pose.launch` or `teleop.launch`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference. Pass `enable_imu_yaw:=false` to disable yaw tracking.

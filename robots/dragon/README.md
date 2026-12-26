@@ -18,6 +18,14 @@
 
    - **simulation**: ``` $ roslaunch dragon bringup.launch real_machine:=false simulation:=true headless:=false ```
 
+     **フラフープの3視点表示** `roslaunch dragon bringup.launch sim:=true headless:=false worldtype:=hula_hoop`
+     - 左は DRAGON を追う斜め上からの視点。右上は最寄りの輪の正面、右下は側面。水平な輪の正面は真上から見る。
+     - `multi_view` は `hula_hoop` のみ既定で `true`。`multi_view:=false` で通常の単一画面に戻る。`tps_mode:=true` を併用すると左画面が TPS カメラに従う。
+
+     **Gazebo views** Run `roslaunch dragon bringup.launch sim:=true headless:=false worldtype:=hula_hoop`.
+     - The left view follows DRAGON from above and behind. The upper right looks along the nearest hoop's axis (from above for a horizontal hoop). The lower right shows its side.
+     - `multi_view` defaults to `true` only for `hula_hoop`. Set `multi_view:=false` for a single view. With `tps_mode:=true`, the TPS camera controls the left view.
+
      **third-person view**: add `tps_mode:=true` to load the `tps_view` plugin into gzclient. The Gazebo camera then follows `/dragon/tps_camera/pose`, which the `tps_camera` node of `aerial_robot_simulation` publishes (e.g. `roslaunch dracomancer pose.launch tps_mode:=true`, also from another machine). That node keeps the camera on DRAGON, orbits it with a joystick, and publishes TF frame `tps_camera`.
 
 ## 2. tele-operation
