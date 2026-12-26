@@ -264,6 +264,11 @@ private:
         }
       measured_.publish(measured);
     }
+    // A delayed update from the other arm can leave the maximum stamp unchanged.
+    // Keep its angles for the next preview, but never send TF the same stamp twice.
+    if (state.header.stamp <= last_preview_stamp_)
+      return;
+    last_preview_stamp_ = state.header.stamp;
     state.name = names_;
     for (const auto& joint : names_)
       state.position.push_back(positions[joint]);
@@ -315,6 +320,7 @@ private:
 
   std::vector<std::string> names_;
   std::vector<Arm> arms_;
+  ros::Time last_preview_stamp_;
   ros::Publisher state_, measured_, status_;
   ros::WallTimer watchdog_;
 };
