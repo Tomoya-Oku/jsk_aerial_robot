@@ -92,6 +92,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - 既定では右グリッパの姿勢に合わせて右スティックの移動方向が回転する。グリッパを傾けると上下にも移動できる。左スティックは左グリッパ基準で roll・pitch を操作する。
 - 押し込み中は上下成分を右で上昇（+Z）、左で下降（−Z）、同時押しで 0 にする。上下速度の既定上限は 0.2 m/s。
 - 正面を向いて `pose.launch` または `teleop.launch` を起動する。Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。yaw 追従を無効にするには `enable_imu_yaw:=false` を指定する。
+- IMU yaw 追従が有効な姿勢ノードは、操作者の鉛直軸周りの相対角を `/dracomancer/imu/yaw`（`std_msgs/Float64`、−π〜π rad、左回りが正）に配信する。角速度制限前の値で、HOVER 前や静止中も有効な IMU 入力ごとに更新する。
 - HOVER 後の待機（既定 3 秒）が終わると、起動時からの体の回転角を DRAGON の初期 yaw に加えて追従する（既定の回転速度上限 0.3 rad/s）。IMU 途絶中は yaw 指令を保持する。通信復帰・操作再開時も起動時の基準を使うため、離陸前や途絶中に回った分も反映される。基準の取り直しには再起動する。
 - 実機飛行前に、地上で左右に回って静止し、Spinal の推定姿勢から求めた相対 yaw が左で正、右で負になり、正面で 0 付近に戻ることを確認する。静止後に符号が反転する場合は飛行操作に使わない。
 - `tps_mode:=true` ではカメラが基準。左スティックで視点を回し、左押下で視点リセット、右押下で位置／姿勢操作を切り替える（押下はスティックを中央付近に戻したときだけ有効）。
@@ -253,6 +254,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 - By default, the direction of travel follows the right gripper as it rotates. Tilting the gripper lets the right stick move DRAGON vertically as well. The left stick controls roll and pitch in the left gripper frame.
 - Holding a button overrides vertical motion. Hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
 - Face forward when starting `pose.launch` or `teleop.launch`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference. Pass `enable_imu_yaw:=false` to disable yaw tracking.
+- With IMU yaw tracking enabled, the attitude node publishes the operator's relative rotation about world Z on `/dracomancer/imu/yaw` (`std_msgs/Float64`, −π to π rad, positive to the left). It reports the angle before rate limiting for each valid IMU sample, including before HOVER and at rest.
 - After the HOVER delay (default 3 s), DRAGON tracks its initial yaw plus the operator's turn since launch. The default rotation speed limit is 0.3 rad/s. Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves both references, so turns before takeoff or during an outage also count. Restart the launch to reset the references.
 - Before flight, turn left and right on the ground and pause at each heading. Check that relative yaw from the Spinal orientation stays positive on the left, negative on the right and returns near zero when facing forward. Do not fly with this input if its sign reverses after you stop.
 - With `tps_mode:=true` the camera sets the direction. The left stick orbits the view, pressing it resets the view, and pressing the right stick switches between position and attitude control (presses count only with the stick near the center).

@@ -14,7 +14,7 @@ import rospy
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Joy
 from spinal.msg import Imu
-from std_msgs.msg import Bool, UInt8
+from std_msgs.msg import Bool, Float64, UInt8
 
 from retarget.gripper import GripperTF, joystick_axes
 from retarget.pose import matrix_rpy, quat_from_euler, quaternion_matrix
@@ -84,6 +84,7 @@ class ControlAttitude:
         else:
             joy_topic = rospy.get_param('~joy_topic', device + '/joystick/scaled/left')
         if self.enable_imu_yaw:
+            self.imu_yaw_pub = rospy.Publisher(device + '/imu/yaw', Float64, queue_size=1)
             rospy.Subscriber(rospy.get_param('~imu_topic', device + '/imu'), Imu, self.imu_cb, queue_size=1)
         rospy.Subscriber(joy_topic, Joy, self.joystick, queue_size=1)
         rospy.Subscriber(device + '/enabled', Bool, self.set_enabled, queue_size=1)
@@ -134,10 +135,16 @@ class ControlAttitude:
         receipt = time.monotonic()
         with self.state_lock:
             self.imu = msg, receipt
+            orientation = self.imu_orientation(rospy.Time.now(), receipt)
+            if orientation is None:
+                return
             if self.initial_imu is None:
-                self.initial_imu = self.imu_orientation(rospy.Time.now(), receipt)
-                if self.initial_imu is not None:
-                    rospy.loginfo('Captured operator IMU yaw reference')
+                self.initial_imu = orientation
+                rospy.loginfo('Captured operator IMU yaw reference')
+            yaw = self.relative_imu_yaw(orientation)
+        # Record operator input even before HOVER and while the target is stationary.
+        if yaw is not None:
+            self.imu_yaw_pub.publish(Float64(data=yaw))
 
     def imu_orientation(self, now, received):
         sample = self.imu
@@ -157,6 +164,15 @@ class ControlAttitude:
         except ValueError:
             return None
 
+    def relative_imu_yaw(self, orientation):
+        # Cancel the fixed IMU mounting rotation before extracting the
+        # vertical twist. Even a vertically mounted board can track yaw.
+        delta = orientation @ self.initial_imu.T
+        sine, cosine = delta[1, 0] - delta[0, 1], delta[0, 0] + delta[1, 1]
+        if np.hypot(sine, cosine) < 1e-6:
+            return None
+        return np.arctan2(sine, cosine)
+
     def yaw_rate(self, now, received, heading, dt):
         """Track world-Z rotation from the launch reference with a bounded rate."""
         if not dt or self.initial_imu is None or self.initial_yaw is None:
@@ -164,14 +180,10 @@ class ControlAttitude:
         orientation = self.imu_orientation(now, received)
         if orientation is None:
             return 0.
-
-        # Cancel the fixed IMU mounting rotation before extracting the
-        # vertical twist. Even a vertically mounted board can track yaw.
-        delta = orientation @ self.initial_imu.T
-        sine, cosine = delta[1, 0] - delta[0, 1], delta[0, 0] + delta[1, 1]
-        if np.hypot(sine, cosine) < 1e-6:
+        yaw = self.relative_imu_yaw(orientation)
+        if yaw is None:
             return 0.
-        error = (self.initial_yaw + np.arctan2(sine, cosine) - heading + np.pi) % (2. * np.pi) - np.pi
+        error = (self.initial_yaw + yaw - heading + np.pi) % (2. * np.pi) - np.pi
         return np.clip(error / dt, -self.maximum, self.maximum)
 
     @staticmethod
