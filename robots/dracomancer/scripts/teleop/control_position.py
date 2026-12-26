@@ -3,9 +3,12 @@
 import json
 import math
 import time
+from pathlib import Path
 
 import numpy as np
+import roslib.packages
 import rospy
+import yaml
 from aerial_robot_msgs.msg import FlightNav
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
@@ -127,7 +130,7 @@ class ControlPose:
         self.robot_pos_sub = rospy.Subscriber('/'+self.robot_name+'/mocap/pose', PoseStamped, self.robot_pos_cb)
         self.mode_sub = rospy.Subscriber(self.mode_topic, Bool, self.enabled_cb, queue_size=1)
         self.init_anchor()
-        default_mode = rospy.get_param('~default_navigation_mode', 'legacy')
+        default_mode = rospy.get_param('~default_navigation_mode', 'gripper')
         self.navigation_mode = rospy.get_param('~navigation_mode', default_mode)
         if self.navigation_mode not in ('gripper', 'tps', 'legacy'):
             raise ValueError('navigation_mode must be gripper, tps or legacy')
@@ -146,7 +149,11 @@ class ControlPose:
         self.stick_mode_pub = rospy.Publisher(self.device_ns + '/right_stick_attitude', Bool,
                                               queue_size=1, latch=True)
         if self.navigation_mode == 'gripper':
-            gripper = self.navigation_config['gripper']
+            gripper = self.navigation_config.get('gripper')
+            if gripper is None:
+                # rosrun has no launch file to load the device's calibrated axes.
+                path = Path(roslib.packages.get_pkg_dir('dracomancer')) / 'config/device/gripper.yaml'
+                gripper = yaml.safe_load(path.read_text(encoding='utf-8'))
             self.gripper = GripperControl(gripper['axes'], self.linear_scale, self.max_linear_speed, self.z_vel)
             self.gripper_tf = GripperTF(gripper['frame'], rospy.get_param('~gripper_tf_timeout', .25))
         elif self.navigation_mode == 'tps':

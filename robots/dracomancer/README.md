@@ -89,7 +89,7 @@ roslaunch dracomancer teleop.launch
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
 
-- 通常モードでは、右スティックで位置、左スティックで roll・pitch を操作する。各グリッパの向きが基準で、右スティックの傾きには上下成分も含まれる。
+- 既定では右グリッパの姿勢に合わせて右スティックの移動方向が回転する。グリッパを傾けると上下にも移動できる。左スティックは左グリッパ基準で roll・pitch を操作する。
 - 押し込み中は上下成分を右で上昇（+Z）、左で下降（−Z）、同時押しで 0 にする。上下速度の既定上限は 0.2 m/s。
 - IMU による yaw 追従を使う場合のみ、正面を向いて `pose.launch` または `teleop.launch` に `enable_imu_yaw:=true` を指定する。起動後、Spinal IMU（`/dracomancer/imu`、`spinal/Imu`）と DRAGON の重心姿勢（`/dragon/uav/cog/odom`）でそれぞれ最初に受信した有効な姿勢を基準にする。
 - HOVER 後の待機（既定 3 秒）が終わると、起動時からの体の回転角を DRAGON の初期 yaw に加えて追従する（既定の回転速度上限 0.3 rad/s）。IMU 途絶中は yaw 指令を保持する。通信復帰・操作再開時も起動時の基準を使うため、離陸前や途絶中に回った分も反映される。基準の取り直しには再起動する。
@@ -104,7 +104,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### 左右スティックの表示
 
-- `pose.launch` と `teleop.launch` では自動起動する。画面のない環境では `joystick_view:=false` を指定する。
+- `pose.launch` と `teleop.launch` では既定で非表示。表示するには `joystick_view:=true` を指定する。
 
 ```bash
 rosrun dracomancer joystick_view.py   # リアルタイム（rosbag play でも可）
@@ -149,7 +149,7 @@ rosrun dracomancer joystick_view.py sticks.bag   # ROS マスタ不要。再生�
 | `anchor_mode` | pose | `mid` | 形状変化時に位置を保つ DRAGON の点（`mid` / `tail` / `none`） |
 | `input_ns` | pose | `/dracomancer` | ジョイスティックと IMU の名前空間 |
 | `calibrate_joysticks` | pose | `false` | ブリッジを使わない生入力から校正済み入力を配信 |
-| `joystick_view` | pose・teleop | `true` | 左右のスティック入力を別ウィンドウに表示する |
+| `joystick_view` | pose・teleop | `false` | 左右のスティック入力を別ウィンドウに表示する |
 | `enable_position_control` | pose・teleop | `true` | 位置・姿勢操作を有効にする |
 | `enable_imu_yaw` | pose・teleop | `false` | 通常モードで IMU による yaw 追従を有効にする。TPS では無効 |
 | `tps_mode` | pose・teleop | `false` | 三人称視点（カメラ基準のスティックと三人称カメラ）。DRAGON の bringup の `tps_mode` と組み合わせる |
@@ -246,7 +246,7 @@ roslaunch dracomancer teleop.launch
 rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw/left _yaml_path:="$HOME/.ros/dracomancer-joystick-left.yaml"
 ```
 
-- In normal mode the right stick controls position and the left stick controls roll and pitch. Each stick follows its gripper frame, so right stick deflection can also move DRAGON vertically.
+- By default, the direction of travel follows the right gripper as it rotates. Tilting the gripper lets the right stick move DRAGON vertically as well. The left stick controls roll and pitch in the left gripper frame.
 - Holding a button overrides vertical motion. Hold right to ascend (+Z), left to descend (−Z), or both for zero vertical input. The default vertical speed limit is 0.2 m/s.
 - To enable IMU yaw tracking, face forward and start `pose.launch` or `teleop.launch` with `enable_imu_yaw:=true`. The first valid orientation from each of the Spinal IMU (`/dracomancer/imu`, `spinal/Imu`) and DRAGON CoG odometry (`/dragon/uav/cog/odom`) sets its own launch reference.
 - After the HOVER delay (default 3 s), DRAGON tracks its initial yaw plus the operator's turn since launch. The default rotation speed limit is 0.3 rad/s. Missing IMU data holds the yaw command. Reconnecting or re-enabling preserves both references, so turns before takeoff or during an outage also count. Restart the launch to reset the references.
@@ -261,7 +261,7 @@ rosrun dracomancer joystick --calibrate _js_raw_topic:=/dracomancer/joystick/raw
 
 #### Dual-stick display
 
-- Both `pose.launch` and `teleop.launch` open the viewer by default. Use `joystick_view:=false` for headless operation.
+- The viewer is off by default in `pose.launch` and `teleop.launch`. Set `joystick_view:=true` to open it.
 
 ```bash
 rosrun dracomancer joystick_view.py   # Live or during rosbag play
@@ -306,7 +306,7 @@ Configuration paths are relative to the package.
 | `anchor_mode` | pose | `mid` | Point of DRAGON kept in place while its shape changes (`mid` / `tail` / `none`) |
 | `input_ns` | pose | `/dracomancer` | Joystick and IMU namespace |
 | `calibrate_joysticks` | pose | `false` | Publish calibrated input from a raw source without the bridge |
-| `joystick_view` | pose, teleop | `true` | Show both sticks in a separate window |
+| `joystick_view` | pose, teleop | `false` | Show both sticks in a separate window |
 | `enable_position_control` | pose, teleop | `true` | Enable position and attitude control |
 | `enable_imu_yaw` | pose, teleop | `false` | Track operator yaw with the IMU in normal mode. Disabled in TPS mode |
 | `tps_mode` | pose, teleop | `false` | Third-person view (camera-relative sticks and the third-person camera); combine with `tps_mode` of DRAGON's bringup |

@@ -5,7 +5,7 @@
   <arg name="stock_shape_config" value="$(find dracomancer)/config/control/shape.yaml"/>
   <arg name="shape_config" default="$(arg stock_shape_config)"/>
   <arg name="enabled" default="false" doc="Enable joint commands at startup when controller conditions are met."/>
-  <arg name="joystick_view" default="true" doc="Show both calibrated sticks in a separate window."/>
+  <arg name="joystick_view" default="false" doc="Show both calibrated sticks in a separate window."/>
   <arg name="enable_position_control" default="true" doc="Enable position and attitude control."/>
   <arg name="enable_imu_yaw" default="false" doc="Follow operator yaw from the Spinal IMU outside TPS mode."/>
   <arg name="tps_mode" default="false" doc="Camera-relative sticks with the Gazebo third-person camera (DRAGON bringup tps_mode:=true)."/>
