@@ -67,6 +67,126 @@ private:
 
   using Vector = ignition::math::Vector3d;
 
+  // Each inset needs its own projection of the positive world axes. Keep the
+  // widget in screen space so zooming out to the next hoop cannot shrink it.
+  static constexpr unsigned int axis_masks[] = {0x20000000u, 0x40000000u};
+  struct AxisView
+  {
+    Vector direction;
+    int width = 0, height = 0;
+  } axes_[2];
+
+  void drawAxes(Ogre::Viewport* view, int index, const Vector& direction, const Vector& up)
+  {
+    auto* manager = view->getCamera()->getSceneManager();
+    const std::string name = "draco_axes_" + std::to_string(index);
+    const int width = view->getActualWidth(), height = view->getActualHeight();
+    if (!width || !height)
+      return;
+    auto& last = axes_[index - 1];
+    const bool exists = manager->hasManualObject(name);
+    if (exists && last.width == width && last.height == height && last.direction == direction)
+      return;
+    last = {direction, width, height};
+    auto* axes = exists ? manager->getManualObject(name) : manager->createManualObject(name);
+    const std::string material = "draco_axis_colors";
+    auto& materials = Ogre::MaterialManager::getSingleton();
+    if (!materials.resourceExists(material))
+    {
+      auto mat = materials.create(material, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
+      mat->setLightingEnabled(false);
+      mat->getTechnique(0)->getPass(0)->setVertexColourTracking(Ogre::TVC_DIFFUSE);
+      mat->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+      mat->setDepthCheckEnabled(false);
+      mat->setDepthWriteEnabled(false);
+      mat->setCullingMode(Ogre::CULL_NONE);
+    }
+    if (!exists)
+    {
+      axes->setVisibilityFlags(axis_masks[index - 1]);
+      axes->setUseIdentityProjection(true);
+      axes->setUseIdentityView(true);
+      axes->setCastShadows(false);
+      axes->setRenderQueueGroup(Ogre::RENDER_QUEUE_9);
+      manager->getRootSceneNode()->attachObject(axes);
+    }
+    axes->clear();
+    axes->begin(material, Ogre::RenderOperation::OT_TRIANGLE_LIST);
+    using Point = Ogre::Vector2;
+    using Color = Ogre::ColourValue;
+    const float scale = std::min(1.f, std::min(width, height) / 220.f);
+    Color color(0.04, 0.07, 0.12, 0.72);
+    auto triangle = [&](Point a, Point b, Point c) {
+      for (const auto& p : {a, b, c})
+      {
+        axes->position(2 * scale * (p.x + 54) / width - 1, 2 * scale * (p.y + 31) / height - 1, 0);
+        axes->colour(color);
+      }
+    };
+    auto line = [&](Point a, Point b, float thickness = 2.5f) {
+      const Point offset = (b - a).normalisedCopy().perpendicular() * (thickness / 2);
+      triangle(a - offset, b - offset, b + offset);
+      triangle(a - offset, b + offset, a + offset);
+    };
+    line({-49, 12}, {49, 12}, 74);
+    const Vector right = direction.Cross(up).Normalized();
+    const Vector vertical = right.Cross(direction);
+    Point projected[3];
+    for (int i = 0; i < 3; ++i)
+      projected[i] = Point(right[i], vertical[i]);
+    // A circled dot points towards the viewer, a circled cross away. Also
+    // show depth on oblique axes whose projections can otherwise coincide.
+    auto depth = [&](Point center, bool towards) {
+      Point previous(6, 0);
+      for (int j = 1; j <= 20; ++j)
+      {
+        const double angle = j * 2 * M_PI / 20;
+        const Point next(6 * std::cos(angle), 6 * std::sin(angle));
+        line(center + previous, center + next, 1.6f);
+        if (towards)
+          triangle(center, center + previous / 3, center + next / 3);
+        previous = next;
+      }
+      if (!towards)
+      {
+        line(center + Point(-3, -3), center + Point(3, 3), 1.8f);
+        line(center + Point(-3, 3), center + Point(3, -3), 1.8f);
+      }
+    };
+    const Color colors[] = {Color(1, .36, .34), Color(.33, 1, .48), Color(.33, .72, 1)};
+    for (int i = 0; i < 3; ++i)
+    {
+      color = colors[i];
+      Point label(0, -16);
+      if (projected[i].length() < .01)
+      {
+        depth(Point::ZERO, direction[i] < 0);
+      }
+      else
+      {
+        const Point dir = projected[i].normalisedCopy(), side = dir.perpendicular();
+        // Separate coincident arrows, e.g. +X and +Z at the tilted hoop.
+        Point start = Point::ZERO;
+        for (int j = 0; j < 3; ++j)
+          if (j != i && dir.dotProduct(projected[j].normalisedCopy()) > .99)
+            start = side * (i < j ? -10.f : 10.f);
+        const bool oblique = std::abs(direction[i]) > .01;
+        if (oblique)
+          depth(start + dir * 8, direction[i] < 0);
+        line(start + dir * (oblique ? 14.f : 7.f), start + dir * 23);
+        triangle(start + dir * 30, start + dir * 22 + side * 4, start + dir * 22 - side * 4);
+        label = start + dir * 39;
+      }
+      const Point a = label + Point(-4, 5), b = label + Point(4, 5);
+      const Point c = label + Point(-4, -5), d = label + Point(4, -5);
+      if (i == 0) { line(a, d); line(b, c); }
+      if (i == 1) { line(a, label); line(b, label); line(label, label + Point(0, -6)); }
+      if (i == 2) { line(a, b); line(b, c); line(c, d); }
+    }
+    axes->end();
+    axes->setBoundingBox(Ogre::AxisAlignedBox::BOX_INFINITE);
+  }
+
   // OGRE owns the cameras and viewports. Look them up on the active target so
   // reopening a world cannot leave us with pointers into the previous scene.
   void inset(Ogre::Viewport* main, int index, const Vector& focus, const Vector& direction,
@@ -84,7 +204,8 @@ private:
       view->setOverlaysEnabled(false);
       view->setShadowsEnabled(false);
       // Hide the world axes and grid so they cannot be mistaken for a hoop edge.
-      view->setVisibilityMask(main->getVisibilityMask() & ~GZ_VISIBILITY_GUI);
+      main->setVisibilityMask(main->getVisibilityMask() & ~(axis_masks[0] | axis_masks[1]));
+      view->setVisibilityMask((main->getVisibilityMask() & ~GZ_VISIBILITY_GUI) | axis_masks[index - 1]);
       view->setBackgroundColour(main->getBackgroundColour());
     }
     auto* view = target->getViewportByZOrder(order);
@@ -101,6 +222,7 @@ private:
     const Vector eye = focus - direction * distance;
     cam->setPosition(eye.X(), eye.Y(), eye.Z());
     cam->lookAt(focus.X(), focus.Y(), focus.Z());
+    drawAxes(view, index, direction, up);
   }
 
   void drawViews(const rendering::ScenePtr& scene, const rendering::UserCameraPtr& camera)
